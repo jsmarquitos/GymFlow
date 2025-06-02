@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -73,7 +74,7 @@ export function MembersTable({ members, availablePlans, onEdit, onDelete }: Memb
                         alt={member.name}
                         layout="fill"
                         objectFit="cover"
-                        data-ai-hint={member.profilePictureHint || "persona avatar"}
+                        // data-ai-hint={member.profilePictureHint || "persona avatar"} // Removed AI hint
                       />
                   ) : (
                     <UserCircle className="w-full h-full text-muted-foreground" />

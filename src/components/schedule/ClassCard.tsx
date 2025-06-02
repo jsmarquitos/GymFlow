@@ -94,7 +94,7 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
             alt={classInfo.name}
             layout="fill"
             objectFit="cover"
-            data-ai-hint={classInfo.imageHint || "clase fitness"}
+            // data-ai-hint={classInfo.imageHint || "clase fitness"} // Removed AI hint
           />
         </div>
       )}

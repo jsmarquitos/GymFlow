@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -20,7 +21,7 @@ export function ProfileDetails({ profile }: ProfileDetailsProps) {
               alt={profile.name}
               layout="fill"
               objectFit="cover"
-              data-ai-hint={profile.profilePictureHint || "retrato persona"}
+              // data-ai-hint={profile.profilePictureHint || "retrato persona"} // Removed AI hint
             />
           </div>
           <div>

@@ -12,7 +12,7 @@ export interface ClassSchedule {
   description: string;
   iconName?: string; // Nombre del icono de Lucide (e.g., "Dumbbell")
   imageUrl?: string; // Optional: Image for the class
-  imageHint?: string; // Optional: AI hint for placeholder image
+  // imageHint?: string; // Removed AI hint
 }
 
 export interface MemberBooking {
@@ -31,7 +31,7 @@ export interface MemberProfile {
   membershipType: string;
   joinDate: string; // e.g., "2023-01-20"
   profilePictureUrl?: string;
-  profilePictureHint?: string;
+  // profilePictureHint?: string; // Removed AI hint
   bookings: MemberBooking[];
 }
 
@@ -65,7 +65,7 @@ export interface AdminMember {
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; // Puede no tener plan
   profilePictureUrl?: string;
-  profilePictureHint?: string;
+  // profilePictureHint?: string; // Removed AI hint
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -143,6 +143,6 @@ export interface Instructor {
   specialization: string; // Ej: "Yoga, Pilates", "Entrenamiento de Fuerza"
   bio?: string;
   profilePictureUrl?: string;
-  profilePictureHint?: string;
+  // profilePictureHint?: string; // Removed AI hint
   joinDate: string; // formato "yyyy-MM-dd"
 }

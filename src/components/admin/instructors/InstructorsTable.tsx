@@ -45,7 +45,7 @@ export function InstructorsTable({ instructors, onEdit, onDelete }: InstructorsT
                         alt={instructor.name}
                         layout="fill"
                         objectFit="cover"
-                        data-ai-hint={instructor.profilePictureHint || "persona retrato"}
+                        // data-ai-hint={instructor.profilePictureHint || "persona retrato"} // Removed AI hint
                       />
                   ) : (
                     <UserCircle className="w-full h-full text-muted-foreground" />

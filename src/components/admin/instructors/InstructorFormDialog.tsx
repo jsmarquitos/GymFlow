@@ -27,7 +27,7 @@ const instructorFormSchema = z.object({
   bio: z.string().max(500, "La biografía no puede exceder los 500 caracteres.").optional(),
   joinDate: z.date({ required_error: "La fecha de ingreso es requerida."}),
   profilePictureUrl: z.string().url("Debe ser una URL válida.").optional().or(z.literal('')),
-  profilePictureHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(),
+  // profilePictureHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(), // Removed AI hint
 });
 
 type InstructorFormValues = z.infer<typeof instructorFormSchema>;
@@ -52,7 +52,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
       bio: "",
       joinDate: defaultJoinDate,
       profilePictureUrl: "",
-      profilePictureHint: "persona retrato",
+      // profilePictureHint: "persona retrato", // Removed AI hint
     },
   });
 
@@ -66,7 +66,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           bio: instructor.bio || "",
           joinDate: instructor.joinDate ? parseISO(instructor.joinDate) : defaultJoinDate,
           profilePictureUrl: instructor.profilePictureUrl || "",
-          profilePictureHint: instructor.profilePictureHint || "persona retrato",
+          // profilePictureHint: instructor.profilePictureHint || "persona retrato", // Removed AI hint
         });
       } else {
         form.reset({
@@ -76,7 +76,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           bio: "",
           joinDate: defaultJoinDate,
           profilePictureUrl: "",
-          profilePictureHint: "persona retrato",
+          // profilePictureHint: "persona retrato", // Removed AI hint
         });
       }
     }
@@ -204,6 +204,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                     </FormItem>
                   )}
                 />
+                {/* Removed profilePictureHint field
                 <FormField
                   control={form.control}
                   name="profilePictureHint"
@@ -216,6 +217,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                     </FormItem>
                   )}
                 />
+                */}
               </div>
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">

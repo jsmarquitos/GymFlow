@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, Users, LogIn, LogOut, Brain, Dumbbell, CalendarDays, Menu, ClipboardList, UserPlus } from 'lucide-react';
+import { Shield, Users, LogIn, LogOut, Dumbbell, CalendarDays, Menu, ClipboardList, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,7 +15,7 @@ const allNavItems: NavItemConfig[] = [
   { href: "/schedule", label: "Horario", icon: CalendarDays },
   { href: "/bookings", label: "Mis Reservas", icon: Dumbbell, requiresAuth: true, memberOnly: true },
   { href: "/routines", label: "Mis Rutinas", icon: ClipboardList, requiresAuth: true, memberOnly: true },
-  { href: "/workout-ai", label: "IA de Entrenamiento", icon: Brain, requiresAuth: true },
+  // { href: "/workout-ai", label: "IA de Entrenamiento", icon: Brain, requiresAuth: true }, // Removed AI link
   { href: "/profile", label: "Perfil", icon: Users, requiresAuth: true, memberOnly: true },
   { href: "/admin/members", label: "Administración", icon: Shield, requiresAuth: true, adminOnly: true },
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
@@ -28,7 +28,7 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = allNavItems.filter(item => {
-    if (item.hideWhenLoggedIn && user) return false; // Ocultar si está logueado y el item lo indica
+    if (item.hideWhenLoggedIn && user) return false;
     if (!user && item.requiresAuth) return false;
     if (user) {
       if (item.adminOnly && user.role !== 'admin' && user.role !== 'instructor') return false;

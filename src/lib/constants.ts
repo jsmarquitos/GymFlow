@@ -39,7 +39,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_premium_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "hombre sonriendo",
   },
   {
     id: "member_002",
@@ -49,7 +48,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "mujer fitness",
   },
   {
     id: "member_003",
@@ -59,7 +57,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Inactivo",
     subscriptionPlanId: null,
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "persona retrato",
   },
   {
     id: "member_004",
@@ -69,7 +66,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Suspendido",
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "mujer joven",
   },
   { 
     id: "user123_alex_ryder",
@@ -79,7 +75,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_premium_mensual", 
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "persona avatar",
   }
 ];
 
@@ -90,7 +85,6 @@ export const MOCK_MEMBER_PROFILE: MemberProfile = {
   membershipType: "Premium Oro",
   joinDate: "15 de enero de 2023",
   profilePictureUrl: "https://placehold.co/150x150.png",
-  profilePictureHint: "persona avatar",
   bookings: [
     { id: "b1", classId: "1", className: "Flujo de Yoga Matutino", classDate: "10 de julio de 2024", classTime: "7:00 AM", status: "Asistida" },
     { id: "b2", classId: "2", className: "Explosión HIIT", classDate: "11 de julio de 2024", classTime: "6:00 PM", status: "Reservada" },
@@ -119,7 +113,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Comienza tu día con una vigorizante sesión de yoga diseñada para despertar tu cuerpo y mente. Apta para todos los niveles.",
     iconName: "Leaf",
     imageUrl: "https://images.unsplash.com/photo-1549576490-b0b4831ef60a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxOHx8eW9nYXxlbnwwfHx8fDE3NDc2OTY3OTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    imageHint: "clase yoga"
   },
   {
     id: "2",
@@ -132,7 +125,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Entrenamiento de Intervalos de Alta Intensidad para llevar tus límites al máximo y quemar calorías. ¡Prepárate para sudar!",
     iconName: "Flame",
     imageUrl: "https://images.unsplash.com/photo-1616279969856-759f316a5ac1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxoaWl0fGVufDB8fHx8MTc0NzY5Njg5NXww&ixlib=rb-4.1.0&q=80&w=1080",
-    imageHint: "entrenamiento HIIT"
   },
   {
     id: "3",
@@ -145,7 +137,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Una clase energética de ciclismo indoor con música animada y terrenos desafiantes. ¡Pedalea hacia tu bienestar!",
     iconName: "Bike",
     imageUrl: "https://images.unsplash.com/photo-1652363723082-b1fdca4bdbd2?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjeWNsZSUyMGd5bXxlbnwwfHx8fDE3NDc2OTY5Njl8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    imageHint: "clase spin"
   },
   {
     id: "4",
@@ -158,7 +149,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Entrenamiento acuático de bajo impacto y alta resistencia. Perfecto para todos los niveles de fitness y suave para las articulaciones.",
     iconName: "Waves",
     imageUrl: "https://placehold.co/600x400.png",
-    imageHint: "fitness acuatico"
   },
    {
     id: "5",
@@ -171,7 +161,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Aprende los fundamentos del entrenamiento de fuerza, enfocándote en la forma y técnica correctas para los principales levantamientos.",
     iconName: "Dumbbell",
     imageUrl: "https://placehold.co/600x400.png",
-    imageHint: "gimnasio pesas"
   },
   {
     id: "6",
@@ -184,7 +173,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
     description: "Baila hacia el fitness con esta divertida y energética clase de Zumba. ¡No se requiere experiencia en baile!",
     iconName: "Sparkles",
     imageUrl: "https://placehold.co/600x400.png",
-    imageHint: "baile zumba"
   },
 ];
 
@@ -406,7 +394,6 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     specialization: "Yoga, Pilates, Funcional",
     bio: "Instructora certificada con más de 10 años de experiencia ayudando a personas a alcanzar sus metas de bienestar.",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "mujer sonriendo",
     joinDate: "2020-03-10",
   },
   {
@@ -416,7 +403,6 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     specialization: "Entrenamiento de Fuerza, Halterofilia",
     bio: "Apasionado por el levantamiento de pesas y el desarrollo de la fuerza máxima. Programas personalizados.",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "hombre fuerte",
     joinDate: "2022-08-01",
   },
   {
@@ -425,7 +411,6 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "sofia.t@gymflow.com",
     specialization: "HIIT, Cardio, Preparación Física General",
     profilePictureUrl: "https://placehold.co/100x100.png",
-    profilePictureHint: "mujer atletica",
     joinDate: "2023-01-15",
   },
 ];

@@ -24,7 +24,7 @@ const classFormSchema = z.object({
   description: z.string().max(500, "La descripción no puede exceder los 500 caracteres.").optional(),
   iconName: z.string().optional(),
   imageUrl: z.string().url("Debe ser una URL válida.").optional().or(z.literal('')),
-  imageHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(),
+  // imageHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(), // Removed AI hint
 }).refine(data => data.availableSlots <= data.totalSlots, {
   message: "Los cupos disponibles no pueden exceder los cupos totales.",
   path: ["availableSlots"], 
@@ -55,7 +55,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
       description: "",
       iconName: initialIconName,
       imageUrl: "",
-      imageHint: "",
+      // imageHint: "", // Removed AI hint
     },
   });
 
@@ -72,7 +72,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
           description: classItem.description || "",
           iconName: classItem.iconName || initialIconName,
           imageUrl: classItem.imageUrl || "",
-          imageHint: classItem.imageHint || "",
+          // imageHint: classItem.imageHint || "", // Removed AI hint
         });
       } else {
         form.reset({
@@ -85,7 +85,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
           description: "",
           iconName: initialIconName,
           imageUrl: "",
-          imageHint: "",
+          // imageHint: "", // Removed AI hint
         });
       }
     }
@@ -227,6 +227,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                 </FormItem>
               )}
             />
+            {/* Removed imageHint field 
              <FormField
               control={form.control}
               name="imageHint"
@@ -239,6 +240,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                 </FormItem>
               )}
             />
+            */}
             <DialogFooter>
                <DialogClose asChild>
                 <Button type="button" variant="outline">Cancelar</Button>

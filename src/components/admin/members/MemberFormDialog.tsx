@@ -22,7 +22,7 @@ const memberFormSchema = z.object({
   subscriptionPlanId: z.string().nullable().optional(), 
   joinDate: z.string().optional(), 
   profilePictureUrl: z.string().url().optional().or(z.literal('')),
-  profilePictureHint: z.string().optional(),
+  // profilePictureHint: z.string().optional(), // Removed AI Hint
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
@@ -47,7 +47,7 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
       subscriptionPlanId: null,
       joinDate: defaultJoinDate,
       profilePictureUrl: "",
-      profilePictureHint: "persona avatar",
+      // profilePictureHint: "persona avatar", // Removed AI Hint
     },
   });
 
@@ -61,7 +61,7 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
           subscriptionPlanId: member.subscriptionPlanId,
           joinDate: member.joinDate,
           profilePictureUrl: member.profilePictureUrl || "",
-          profilePictureHint: member.profilePictureHint || "persona avatar",
+          // profilePictureHint: member.profilePictureHint || "persona avatar", // Removed AI Hint
         });
       } else {
         form.reset({ 
@@ -71,7 +71,7 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
           subscriptionPlanId: null,
           joinDate: defaultJoinDate,
           profilePictureUrl: "",
-          profilePictureHint: "persona avatar",
+          // profilePictureHint: "persona avatar", // Removed AI Hint
         });
       }
     }
@@ -140,6 +140,7 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
                 </FormItem>
               )}
             />
+            {/* Removed profilePictureHint field
              <FormField
               control={form.control}
               name="profilePictureHint"
@@ -154,6 +155,7 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
                 </FormItem>
               )}
             />
+            */}
             <FormField
               control={form.control}
               name="status"
