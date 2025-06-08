@@ -117,25 +117,38 @@ export function MemberFormDialog({
               <div className="space-y-4 p-1">
                 <FormField
                   control={form.control}
-                  name="name"
+                  name="hierarchyId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Nombre Completo</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej: Ana Pérez" {...field} />
-                      </FormControl>
+                      <FormLabel>Jerarquía</FormLabel>
+                      <Select 
+                        onValueChange={(value) => field.onChange(value === "none" ? null : value)} 
+                        value={field.value === null ? "none" : field.value || undefined}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona una jerarquía" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Sin Jerarquía</SelectItem>
+                          {availableHierarchies.map(level => (
+                            <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <FormField
                   control={form.control}
-                  name="email"
+                  name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico</FormLabel>
+                      <FormLabel>Nombre Completo</FormLabel>
                       <FormControl>
-                        <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
+                        <Input placeholder="Ej: Ana Pérez" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -156,22 +169,13 @@ export function MemberFormDialog({
                 />
                 <FormField
                   control={form.control}
-                  name="status"
+                  name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Estado</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un estado" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="Activo">Activo</SelectItem>
-                          <SelectItem value="Inactivo">Inactivo</SelectItem>
-                          <SelectItem value="Suspendido">Suspendido</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Correo Electrónico</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -202,26 +206,22 @@ export function MemberFormDialog({
                     </FormItem>
                   )}
                 />
-                <FormField
+                 <FormField
                   control={form.control}
-                  name="hierarchyId"
+                  name="status"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Jerarquía</FormLabel>
-                      <Select 
-                        onValueChange={(value) => field.onChange(value === "none" ? null : value)} 
-                        value={field.value === null ? "none" : field.value || undefined}
-                      >
+                      <FormLabel>Estado</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una jerarquía" />
+                            <SelectValue placeholder="Selecciona un estado" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">Sin Jerarquía</SelectItem>
-                          {availableHierarchies.map(level => (
-                            <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
-                          ))}
+                          <SelectItem value="Activo">Activo</SelectItem>
+                          <SelectItem value="Inactivo">Inactivo</SelectItem>
+                          <SelectItem value="Suspendido">Suspendido</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
