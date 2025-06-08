@@ -65,10 +65,10 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
         <TableCaption>Lista de miembros registrados en el sistema.</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Nombre</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>DNI</TableHead>
             <TableHead>Jerarquía</TableHead>
+            <TableHead>Apellido y Nombre</TableHead>
+            <TableHead>DNI</TableHead>
+            <TableHead>Email</TableHead>
             <TableHead>Plan Actual</TableHead>
             <TableHead>Fecha de Ingreso</TableHead>
             <TableHead>Estado</TableHead>
@@ -78,15 +78,15 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.id}>
+              <TableCell>{getHierarchyName(member.hierarchyId)}</TableCell>
               <TableCell className="font-medium">{member.name}</TableCell>
-              <TableCell className="text-xs">{member.email}</TableCell>
               <TableCell className="text-xs">
                 <div className="flex items-center">
                   <Clipboard className="mr-1 h-3 w-3 text-muted-foreground"/> 
                   {member.dni || "-"}
                 </div>
               </TableCell>
-              <TableCell>{getHierarchyName(member.hierarchyId)}</TableCell>
+              <TableCell className="text-xs">{member.email}</TableCell>
               <TableCell>{getPlanName(member.subscriptionPlanId)}</TableCell>
               <TableCell className="text-xs">{formatDate(member.joinDate)}</TableCell>
               <TableCell>{getStatusBadge(member.status)}</TableCell>
