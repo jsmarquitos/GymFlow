@@ -8,6 +8,7 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
   { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.' },
   { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.' },
   { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.' },
+  { id: 'h_default', name: 'General', description: 'Nivel general para miembros.' },
 ];
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
@@ -37,6 +38,15 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   },
 ];
 
+const today = new Date();
+const oneMonthAgo = new Date(today);
+oneMonthAgo.setMonth(today.getMonth() - 1);
+const twoMonthsAgo = new Date(today);
+twoMonthsAgo.setMonth(today.getMonth() - 2);
+const oneMonthFromNow = new Date(today);
+oneMonthFromNow.setMonth(today.getMonth() + 1);
+
+
 export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
   {
     id: "member_001",
@@ -45,7 +55,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     joinDate: "2023-05-15",
     status: "Activo",
     subscriptionPlanId: "plan_premium_mensual",
-    dni: "12345678A",
+    dni: "12345678", // DNI numérico sin letra para prueba
     hierarchyId: "h_intermediate",
   },
   {
@@ -55,28 +65,58 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     joinDate: "2024-01-20",
     status: "Activo",
     subscriptionPlanId: "plan_basic_mensual",
-    dni: "87654321B",
+    dni: "87654321", // DNI numérico
     hierarchyId: "h_beginner",
   },
   {
     id: "member_003",
-    name: "Pedro Jiménez",
+    name: "Pedro Jiménez (Inactivo)",
     email: "pedro.j@example.com",
     joinDate: "2022-11-01",
     status: "Inactivo",
     subscriptionPlanId: null,
-    dni: "11223344C",
-    hierarchyId: null,
+    dni: "11223344", // DNI numérico
+    hierarchyId: "h_default",
   },
   {
     id: "member_004",
-    name: "Sofía Castro",
+    name: "Sofía Castro (Suspendida)",
     email: "sofia.c@example.com",
     joinDate: "2023-09-10",
     status: "Suspendido",
-    subscriptionPlanId: "plan_basic_mensual",
-    dni: "44332211D",
+    subscriptionPlanId: "plan_basic_mensual", // Aún puede tener plan aunque esté suspendida
+    dni: "44332211", // DNI numérico
     hierarchyId: "h_advanced",
+  },
+  {
+    id: "member_005",
+    name: "Ana Activa (Pago al Día)",
+    email: "ana.a@example.com",
+    joinDate: "2023-03-01",
+    status: "Activo",
+    subscriptionPlanId: "plan_premium_mensual",
+    dni: "10101010",
+    hierarchyId: "h_intermediate",
+  },
+  {
+    id: "member_006",
+    name: "Bruno Vencido (Pago Expirado)",
+    email: "bruno.v@example.com",
+    joinDate: "2023-02-01",
+    status: "Activo", // El sistema de check-in debería advertir
+    subscriptionPlanId: "plan_basic_mensual",
+    dni: "20202020",
+    hierarchyId: "h_beginner",
+  },
+  {
+    id: "member_007",
+    name: "Clara SinPago (Sin Pagos Registrados)",
+    email: "clara.s@example.com",
+    joinDate: "2024-03-15",
+    status: "Activo",
+    subscriptionPlanId: "plan_basic_mensual",
+    dni: "30303030",
+    hierarchyId: "h_beginner",
   },
 ];
 
@@ -168,62 +208,88 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
 export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   {
     id: "pay_001",
-    memberId: "member_001",
+    memberId: "member_001", // Carlos Santana
     memberName: "Carlos Santana",
-    paymentDate: "2024-07-01",
+    paymentDate: format(today, "yyyy-MM-dd"),
     amount: 49.99,
     paymentMethod: "Tarjeta de Crédito",
-    coveredPeriodStart: "2024-07-01",
-    coveredPeriodEnd: "2024-07-31",
+    coveredPeriodStart: format(today, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(oneMonthFromNow, "yyyy-MM-dd"),
     status: "Pagado",
     notes: "Pago mensual plan Premium."
   },
   {
     id: "pay_002",
-    memberId: "member_002",
+    memberId: "member_002", // Laura Vargas
     memberName: "Laura Vargas",
-    paymentDate: "2024-07-05",
+    paymentDate: format(today, "yyyy-MM-dd"),
     amount: 29.99,
     paymentMethod: "Efectivo",
-    coveredPeriodStart: "2024-07-05",
-    coveredPeriodEnd: "2024-08-04",
+    coveredPeriodStart: format(today, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(oneMonthFromNow, "yyyy-MM-dd"),
     status: "Pagado",
   },
-  {
+  { // Pago anterior para Carlos Santana, para tener historial
     id: "pay_003",
     memberId: "member_001",
     memberName: "Carlos Santana",
-    paymentDate: "2024-06-01",
+    paymentDate: format(oneMonthAgo, "yyyy-MM-dd"),
     amount: 49.99,
     paymentMethod: "Tarjeta de Crédito",
-    coveredPeriodStart: "2024-06-01",
-    coveredPeriodEnd: "2024-06-30",
+    coveredPeriodStart: format(oneMonthAgo, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(new Date(oneMonthAgo.getFullYear(), oneMonthAgo.getMonth() + 1, oneMonthAgo.getDate() -1), "yyyy-MM-dd"), // Cubre hasta el día antes del pago actual
     status: "Pagado",
   },
-   {
+   { // Pago vencido para Sofía Castro (antes de estar suspendida)
     id: "pay_004",
-    memberId: "member_004",
-    memberName: "Sofía Castro",
-    paymentDate: "2024-05-15",
+    memberId: "member_004", // Sofía Castro (Suspendida)
+    memberName: "Sofía Castro (Suspendida)",
+    paymentDate: format(twoMonthsAgo, "yyyy-MM-dd"),
     amount: 29.99,
     paymentMethod: "Tarjeta de Débito",
-    coveredPeriodStart: "2024-05-15",
-    coveredPeriodEnd: "2024-06-14",
-    status: "Vencido",
-    notes: "Pago pendiente, contactar."
+    coveredPeriodStart: format(twoMonthsAgo, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(oneMonthAgo, "yyyy-MM-dd"), // Venció hace un mes
+    status: "Pagado", // El pago fue realizado, pero el periodo ya expiró.
+    notes: "Pago anterior, verificar estado actual."
   },
-   {
+   { // Pase semanal para Pedro Jiménez (Inactivo) - aunque esté inactivo puede tener pagos viejos
     id: "pay_005",
-    memberId: "member_003",
-    memberName: "Pedro Jiménez",
-    paymentDate: "2024-07-10",
+    memberId: "member_003", // Pedro Jiménez (Inactivo)
+    memberName: "Pedro Jiménez (Inactivo)",
+    paymentDate: format(new Date(2023, 5, 10), "yyyy-MM-dd"), // Un pago antiguo
     amount: 15.00,
     paymentMethod: "Otro",
-    coveredPeriodStart: "2024-07-10",
-    coveredPeriodEnd: "2024-07-17",
+    coveredPeriodStart: format(new Date(2023, 5, 10), "yyyy-MM-dd"),
+    coveredPeriodEnd: format(new Date(2023, 5, 17), "yyyy-MM-dd"),
     status: "Pagado",
-    notes: "Pase semanal."
+    notes: "Pase semanal antiguo."
   },
+  // Nuevos pagos para probar escenarios de check-in
+  {
+    id: "pay_006",
+    memberId: "member_005", // Ana Activa (Pago al Día)
+    memberName: "Ana Activa (Pago al Día)",
+    paymentDate: format(today, "yyyy-MM-dd"),
+    amount: 49.99,
+    paymentMethod: "Transferencia Bancaria",
+    coveredPeriodStart: format(today, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(oneMonthFromNow, "yyyy-MM-dd"),
+    status: "Pagado",
+    notes: "Pago Ana al día."
+  },
+  {
+    id: "pay_007",
+    memberId: "member_006", // Bruno Vencido (Pago Expirado)
+    memberName: "Bruno Vencido (Pago Expirado)",
+    paymentDate: format(twoMonthsAgo, "yyyy-MM-dd"),
+    amount: 29.99,
+    paymentMethod: "Efectivo",
+    coveredPeriodStart: format(twoMonthsAgo, "yyyy-MM-dd"),
+    coveredPeriodEnd: format(oneMonthAgo, "yyyy-MM-dd"), // Venció hace un mes
+    status: "Pagado", // El pago se hizo, pero el periodo está vencido.
+    notes: "Pago Bruno, vencido."
+  },
+  // No hay pago para Clara SinPago (member_007) para simular ese caso.
 ];
 
 export const PAYMENT_METHODS: PaymentMethod[] = ['Efectivo', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Transferencia Bancaria', 'Otro'];
