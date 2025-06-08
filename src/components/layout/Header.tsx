@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, Users, LogIn, LogOut, Dumbbell, CalendarDays, Menu, ClipboardList, UserPlus } from 'lucide-react';
+import { Shield, LogIn, LogOut, CalendarDays, Menu } from 'lucide-react'; // Dumbbell, Users, ClipboardList, UserPlus removed
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,15 +11,15 @@ import type { NavItemConfig } from '@/types';
 import { NavItem } from './NavItem';
 import { useState } from 'react';
 
+// Simplified navigation items
 const allNavItems: NavItemConfig[] = [
   { href: "/schedule", label: "Horario", icon: CalendarDays },
-  { href: "/bookings", label: "Mis Reservas", icon: Dumbbell, requiresAuth: true, memberOnly: true },
-  { href: "/routines", label: "Mis Rutinas", icon: ClipboardList, requiresAuth: true, memberOnly: true },
-  // { href: "/workout-ai", label: "IA de Entrenamiento", icon: Brain, requiresAuth: true }, // Removed AI link
-  { href: "/profile", label: "Perfil", icon: Users, requiresAuth: true, memberOnly: true },
+  // { href: "/bookings", label: "Mis Reservas", icon: Dumbbell, requiresAuth: true, memberOnly: true }, // Removed
+  // { href: "/routines", label: "Mis Rutinas", icon: ClipboardList, requiresAuth: true, memberOnly: true }, // Removed
+  // { href: "/profile", label: "Perfil", icon: Users, requiresAuth: true, memberOnly: true }, // Removed
   { href: "/admin/members", label: "Administración", icon: Shield, requiresAuth: true, adminOnly: true },
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
-  { href: "/register", label: "Registrarse", icon: UserPlus, hideWhenLoggedIn: true },
+  // { href: "/register", label: "Registrarse", icon: UserPlus, hideWhenLoggedIn: true }, // Removed
 ];
 
 export function Header() {
@@ -30,11 +30,9 @@ export function Header() {
   const navItems = allNavItems.filter(item => {
     if (item.hideWhenLoggedIn && user) return false;
     if (!user && item.requiresAuth) return false;
-    if (user) {
-      if (item.adminOnly && user.role !== 'admin' && user.role !== 'instructor') return false;
-      if (item.memberOnly && user.role !== 'member') return false;
-      if (item.instructorOnly && user.role !== 'instructor') return false;
-    }
+    // adminOnly is the main check now if user exists
+    if (user && item.adminOnly && user.role !== 'admin') return false;
+    // memberOnly, instructorOnly are no longer relevant for header filtering
     return true;
   });
 
@@ -43,12 +41,10 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        {/* Logo */}
         <Link href="/" className="text-2xl font-bold text-primary hover:text-primary/90 transition-colors">
           {gymName} 
         </Link>
         
-        {/* Desktop Navigation and Controls Group */}
         <div className="hidden md:flex items-center space-x-2">
           <nav className="flex items-center space-x-1 lg:space-x-2 flex-row-reverse space-x-reverse">
             {navItems.map((item) => (
@@ -65,7 +61,6 @@ export function Header() {
           )}
         </div>
         
-        {/* Mobile Menu Trigger (and theme toggle for mobile) */}
         <div className="flex items-center space-x-2 md:hidden">
           <ThemeToggle />
           <Button 
@@ -79,7 +74,6 @@ export function Header() {
         </div>
       </div>
 
-      {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t bg-background">
           <nav className="flex flex-col space-y-1 p-4 space-y-reverse flex-col-reverse">

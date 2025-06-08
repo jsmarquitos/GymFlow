@@ -3,63 +3,38 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
-import { ShieldCheck, User as UserIcon, BrainCircuit } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react'; // UserIcon, BrainCircuit removed
 import { useRouter } from 'next/navigation';
-import { useEffect, useState as useReactState } from 'react'; // Renombrar useState para evitar conflicto con el del AuthContext
+import { useState as useReactState } from 'react';
 
-// Este componente ahora solo manejará el login rápido para roles predefinidos
-// El login principal con email/pass está en LoginForm.tsx
 export function LoginClient() {
   const { login, user, isLoading } = useAuth();
   const router = useRouter();
   const [isProcessing, setIsProcessing] = useReactState(false);
 
-
-  // No redirigir desde aquí, la página de login/page.tsx maneja la redirección si ya está logueado.
-  // useEffect(() => {
-  //   if (!isLoading && user) {
-  //     router.push('/');
-  //   }
-  // }, [user, isLoading, router]);
-
-  const handleRoleLogin = async (role: 'admin' | 'instructor') => {
+  const handleAdminLogin = async () => {
     setIsProcessing(true);
-    let emailToLogin = '';
-    if (role === 'admin') emailToLogin = 'admin@gymflow.com';
-    if (role === 'instructor') emailToLogin = 'instructor@gymflow.com';
-    
-    if (emailToLogin) {
-      await login(emailToLogin, undefined, role); // Llama al login con roleOverride
-    }
+    // Attempt login with admin roleOverride. Password field is not used by this button.
+    await login('admin@gymflow.com', undefined, 'admin'); 
     setIsProcessing(false);
   };
   
-  // No mostrar nada si ya está logueado o cargando auth, la página principal lo maneja.
   if (isLoading || user) {
     return null;
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pt-4">
       <Button 
-        onClick={() => handleRoleLogin('admin')} 
-        className="w-full bg-primary/80 hover:bg-primary/70 text-primary-foreground"
-        size="sm"
+        onClick={handleAdminLogin} 
+        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
+        size="lg" // Made button larger
         disabled={isProcessing}
       >
-        <ShieldCheck className="mr-2 h-4 w-4" />
-        Admin (Demo)
+        <ShieldCheck className="mr-2 h-5 w-5" />
+        Ingresar como Administrador (Demo)
       </Button>
-       <Button 
-        onClick={() => handleRoleLogin('instructor')} 
-        className="w-full bg-accent/80 hover:bg-accent/70 text-accent-foreground"
-        size="sm"
-        disabled={isProcessing}
-      >
-        <BrainCircuit className="mr-2 h-4 w-4" />
-        Instructor (Demo)
-      </Button>
-       {/* El login de Miembro ahora se hace principalmente via el LoginForm */}
+      {/* Instructor and Member login buttons removed */}
     </div>
   );
 }

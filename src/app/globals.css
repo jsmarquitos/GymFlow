@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -14,8 +15,9 @@
     --popover: 0 0% 100%;    /* White for popovers */
     --popover-foreground: 210 15% 25%; /* Dark gray/blue text for popovers */
 
-    --primary: 230 80% 65%;  /* Strong blue for primary buttons */
-    --primary-foreground: 0 0% 100%; /* White for text on primary */
+    /* Primary: Vibrant Cyan #42C2FF (approx HSL: 199 100% 63%) for light theme */
+    --primary: 199 100% 63%; 
+    --primary-foreground: 210 20% 5%; /* Darker text for cyan */
 
     --secondary: 210 15% 92%; /* Light gray for secondary buttons */
     --secondary-foreground: 210 15% 35%; /* Darker gray text for secondary buttons */
@@ -23,7 +25,8 @@
     --muted: 210 15% 92%;     /* Light gray for muted elements (can be same as secondary bg) */
     --muted-foreground: 210 15% 55%; /* Medium gray for muted text */
 
-    --accent: 270 70% 55%;    /* Vibrant purple for active nav items/accents */
+    /* Accent: Electric Purple #BE79DF (approx HSL: 278 56% 67%) for light theme */
+    --accent: 278 56% 67%;   
     --accent-foreground: 0 0% 100%; /* White text on accent */
 
     --destructive: 0 80% 50%; /* Red for destructive actions */
@@ -31,71 +34,74 @@
 
     --border: 210 15% 90%;    /* Light gray border for tables, cards */
     --input: 210 15% 85%;     /* Light gray for input borders (input bg is card/white) */
-    --ring: 230 80% 65%;     /* Primary color for rings */
+    --ring: 199 100% 63%;     /* Primary color for rings */
     
-    --chart-1: 230 80% 65%; 
-    --chart-2: 270 70% 55%; 
-    --chart-3: 12 76% 61%;
-    --chart-4: 173 58% 39%;
-    --chart-5: 43 74% 66%;
+    /* Chart colors for light theme - can be adjusted */
+    --chart-1: 199 100% 63%; /* primary */
+    --chart-2: 278 56% 67%; /* accent */
+    --chart-3: 12 76% 61%;  /* orange */
+    --chart-4: 173 58% 39%; /* green */
+    --chart-5: 43 74% 66%;  /* yellow */
 
-    --radius: 0.5rem; /* Standard radius from ShadCN */
+    --radius: 0.5rem;
 
     /* Sidebar specific colors (if we were using the separate sidebar component) */
-    /* For now, these are not directly used by the horizontal header */
-    --sidebar-background: 220 15% 15%; /* Very dark desaturated blue/gray */
-    --sidebar-foreground: 0 0% 95%;   /* Off-white */
-    --sidebar-accent: 270 70% 60%;    /* Vibrant purple for active item */
-    --sidebar-accent-foreground: 0 0% 100%; /* White */
-    --sidebar-border: 220 15% 25%;    /* Slightly lighter than sidebar bg */
-    --sidebar-ring: 270 70% 60%;
+    --sidebar-background: 220 15% 15%; 
+    --sidebar-foreground: 0 0% 95%;   
+    --sidebar-accent: 278 56% 70%; /* Slightly lighter purple for sidebar accent */
+    --sidebar-accent-foreground: 0 0% 100%; 
+    --sidebar-border: 220 15% 25%;    
+    --sidebar-ring: 278 56% 70%;
   }
 
   .dark {
-    /* Dark Theme Variables (Inspired by the "Gestión de Entregas" image) */
-    --background: 220 30% 10%;   /* Deep dark blue from image */
-    --foreground: 220 10% 92%;   /* Off-white text from image */
+    /* Dark Theme Variables (GymFlow Specific Colors) */
+    /* Background: Dark Gray #222831 (approx HSL: 208 19% 16%) */
+    --background: 208 19% 16%;   
+    --foreground: 210 10% 85%;   /* Light gray text for contrast */
 
-    --card: 220 25% 14%;          /* Dark blue-gray for card/table rows */
-    --card-foreground: 220 10% 92%; 
+    --card: 208 18% 20%;          /* Slightly lighter dark gray for cards */
+    --card-foreground: 210 10% 85%; 
 
-    --popover: 220 25% 11%;       /* Darker blue-gray for popovers/search bar bg */
-    --popover-foreground: 220 10% 92%;
+    --popover: 208 20% 14%;       /* Darker gray for popovers */
+    --popover-foreground: 210 10% 85%;
 
-    --primary: 215 85% 60%;       /* Bright blue for primary buttons from image */
-    --primary-foreground: 0 0% 100%; 
+    /* Primary: Vibrant Cyan #42C2FF (approx HSL: 199 100% 63%) */
+    --primary: 199 100% 63%;       
+    --primary-foreground: 210 20% 10%; /* Dark text on cyan for accessibility */
 
-    --secondary: 220 20% 22%;    /* Darker blue-gray for secondary buttons from image */
-    --secondary-foreground: 220 10% 88%; /* Slightly less bright white for text on secondary */
+    /* Secondary for dark theme - can be a muted version of accent or a different gray */
+    --secondary: 208 15% 25%;    
+    --secondary-foreground: 210 10% 80%;
 
-    --muted: 220 25% 18%;         /* For table header bg - a bit lighter than card rows */
-    --muted-foreground: 220 10% 60%; /* Medium gray for muted text (like placeholders) */
+    --muted: 208 15% 25%;         
+    --muted-foreground: 210 10% 60%; 
 
-    --accent: 215 85% 60%;        /* Using primary blue as accent for this theme */
-    --accent-foreground: 0 0% 100%; 
+    /* Accent: Electric Purple #BE79DF (approx HSL: 278 56% 67%) */
+    --accent: 278 56% 67%;        
+    --accent-foreground: 0 0% 100%; /* White text on purple */
 
-    --destructive: 0 70% 55%;     /* Keeping destructive consistent */
+    --destructive: 0 70% 55%;     
     --destructive-foreground: 0 0% 95%;
 
-    --border: 220 20% 25%;        /* Subtle borders, slightly lighter than card elements */
-    --input: 220 20% 30%;         /* Border color for input fields */
-    --ring: 215 85% 65%;          /* Ring for focus, slightly lighter primary */
+    --border: 208 15% 28%;        
+    --input: 208 15% 30%;         
+    --ring: 199 100% 63%; /* Primary Cyan for rings */
     
-    /* Chart colors updated for dark theme consistency */
-    --chart-1: 215 85% 60%;      /* Primary blue */
-    --chart-2: 190 80% 55%;      /* Contrasting cyan/teal */
-    --chart-3: 270 70% 65%;      /* Contrasting purple */
-    --chart-4: 30 80% 60%;       /* Contrasting orange */
-    --chart-5: 120 60% 55%;      /* Contrasting green */
+    /* Chart colors for dark theme - ensure good contrast */
+    --chart-1: 199 100% 63%; /* primary cyan */
+    --chart-2: 278 56% 67%; /* accent purple */
+    --chart-3: 30 90% 65%;  /* bright orange */
+    --chart-4: 140 60% 60%; /* sea green */
+    --chart-5: 50 95% 60%;  /* bright yellow */
 
-    /* Sidebar specific colors for dark mode (if sidebar had its own toggle or specific dark theme) */
-    /* These are kept from previous settings, can be adjusted if needed */
-    --sidebar-background: 220 15% 12%; 
+    /* Sidebar specific colors for dark mode */
+    --sidebar-background: 208 20% 12%; /* Even darker for sidebar */
     --sidebar-foreground: 0 0% 96%;   
-    --sidebar-accent: 270 75% 65%;    
+    --sidebar-accent: 278 56% 70%; /* Lighter purple for sidebar accent */
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 220 15% 22%;    
-    --sidebar-ring: 270 75% 65%;
+    --sidebar-border: 208 15% 20%;    
+    --sidebar-ring: 278 56% 70%;
   }
 }
 

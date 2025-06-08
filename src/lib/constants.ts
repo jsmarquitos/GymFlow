@@ -1,5 +1,5 @@
 
-import type { SubscriptionPlan, AdminMember, ClassSchedule, MemberBooking, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, MemberProfile, Routine, RoutineDay, RoutineExercise, Instructor } from "@/types";
+import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Routine, Instructor } from "@/types";
 import { format, subDays, addDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -67,29 +67,20 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
   },
-  { 
-    id: "user123_alex_ryder",
-    name: "Alex Ryder",
-    email: "miembro@gymflow.com",
-    joinDate: "2023-01-15",
-    status: "Activo",
-    subscriptionPlanId: "plan_premium_mensual", 
-    profilePictureUrl: "https://placehold.co/100x100.png",
-  }
+  // Alex Ryder / miembro@gymflow.com entry is no longer needed for member-specific login/profile
+  // { 
+  //   id: "user123_alex_ryder",
+  //   name: "Alex Ryder",
+  //   email: "miembro@gymflow.com",
+  //   joinDate: "2023-01-15",
+  //   status: "Activo",
+  //   subscriptionPlanId: "plan_premium_mensual", 
+  //   profilePictureUrl: "https://placehold.co/100x100.png",
+  // }
 ];
 
-export const MOCK_MEMBER_PROFILE: MemberProfile = {
-  id: "user123_alex_ryder",
-  name: "Alex Ryder",
-  email: "miembro@gymflow.com",
-  membershipType: "Premium Oro",
-  joinDate: "15 de enero de 2023",
-  profilePictureUrl: "https://placehold.co/150x150.png",
-  bookings: [
-    { id: "b1", classId: "1", className: "Flujo de Yoga Matutino", classDate: "10 de julio de 2024", classTime: "7:00 AM", status: "Asistida" },
-    { id: "b2", classId: "2", className: "Explosión HIIT", classDate: "11 de julio de 2024", classTime: "6:00 PM", status: "Reservada" },
-  ],
-};
+// MOCK_MEMBER_PROFILE removed as profile page is gone.
+// MOCK_MEMBER_BOOKINGS removed as member bookings page is gone.
 
 export const formatDate = (dateString: string | Date, outputFormat: string = "dd 'de' MMMM 'de' yyyy") => {
   try {
@@ -105,7 +96,7 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
   {
     id: "1",
     name: "Flujo de Yoga Matutino",
-    instructor: "Sarah Lee",
+    instructor: "Sarah Lee", // Instructor name as string
     time: "Lun, Mié, Vie - 7:00 AM",
     duration: "60 minutos",
     availableSlots: 15,
@@ -176,14 +167,6 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
   },
 ];
 
-export const MOCK_MEMBER_BOOKINGS: MemberBooking[] = [
-  { id: "booking_1", classId: "1", className: "Flujo de Yoga Matutino", classDate: "25 de julio de 2024", classTime: "7:00 AM", status: "Reservada" },
-  { id: "booking_2", classId: "2", className: "Explosión HIIT", classDate: "26 de julio de 2024", classTime: "6:00 PM", status: "Reservada" },
-  { id: "booking_3", classId: "3", className: "Hora de Poder en Spin", classDate: "20 de julio de 2024", classTime: "5:30 PM", status: "Asistida" },
-  { id: "booking_4", classId: "4", className: "Fitness Acuático", classDate: "15 de julio de 2024", classTime: "10:00 AM", status: "Cancelada" },
-  { id: "booking_5", classId: "5", className: "Entrenamiento de Fuerza 101", classDate: "18 de julio de 2024", classTime: "7:00 AM", status: "Asistida" },
-];
-
 export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   {
     id: "pay_001",
@@ -249,7 +232,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = ['Efectivo', 'Tarjeta de Crédit
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'];
 
 export const MOCK_GYM_SETTINGS: GymSettings = {
-  gymName: "GymFlow Pro",
+  gymName: "GymFlow", // Simplified name
   address: "Calle Falsa 123, Ciudad Ejemplo, País",
   phone: "+1 (555) 123-4567",
   email: "info@gymflow.com",
@@ -258,55 +241,14 @@ export const MOCK_GYM_SETTINGS: GymSettings = {
   twitterUrl: "https://twitter.com/gymflow",
 };
 
-export const MOCK_MEMBER_VIEW_ROUTINE: Routine = {
-  id: "routine_member_001",
-  name: "Rutina de Fuerza y Resistencia (Asignada)",
-  assignedToMemberId: MOCK_MEMBER_PROFILE.id,
-  assignedByInstructorName: "Entrenador AI",
-  startDate: formatDate(subDays(new Date(), 15), "yyyy-MM-dd"),
-  endDate: formatDate(addDays(new Date(), 15), "yyyy-MM-dd"),
-  notes: "Concéntrate en la técnica y aumenta progresivamente el peso. No olvides calentar antes y estirar después de cada sesión.",
-  days: [
-    {
-      id: "day_member_001",
-      name: "Día 1: Empuje (Pecho, Hombros, Tríceps)",
-      order: 1,
-      description: "Enfócate en movimientos compuestos para la parte superior del cuerpo.",
-      exercises: [
-        { id: "ex_member_001", name: "Press de Banca Plano", sets: "3-4", reps: "6-10", weight: "Progresivo", restPeriod: "90s", order: 1, routineDayId: "day_member_001" },
-        { id: "ex_member_002", name: "Press Militar con Barra (de pie)", sets: "3", reps: "8-12", weight: "Progresivo", restPeriod: "75s", order: 2, routineDayId: "day_member_001" },
-        { id: "ex_member_003", name: "Fondos en Paralelas (o banco)", sets: "3", reps: "Al fallo", weight: "Corporal", restPeriod: "75s", order: 3, routineDayId: "day_member_001" },
-      ]
-    },
-    {
-      id: "day_member_002",
-      name: "Día 2: Jalón (Espalda, Bíceps)",
-      order: 2,
-      description: "Trabaja la espalda en todos sus ángulos y complementa con bíceps.",
-      exercises: [
-        { id: "ex_member_004", name: "Dominadas (o Jalón al Pecho)", sets: "3-4", reps: "Al fallo / 8-12", weight: "Corporal / Progresivo", restPeriod: "90s", order: 1, routineDayId: "day_member_002" },
-        { id: "ex_member_005", name: "Remo con Barra", sets: "3", reps: "8-12", weight: "Progresivo", restPeriod: "75s", order: 2, routineDayId: "day_member_002" },
-      ]
-    },
-    {
-      id: "day_member_003",
-      name: "Día 3: Pierna Completa",
-      order: 3,
-      description: "Un día dedicado a fortalecer todo el tren inferior.",
-      exercises: [
-        { id: "ex_member_006", name: "Sentadilla Trasera con Barra", sets: "3-4", reps: "6-10", weight: "Progresivo", restPeriod: "120s", order: 1, routineDayId: "day_member_003" },
-        { id: "ex_member_007", name: "Peso Muerto Rumano con Mancuernas", sets: "3", reps: "10-15", weight: "Moderado", restPeriod: "90s", order: 2, routineDayId: "day_member_003" },
-      ]
-    }
-  ]
-};
+// MOCK_MEMBER_VIEW_ROUTINE removed as member routines page is gone.
 
 export const INITIAL_CONTEXT_ROUTINES: Routine[] = [
   {
     id: "ctx_routine_strength_template",
     name: "Plantilla: Fuerza General 3 Días",
     assignedToMemberId: null, 
-    assignedByInstructorName: "Sistema",
+    assignedByInstructorName: "Admin Sistema", // Changed from "Sistema"
     startDate: formatDate(new Date(), "yyyy-MM-dd"),
     endDate: formatDate(addDays(new Date(), 30), "yyyy-MM-dd"),
     notes: "Plantilla base para entrenamiento de fuerza de 3 días. Asignar a un miembro y ajustar según necesidades.",
@@ -346,44 +288,7 @@ export const INITIAL_CONTEXT_ROUTINES: Routine[] = [
       }
     ]
   },
-  {
-    id: "ctx_routine_cardio_focus_laura_v",
-    name: "Rutina Cardio: Laura Vargas",
-    assignedToMemberId: "member_002", 
-    assignedByInstructorName: "Ana Entrenadora",
-    startDate: formatDate(subDays(new Date(), 7), "yyyy-MM-dd"),
-    endDate: formatDate(addDays(new Date(), 23), "yyyy-MM-dd"),
-    notes: "Rutina enfocada en mejorar resistencia cardiovascular.",
-    days: [
-      {
-        id: "ctx_day_cardio_1",
-        name: "Lunes: Carrera Continua",
-        order: 1,
-        description: "Mantener ritmo constante.",
-        exercises: [
-          { id: "ctx_ex_c1_1", name: "Correr en Cinta", sets: "1", reps: "30 min", weight: "N/A", restPeriod: "N/A", order: 1 },
-        ]
-      },
-      {
-        id: "ctx_day_cardio_2",
-        name: "Miércoles: HIIT Bicicleta",
-        order: 2,
-        description: "Intervalos de alta intensidad.",
-        exercises: [
-          { id: "ctx_ex_c2_1", name: "Bicicleta Estática (Intervalos)", sets: "5", reps: "1 min fuerte / 2 min suave", weight: "N/A", restPeriod: "N/A", order: 1 },
-        ]
-      },
-      {
-        id: "ctx_day_cardio_3",
-        name: "Viernes: Natación",
-        order: 3,
-        description: "Entrenamiento completo de bajo impacto.",
-        exercises: [
-          { id: "ctx_ex_c3_1", name: "Nado Estilo Libre", sets: "1", reps: "45 min", weight: "N/A", restPeriod: "N/A", order: 1 },
-        ]
-      }
-    ]
-  }
+  // Removed routine specific to Laura Vargas as member view is gone
 ];
 
 export const MOCK_INSTRUCTORS: Instructor[] = [

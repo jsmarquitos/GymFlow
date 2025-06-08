@@ -1,10 +1,5 @@
-import { ProfileClient } from "@/components/profile/ProfileClient";
 
-export default function ProfilePage() {
-  return (
-    <div>
-      <h1 className="text-3xl font-bold mb-8 text-primary">Perfil del Miembro</h1>
-      <ProfileClient />
-    </div>
-  );
-}
+// This file is intentionally left empty as the page is removed.
+// The build system should handle its deletion.
+// If it's not deleted, this empty content prevents build errors.
+export default function ProfilePagePlaceholder() { return null; }

@@ -1,10 +1,5 @@
-import { MemberRoutineClient } from "@/components/member/routines/MemberRoutineClient";
 
-export default function RoutinesPage() {
-  return (
-    <div>
-      <h1 className="text-3xl font-bold mb-8 text-primary">Mis Rutinas</h1>
-      <MemberRoutineClient />
-    </div>
-  );
-}
+// This file is intentionally left empty as the member-facing routines page is removed.
+// Routine management is now in the admin panel.
+// If it's not deleted, this empty content prevents build errors.
+export default function MemberRoutinesPagePlaceholder() { return null; }

@@ -4,50 +4,48 @@ import type { LucideIcon } from 'lucide-react';
 export interface ClassSchedule {
   id: string;
   name: string;
-  instructor: string;
-  time: string; // e.g., "Lun, Mié, Vie - 7:00 AM"
-  duration: string; // e.g., "60 minutos"
+  instructor: string; // Instructor's name as string, managed by admin
+  time: string; 
+  duration: string; 
   availableSlots: number;
   totalSlots: number;
   description: string;
-  iconName?: string; // Nombre del icono de Lucide (e.g., "Dumbbell")
-  imageUrl?: string; // Optional: Image for the class
-  // imageHint?: string; // Removed AI hint
+  iconName?: string; 
+  imageUrl?: string;
 }
 
+// MemberBooking type remains as it might be used internally by admin to track member activity
 export interface MemberBooking {
   id: string;
   classId: string;
   className: string;
-  classDate: string; // e.g., "2024-07-15"
-  classTime: string; // e.g., "10:00 AM"
+  classDate: string; 
+  classTime: string; 
   status: 'Reservada' | 'Asistida' | 'Cancelada';
 }
 
+// MemberProfile type for admin management, not for a member-facing profile page
 export interface MemberProfile {
-  id: string;
+  id: string; // Or AdminMember if we consolidate
   name: string;
   email: string;
-  membershipType: string;
-  joinDate: string; // e.g., "2023-01-20"
+  membershipType: string; // This implies SubscriptionPlan data
+  joinDate: string; 
   profilePictureUrl?: string;
-  // profilePictureHint?: string; // Removed AI hint
-  bookings: MemberBooking[];
+  // bookings field might be removed if not shown directly in an admin view of a member
+  // bookings: MemberBooking[]; // This would require fetching/linking, complex for current scope
 }
 
 export interface NavItemConfig {
   href: string;
   label: string;
   icon: LucideIcon;
-  adminOnly?: boolean;
-  requiresAuth?: boolean;
-  instructorOnly?: boolean;
-  memberOnly?: boolean;
-  instructorAllowed?: boolean;
-  hideWhenLoggedIn?: boolean; // Para ocultar "Login", "Registro" cuando ya está logueado
+  adminOnly?: boolean; // Still relevant for admin panel structure
+  requiresAuth?: boolean; // Relevant for admin panel access
+  // instructorOnly, memberOnly, instructorAllowed removed
+  hideWhenLoggedIn?: boolean; // Still relevant for Login/Logout links
 }
 
-// Tipos para el Panel de Administración
 export interface SubscriptionPlan {
   id: string;
   name: string;
@@ -57,15 +55,14 @@ export interface SubscriptionPlan {
   description?: string;
 }
 
-export interface AdminMember {
+export interface AdminMember { // This type represents members as data managed by admin
   id: string;
   name: string;
   email: string;
-  joinDate: string; // formato "yyyy-MM-dd" para facilitar la ordenación/manejo
+  joinDate: string; 
   status: 'Activo' | 'Inactivo' | 'Suspendido';
-  subscriptionPlanId: string | null; // Puede no tener plan
+  subscriptionPlanId: string | null; 
   profilePictureUrl?: string;
-  // profilePictureHint?: string; // Removed AI hint
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -73,26 +70,25 @@ export type PaymentMethod = 'Efectivo' | 'Tarjeta de Crédito' | 'Tarjeta de Dé
 
 export interface PaymentRecord {
   id: string;
-  memberId: string;
-  memberName: string; // Para facilitar la visualización en la tabla de pagos
-  paymentDate: string; // formato "yyyy-MM-dd"
+  memberId: string; // Links to AdminMember.id
+  memberName: string; 
+  paymentDate: string; 
   amount: number;
   paymentMethod: PaymentMethod;
-  coveredPeriodStart: string; // formato "yyyy-MM-dd"
-  coveredPeriodEnd: string; // formato "yyyy-MM-dd"
+  coveredPeriodStart: string; 
+  coveredPeriodEnd: string; 
   status: PaymentStatus;
-  notes?: string; // Notas adicionales sobre el pago
+  notes?: string; 
 }
 
-// Tipo para el usuario autenticado
+// Simplified User type for authentication context
 export interface User {
-  id: string; // ID único para cada usuario
-  name?: string; // Nombre del usuario, especialmente para miembros registrados
-  role: 'admin' | 'member' | 'instructor';
-  email: string; // Email siempre será requerido
+  id: string; 
+  name?: string; 
+  role: 'admin'; // Only admin role logs in
+  email: string; 
 }
 
-// Tipo para la configuración general del gimnasio
 export interface GymSettings {
   gymName: string;
   address?: string;
@@ -103,46 +99,45 @@ export interface GymSettings {
   twitterUrl?: string;
 }
 
-// Tipos para Rutinas de Entrenamiento (Estructura Anidada para Contexto)
+// Types for Routines (managed by Admin)
 export interface RoutineExercise {
   id: string;
   name: string;
-  sets: string; // Ej: "3-4"
-  reps: string; // Ej: "8-12"
-  weight?: string; // Ej: "50kg", "Progresivo", "Corporal"
-  restPeriod?: string; // Ej: "60-90s"
-  notes?: string; // Notas específicas del ejercicio
-  order: number; // Para ordenar los ejercicios dentro del día
-  routineDayId?: string; // Added to link exercise to its day, useful if exercises are flat
+  sets: string; 
+  reps: string; 
+  weight?: string; 
+  restPeriod?: string; 
+  notes?: string; 
+  order: number; 
+  // routineDayId removed as exercises are nested within days
 }
 
 export interface RoutineDay {
   id: string;
-  name: string; // Ej: "Día 1: Pecho y Tríceps"
-  order: number; // Para ordenar los días
-  description?: string; // Descripción o enfoque del día
+  name: string; 
+  order: number; 
+  description?: string; 
   exercises: RoutineExercise[];
 }
 
 export interface Routine {
   id: string;
   name: string;
-  assignedToMemberId: string | null; // Puede ser null si es una plantilla
-  assignedByInstructorName: string; // Nombre del instructor que la crea/asigna
+  assignedToMemberId: string | null; // Links to AdminMember.id, null if template
+  assignedByInstructorName: string; // Name of instructor (data entry)
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
-  notes?: string; // Notas generales de la rutina
+  notes?: string; 
   days: RoutineDay[];
 }
 
-// Tipo para Instructores
+// Instructor type for data management by Admin
 export interface Instructor {
   id: string;
   name: string;
   email: string;
-  specialization: string; // Ej: "Yoga, Pilates", "Entrenamiento de Fuerza"
+  specialization: string; 
   bio?: string;
   profilePictureUrl?: string;
-  // profilePictureHint?: string; // Removed AI hint
-  joinDate: string; // formato "yyyy-MM-dd"
+  joinDate: string; 
 }
