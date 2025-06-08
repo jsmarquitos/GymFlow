@@ -1,13 +1,4 @@
 
-"use client";
-
-import { useContext } from 'react';
-import { RoutineContext } from '@/contexts/RoutineContext';
-
-export const useRoutines = () => {
-  const context = useContext(RoutineContext);
-  if (context === undefined) {
-    throw new Error('useRoutines debe ser utilizado dentro de un RoutineProvider');
-  }
-  return context;
-};
+// This file is intentionally left empty as the routine management feature is removed.
+// If it's not deleted, this empty content prevents build errors.
+export function useRoutinesPlaceholder() { return null; }

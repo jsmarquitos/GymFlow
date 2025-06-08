@@ -1,5 +1,5 @@
 
-import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Routine, Instructor } from "@/types";
+import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor } from "@/types"; // Routine types removed
 import { format, subDays, addDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -67,27 +67,14 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
   },
-  // Alex Ryder / miembro@gymflow.com entry is no longer needed for member-specific login/profile
-  // { 
-  //   id: "user123_alex_ryder",
-  //   name: "Alex Ryder",
-  //   email: "miembro@gymflow.com",
-  //   joinDate: "2023-01-15",
-  //   status: "Activo",
-  //   subscriptionPlanId: "plan_premium_mensual", 
-  //   profilePictureUrl: "https://placehold.co/100x100.png",
-  // }
 ];
-
-// MOCK_MEMBER_PROFILE removed as profile page is gone.
-// MOCK_MEMBER_BOOKINGS removed as member bookings page is gone.
 
 export const formatDate = (dateString: string | Date, outputFormat: string = "dd 'de' MMMM 'de' yyyy") => {
   try {
     const date = typeof dateString === 'string' ? new Date(dateString.includes('T') ? dateString : dateString + 'T00:00:00') : dateString;
     return format(date, outputFormat, { locale: es });
   } catch (error) {
-    console.warn(`Error formatting date: ${dateString}`, error);
+    console.warn(\`Error formatting date: \${dateString}\`, error);
     return "Fecha inválida";
   }
 };
@@ -96,7 +83,7 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
   {
     id: "1",
     name: "Flujo de Yoga Matutino",
-    instructor: "Sarah Lee", // Instructor name as string
+    instructor: "Sarah Lee", 
     time: "Lun, Mié, Vie - 7:00 AM",
     duration: "60 minutos",
     availableSlots: 15,
@@ -232,7 +219,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = ['Efectivo', 'Tarjeta de Crédit
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'];
 
 export const MOCK_GYM_SETTINGS: GymSettings = {
-  gymName: "GymFlow", // Simplified name
+  gymName: "GymFlow",
   address: "Calle Falsa 123, Ciudad Ejemplo, País",
   phone: "+1 (555) 123-4567",
   email: "info@gymflow.com",
@@ -240,56 +227,6 @@ export const MOCK_GYM_SETTINGS: GymSettings = {
   facebookUrl: "https://facebook.com/gymflow",
   twitterUrl: "https://twitter.com/gymflow",
 };
-
-// MOCK_MEMBER_VIEW_ROUTINE removed as member routines page is gone.
-
-export const INITIAL_CONTEXT_ROUTINES: Routine[] = [
-  {
-    id: "ctx_routine_strength_template",
-    name: "Plantilla: Fuerza General 3 Días",
-    assignedToMemberId: null, 
-    assignedByInstructorName: "Admin Sistema", // Changed from "Sistema"
-    startDate: formatDate(new Date(), "yyyy-MM-dd"),
-    endDate: formatDate(addDays(new Date(), 30), "yyyy-MM-dd"),
-    notes: "Plantilla base para entrenamiento de fuerza de 3 días. Asignar a un miembro y ajustar según necesidades.",
-    days: [
-      {
-        id: "ctx_day_1_push",
-        name: "Día 1: Empuje (Pecho, Hombro, Tríceps)",
-        order: 1,
-        description: "Movimientos de empuje para la parte superior.",
-        exercises: [
-          { id: "ctx_ex_1_1", name: "Press Banca", sets: "4", reps: "8-12", weight: "70% RM", restPeriod: "90s", order: 1 },
-          { id: "ctx_ex_1_2", name: "Press Inclinado Mancuernas", sets: "3", reps: "10-15", weight: "60% RM", restPeriod: "75s", order: 2 },
-          { id: "ctx_ex_1_3", name: "Extensiones Tríceps Polea", sets: "3", reps: "12-15", weight: " ajustable", restPeriod: "60s", order: 3 },
-        ]
-      },
-      {
-        id: "ctx_day_2_pull",
-        name: "Día 2: Jalón (Espalda, Bíceps)",
-        order: 2,
-        description: "Movimientos de tracción para la parte superior.",
-        exercises: [
-          { id: "ctx_ex_2_1", name: "Dominadas Asistidas", sets: "4", reps: "Max", weight: "Asistencia X", restPeriod: "90s", order: 1 },
-          { id: "ctx_ex_2_2", name: "Remo con Barra", sets: "3", reps: "8-12", weight: "70% RM", restPeriod: "75s", order: 2 },
-          { id: "ctx_ex_2_3", name: "Curl Bíceps Mancuernas", sets: "3", reps: "10-15", weight: "ajustable", restPeriod: "60s", order: 3 },
-        ]
-      },
-      {
-        id: "ctx_day_3_legs",
-        name: "Día 3: Piernas",
-        order: 3,
-        description: "Entrenamiento completo de tren inferior.",
-        exercises: [
-          { id: "ctx_ex_3_1", name: "Sentadilla", sets: "4", reps: "8-12", weight: "75% RM", restPeriod: "120s", order: 1 },
-          { id: "ctx_ex_3_2", name: "Peso Muerto Rumano", sets: "3", reps: "10-15", weight: "65% RM", restPeriod: "90s", order: 2 },
-          { id: "ctx_ex_3_3", name: "Elevación Gemelos", sets: "3", reps: "15-20", weight: "ajustable", restPeriod: "60s", order: 3 },
-        ]
-      }
-    ]
-  },
-  // Removed routine specific to Laura Vargas as member view is gone
-];
 
 export const MOCK_INSTRUCTORS: Instructor[] = [
   {
@@ -319,3 +256,5 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     joinDate: "2023-01-15",
   },
 ];
+
+// INITIAL_CONTEXT_ROUTINES and MOCK_MEMBER_VIEW_ROUTINE removed
