@@ -15,8 +15,8 @@
     --popover: 0 0% 100%;    /* White for popovers */
     --popover-foreground: 210 15% 25%; /* Dark gray/blue text for popovers */
 
-    /* Primary: Vibrant Cyan #42C2FF (approx HSL: 199 100% 63%) for light theme */
-    --primary: 199 100% 63%; 
+    /* Primary: Vibrant Cyan, adjusted darker (original: 199 100% 63%) */
+    --primary: 199 100% 53%; 
     --primary-foreground: 210 20% 5%; /* Darker text for cyan */
 
     --secondary: 210 15% 92%; /* Light gray for secondary buttons */
@@ -34,10 +34,10 @@
 
     --border: 210 15% 90%;    /* Light gray border for tables, cards */
     --input: 210 15% 85%;     /* Light gray for input borders (input bg is card/white) */
-    --ring: 199 100% 63%;     /* Primary color for rings */
+    --ring: 199 100% 53%;     /* Primary color for rings (adjusted to match new primary) */
     
     /* Chart colors for light theme - can be adjusted */
-    --chart-1: 199 100% 63%; /* primary */
+    --chart-1: 199 100% 53%; /* primary (adjusted) */
     --chart-2: 278 56% 67%; /* accent */
     --chart-3: 12 76% 61%;  /* orange */
     --chart-4: 173 58% 39%; /* green */
