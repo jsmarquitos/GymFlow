@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Clipboard } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, IdCard } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/constants";
 
@@ -77,7 +77,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
               <TableCell className="font-medium">{member.name}</TableCell>
               <TableCell className="text-xs">
                 <div className="flex items-center">
-                  <Clipboard className="mr-1 h-3 w-3 text-muted-foreground"/> 
+                  <IdCard className="mr-1 h-3 w-3 text-muted-foreground"/> 
                   {member.dni || "-"}
                 </div>
               </TableCell>
@@ -110,4 +110,3 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     </div>
   );
 }
-

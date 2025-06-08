@@ -16,7 +16,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 const memberFormSchema = z.object({
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   email: z.string().email("Formato de email inválido."),
-  dni: z.string().max(20, "El DNI no puede exceder los 20 caracteres.").optional().or(z.literal('')).nullable(),
+  dni: z.string()
+    .regex(/^\d*$/, "El DNI solo debe contener números.")
+    .max(20, "El DNI no puede exceder los 20 caracteres.")
+    .optional().or(z.literal('')).nullable(),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
@@ -83,7 +86,7 @@ export function MemberFormDialog({
         });
       }
     }
-  }, [member, isOpen, form, defaultJoinDate]); // form was missing in deps
+  }, [member, isOpen, form, defaultJoinDate]); 
 
   const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
     const submissionData: AdminMember = {
@@ -93,7 +96,7 @@ export function MemberFormDialog({
       joinDate: member ? member.joinDate : data.joinDate || defaultJoinDate,
       subscriptionPlanId: data.subscriptionPlanId || null,
       hierarchyId: data.hierarchyId || null,
-      dni: data.dni || undefined, // Ensure DNI is undefined if empty/null for cleaner data
+      dni: data.dni || undefined, 
     };
     onSubmit(submissionData);
     onOpenChange(false);
@@ -110,7 +113,7 @@ export function MemberFormDialog({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 py-2">
-            <ScrollArea className="h-[calc(80vh-100px)] pr-4"> {/* Adjusted height */}
+            <ScrollArea className="h-[calc(80vh-100px)] pr-4"> 
               <div className="space-y-4 p-1">
                 <FormField
                   control={form.control}
@@ -143,9 +146,9 @@ export function MemberFormDialog({
                   name="dni"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>DNI (Opcional)</FormLabel>
+                      <FormLabel>DNI (Opcional, solo números)</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ej: 12345678X" {...field} value={field.value ?? ""} />
+                        <Input placeholder="Ej: 12345678" {...field} value={field.value ?? ""} type="text" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
