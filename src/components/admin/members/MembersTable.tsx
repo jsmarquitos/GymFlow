@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Clipboard, Award } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, Clipboard } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/constants";
 
@@ -25,15 +25,10 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     return plan ? <Badge variant="secondary">{plan.name}</Badge> : <Badge variant="outline">Desconocido</Badge>;
   };
 
-  const getHierarchyName = (hierarchyId: string | null | undefined) => {
-    if (!hierarchyId) return <Badge variant="outline">Sin Jerarquía</Badge>;
+  const getHierarchyName = (hierarchyId: string | null | undefined): string => {
+    if (!hierarchyId) return "Sin Jerarquía";
     const hierarchy = availableHierarchies.find(h => h.id === hierarchyId);
-    return hierarchy ? (
-      <Badge style={{ backgroundColor: 'hsl(var(--accent))', color: 'hsl(var(--accent-foreground))' }}>
-        <Award className="mr-1 h-3 w-3" />
-        {hierarchy.name}
-      </Badge>
-    ) : <Badge variant="outline">Desconocida</Badge>;
+    return hierarchy ? hierarchy.name : "Desconocida";
   };
 
   const getStatusBadge = (status: AdminMember["status"]) => {
@@ -115,3 +110,4 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     </div>
   );
 }
+
