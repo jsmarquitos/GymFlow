@@ -14,17 +14,18 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const memberFormSchema = z.object({
+  hierarchyId: z.string({ required_error: "La jerarquía es requerida." })
+               .min(1, "La jerarquía es requerida."),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
+  dni: z.string({ required_error: "El DNI es requerido." })
+        .min(1, "El DNI es requerido.")
+        .regex(/^\d+$/, "El DNI solo debe contener números.")
+        .max(20, "El DNI no puede exceder los 20 caracteres."),
   email: z.string().email("Formato de email inválido."),
-  dni: z.string()
-    .regex(/^\d*$/, "El DNI solo debe contener números.")
-    .max(20, "El DNI no puede exceder los 20 caracteres.")
-    .optional().or(z.literal('')).nullable(),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
   subscriptionPlanId: z.string().nullable().optional(), 
-  hierarchyId: z.string().nullable().optional(),
   joinDate: z.string().optional(), 
 });
 
@@ -52,12 +53,12 @@ export function MemberFormDialog({
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
+      hierarchyId: "", // Now required, default to empty string for selection
       name: "",
+      dni: "", // Now required, default to empty string
       email: "",
-      dni: null,
       status: "Activo",
       subscriptionPlanId: null,
-      hierarchyId: null,
       joinDate: defaultJoinDate,
     },
   });
@@ -66,22 +67,22 @@ export function MemberFormDialog({
     if (isOpen) {
       if (member) {
         form.reset({
+          hierarchyId: member.hierarchyId || "", // Ensure it's a string
           name: member.name,
+          dni: member.dni || "", // Ensure it's a string
           email: member.email,
-          dni: member.dni || null,
           status: member.status,
           subscriptionPlanId: member.subscriptionPlanId,
-          hierarchyId: member.hierarchyId || null,
           joinDate: member.joinDate,
         });
       } else {
         form.reset({ 
+          hierarchyId: "",
           name: "",
+          dni: "",
           email: "",
-          dni: null,
           status: "Activo",
           subscriptionPlanId: null,
-          hierarchyId: null,
           joinDate: defaultJoinDate,
         });
       }
@@ -95,8 +96,8 @@ export function MemberFormDialog({
       id: member ? member.id : `new_${Date.now()}`, 
       joinDate: member ? member.joinDate : data.joinDate || defaultJoinDate,
       subscriptionPlanId: data.subscriptionPlanId || null,
-      hierarchyId: data.hierarchyId || null,
-      dni: data.dni || undefined, 
+      hierarchyId: data.hierarchyId, // Already a string from form
+      dni: data.dni, // Already a string from form
     };
     onSubmit(submissionData);
     onOpenChange(false);
@@ -122,8 +123,8 @@ export function MemberFormDialog({
                     <FormItem>
                       <FormLabel>Jerarquía</FormLabel>
                       <Select 
-                        onValueChange={(value) => field.onChange(value === "none" ? null : value)} 
-                        value={field.value === null ? "none" : field.value || undefined}
+                        onValueChange={field.onChange} 
+                        value={field.value} // field.value will be a string
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -131,7 +132,7 @@ export function MemberFormDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">Sin Jerarquía</SelectItem>
+                          {/* Removed "Sin Jerarquía" as it's now required */}
                           {availableHierarchies.map(level => (
                             <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
                           ))}
@@ -159,9 +160,9 @@ export function MemberFormDialog({
                   name="dni"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>DNI (Opcional, solo números)</FormLabel>
+                      <FormLabel>DNI</FormLabel> 
                       <FormControl>
-                        <Input placeholder="Ej: 12345678" {...field} value={field.value ?? ""} type="text" />
+                        <Input placeholder="Ej: 12345678" {...field} type="text" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
