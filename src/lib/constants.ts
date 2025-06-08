@@ -1,5 +1,5 @@
 
-import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor } from "@/types"; // Routine types removed
+import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor } from "@/types";
 import { format, subDays, addDays } from "date-fns";
 import { es } from "date-fns/locale";
 
@@ -74,7 +74,7 @@ export const formatDate = (dateString: string | Date, outputFormat: string = "dd
     const date = typeof dateString === 'string' ? new Date(dateString.includes('T') ? dateString : dateString + 'T00:00:00') : dateString;
     return format(date, outputFormat, { locale: es });
   } catch (error) {
-    console.warn(\`Error formatting date: \${dateString}\`, error);
+    console.warn(`Error formatting date: ${dateString}`, error);
     return "Fecha inválida";
   }
 };
@@ -83,7 +83,7 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
   {
     id: "1",
     name: "Flujo de Yoga Matutino",
-    instructor: "Sarah Lee", 
+    instructor: "Sarah Lee",
     time: "Lun, Mié, Vie - 7:00 AM",
     duration: "60 minutos",
     availableSlots: 15,
@@ -256,5 +256,3 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     joinDate: "2023-01-15",
   },
 ];
-
-// INITIAL_CONTEXT_ROUTINES and MOCK_MEMBER_VIEW_ROUTINE removed
