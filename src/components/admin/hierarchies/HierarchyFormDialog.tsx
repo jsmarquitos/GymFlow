@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
 const hierarchyFormSchema = z.object({
-  name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100, "El nombre no puede exceder los 100 caracteres."),
+  name: z.string().min(2, "La jerarquía debe tener al menos 2 caracteres.").max(100, "La jerarquía no puede exceder los 100 caracteres."),
   description: z.string().max(300, "La descripción no puede exceder los 300 caracteres.").optional().or(z.literal('')),
 });
 
@@ -48,7 +48,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
         form.reset(defaultFormValues);
       }
     }
-  }, [level, isOpen, form, defaultFormValues]); // Added 'form' to dependencies
+  }, [level, isOpen, form, defaultFormValues]); 
 
   const handleSubmit: SubmitHandler<HierarchyFormValues> = (data) => {
     if (level) {
@@ -63,7 +63,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{level ? "Editar Nivel de Jerarquía" : "Añadir Nuevo Nivel de Jerarquía"}</DialogTitle>
+          <DialogTitle>{level ? "Editar Nivel de Jerarquía" : "Añadir Jerarquía"}</DialogTitle>
           <DialogDescription>
             {level ? "Actualiza los detalles del nivel." : "Completa la información para añadir un nuevo nivel."}
           </DialogDescription>
@@ -75,7 +75,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nombre del Nivel</FormLabel>
+                  <FormLabel>Jerarquía</FormLabel>
                   <FormControl>
                     <Input placeholder="Ej: Avanzado, Competidor" {...field} />
                   </FormControl>
@@ -110,3 +110,4 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
     </Dialog>
   );
 }
+
