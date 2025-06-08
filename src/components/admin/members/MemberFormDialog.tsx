@@ -23,7 +23,6 @@ const memberFormSchema = z.object({
   subscriptionPlanId: z.string().nullable().optional(), 
   hierarchyId: z.string().nullable().optional(),
   joinDate: z.string().optional(), 
-  profilePictureUrl: z.string().url().optional().or(z.literal('')),
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
@@ -57,7 +56,6 @@ export function MemberFormDialog({
       subscriptionPlanId: null,
       hierarchyId: null,
       joinDate: defaultJoinDate,
-      profilePictureUrl: "",
     },
   });
 
@@ -72,7 +70,6 @@ export function MemberFormDialog({
           subscriptionPlanId: member.subscriptionPlanId,
           hierarchyId: member.hierarchyId || null,
           joinDate: member.joinDate,
-          profilePictureUrl: member.profilePictureUrl || "",
         });
       } else {
         form.reset({ 
@@ -83,7 +80,6 @@ export function MemberFormDialog({
           subscriptionPlanId: null,
           hierarchyId: null,
           joinDate: defaultJoinDate,
-          profilePictureUrl: "",
         });
       }
     }
@@ -151,20 +147,6 @@ export function MemberFormDialog({
                       <FormControl>
                         <Input placeholder="Ej: 12345678X" {...field} value={field.value ?? ""} />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                 <FormField
-                  control={form.control}
-                  name="profilePictureUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>URL Foto de Perfil (Opcional)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="https://placehold.co/100x100.png" {...field} />
-                      </FormControl>
-                      <FormDescription>Introduce la URL de una imagen para el perfil.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
