@@ -1,7 +1,14 @@
 
-import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor } from "@/types";
-import { format, subDays, addDays } from "date-fns";
+import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel } from "@/types";
+import { format } from "date-fns";
 import { es } from "date-fns/locale";
+
+export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
+  { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.' },
+  { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.' },
+  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.' },
+  { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.' },
+];
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
@@ -39,6 +46,8 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_premium_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
+    dni: "12345678A",
+    hierarchyId: "h_intermediate",
   },
   {
     id: "member_002",
@@ -48,6 +57,8 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
+    dni: "87654321B",
+    hierarchyId: "h_beginner",
   },
   {
     id: "member_003",
@@ -57,6 +68,8 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Inactivo",
     subscriptionPlanId: null,
     profilePictureUrl: "https://placehold.co/100x100.png",
+    dni: "11223344C",
+    hierarchyId: null,
   },
   {
     id: "member_004",
@@ -66,6 +79,8 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Suspendido",
     subscriptionPlanId: "plan_basic_mensual",
     profilePictureUrl: "https://placehold.co/100x100.png",
+    dni: "44332211D",
+    hierarchyId: "h_advanced",
   },
 ];
 

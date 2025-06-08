@@ -10,8 +10,8 @@ import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { GymSettingsProvider } from '@/contexts/GymSettingsContext';
 import { ClassScheduleProvider } from '@/contexts/ClassScheduleContext';
-// RoutineProvider import removed
 import { InstructorProvider } from '@/contexts/InstructorContext'; 
+import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -35,25 +35,25 @@ export default function RootLayout({
         <AuthProvider>
           <GymSettingsProvider>
             <ClassScheduleProvider>
-              {/* RoutineProvider removed */}
               <InstructorProvider> 
-                <ThemeProvider
-                  attribute="class"
-                  defaultTheme="system"
-                  enableSystem
-                  disableTransitionOnChange
-                >
-                  <div className="flex flex-col min-h-screen">
-                    <Header />
-                    <main className="flex-grow container mx-auto px-4 py-8 animate-fadeInPage">
-                      {children}
-                    </main>
-                    <Footer />
-                  </div>
-                  <Toaster />
-                </ThemeProvider>
+                <HierarchyLevelProvider>
+                  <ThemeProvider
+                    attribute="class"
+                    defaultTheme="system"
+                    enableSystem
+                    disableTransitionOnChange
+                  >
+                    <div className="flex flex-col min-h-screen">
+                      <Header />
+                      <main className="flex-grow container mx-auto px-4 py-8 animate-fadeInPage">
+                        {children}
+                      </main>
+                      <Footer />
+                    </div>
+                    <Toaster />
+                  </ThemeProvider>
+                </HierarchyLevelProvider>
               </InstructorProvider>
-              {/* RoutineProvider removed */}
             </ClassScheduleProvider>
           </GymSettingsProvider>
         </AuthProvider>

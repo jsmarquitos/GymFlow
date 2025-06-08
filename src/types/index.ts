@@ -32,6 +32,12 @@ export interface SubscriptionPlan {
   description?: string;
 }
 
+export interface HierarchyLevel {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export interface AdminMember { 
   id: string;
   name: string;
@@ -40,6 +46,8 @@ export interface AdminMember {
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
   profilePictureUrl?: string;
+  dni?: string;
+  hierarchyId?: string | null;
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -84,5 +92,3 @@ export interface Instructor {
   profilePictureUrl?: string;
   joinDate: string; 
 }
-
-// Routine, RoutineDay, RoutineExercise types removed

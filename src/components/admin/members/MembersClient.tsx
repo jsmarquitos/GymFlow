@@ -1,12 +1,14 @@
+
 "use client";
 
 import { useState } from "react";
-import type { AdminMember, SubscriptionPlan } from "@/types";
+import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
 import { Button } from "@/components/ui/button";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Loader2 } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
-import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS } from "@/lib/constants"; // For initial state if needed or for reset
+import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS } from "@/lib/constants"; 
+import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 
 interface MembersClientProps {
   initialMembers: AdminMember[];
@@ -17,9 +19,10 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
   const [members, setMembers] = useState<AdminMember[]>(initialMembers);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
+  
+  const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
 
   const handleAddMember = (member: AdminMember) => {
-    // En una app real, esto sería una llamada API
     setMembers(prev => [...prev, { ...member, id: `member_${Date.now()}` }]);
   };
 
@@ -28,7 +31,6 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
   };
 
   const handleDeleteMember = (memberId: string) => {
-    // Confirmación y llamada API en app real
     setMembers(prev => prev.filter(m => m.id !== memberId));
   };
 
@@ -42,6 +44,15 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
     setIsFormOpen(true);
   };
 
+  if (isLoadingHierarchies) {
+    return (
+      <div className="flex justify-center items-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="ml-2 text-muted-foreground">Cargando datos necesarios...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
@@ -53,6 +64,7 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
       <MembersTable
         members={members}
         availablePlans={availablePlans}
+        availableHierarchies={hierarchyLevels}
         onEdit={openFormForEdit}
         onDelete={handleDeleteMember}
       />
@@ -61,6 +73,7 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
         onOpenChange={setIsFormOpen}
         member={editingMember}
         availablePlans={availablePlans}
+        availableHierarchies={hierarchyLevels}
         onSubmit={editingMember ? handleUpdateMember : handleAddMember}
       />
     </div>
