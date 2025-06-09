@@ -6,7 +6,7 @@ import type { PaymentRecord, AdminMember, PaymentMethod, PaymentStatus } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Search } from "lucide-react";
+import { PlusCircle, Search, CalendarIcon, Download } from "lucide-react";
 import { PaymentsTable } from "./PaymentsTable";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 import {
@@ -20,6 +20,12 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format, parseISO, isValid } from "date-fns";
+import { es } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
 
 interface PaymentsClientProps {
   initialPayments: PaymentRecord[];
@@ -35,6 +41,10 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
   const [filterMemberName, setFilterMemberName] = useState("");
   const [filterPaymentMethod, setFilterPaymentMethod] = useState<PaymentMethod | "all">("all");
   const [filterStatus, setFilterStatus] = useState<PaymentStatus | "all">("all");
+
+  const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
+  const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
+  const { toast } = useToast();
 
   const handleAddPayment = (newPayment: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = members.find(m => m.id === newPayment.memberId);
@@ -85,22 +95,58 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
     });
   }, [payments, filterMemberName, filterPaymentMethod, filterStatus]);
 
+  const handleExport = () => {
+    if (!exportStartDate || !exportEndDate) {
+      toast({
+        title: "Rango de Fechas Requerido",
+        description: "Por favor, selecciona una fecha de inicio y fin para exportar.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (exportEndDate < exportStartDate) {
+      toast({
+        title: "Rango de Fechas Inválido",
+        description: "La fecha de fin no puede ser anterior a la fecha de inicio.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const paymentsToExport = payments.filter(payment => {
+      // Ensure payment.paymentDate is a valid date string before parsing
+      const paymentDate = parseISO(payment.paymentDate);
+      if (!isValid(paymentDate)) return false;
+
+      return paymentDate >= exportStartDate && paymentDate <= exportEndDate;
+    });
+
+    toast({
+      title: "Exportación Simulada",
+      description: `Se exportarían ${paymentsToExport.length} registros de pago. La generación real de archivos (Excel/PDF) es una funcionalidad avanzada.`,
+    });
+    // En una implementación real, aquí llamarías a una función para generar el archivo.
+    // console.log("Pagos a exportar:", paymentsToExport);
+  };
+
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+    <div className="space-y-6">
+      {/* Filtros existentes y botón Añadir Pago */}
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
+        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto flex-wrap">
           <div className="relative w-full sm:w-auto">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
-              placeholder="Filtrar por miembro..."
+              placeholder="Buscar por miembro..."
               value={filterMemberName}
               onChange={(e) => setFilterMemberName(e.target.value)}
-              className="pl-8 w-full sm:w-[250px]"
+              className="pl-8 w-full sm:w-[200px] lg:w-[250px]"
             />
           </div>
           <Select value={filterPaymentMethod} onValueChange={(value) => setFilterPaymentMethod(value as PaymentMethod | "all")}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger className="w-full sm:w-[170px] lg:w-[180px]">
               <SelectValue placeholder="Método de pago" />
             </SelectTrigger>
             <SelectContent>
@@ -111,7 +157,7 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
             </SelectContent>
           </Select>
           <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as PaymentStatus | "all")}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger className="w-full sm:w-[170px] lg:w-[180px]">
               <SelectValue placeholder="Estado del pago" />
             </SelectTrigger>
             <SelectContent>
@@ -126,6 +172,66 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
           <PlusCircle className="mr-2 h-4 w-4" />
           Añadir Pago
         </Button>
+      </div>
+
+      {/* Sección de Exportación */}
+      <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
+        <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
+        <div className="flex flex-col md:flex-row gap-4 items-center">
+          <div className="w-full md:w-auto">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant={"outline"}
+                  className={cn(
+                    "w-full md:w-[240px] justify-start text-left font-normal",
+                    !exportStartDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {exportStartDate ? format(exportStartDate, "PPP", { locale: es }) : <span>Fecha desde</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={exportStartDate}
+                  onSelect={setExportStartDate}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="w-full md:w-auto">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant={"outline"}
+                  className={cn(
+                    "w-full md:w-[240px] justify-start text-left font-normal",
+                    !exportEndDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {exportEndDate ? format(exportEndDate, "PPP", { locale: es }) : <span>Fecha hasta</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={exportEndDate}
+                  onSelect={setExportEndDate}
+                  disabled={(date) => exportStartDate && date < exportStartDate}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <Button onClick={handleExport} className="w-full md:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
+            <Download className="mr-2 h-4 w-4" />
+            Exportar
+          </Button>
+        </div>
       </div>
       
       <PaymentsTable
@@ -161,3 +267,4 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
     </div>
   );
 }
+
