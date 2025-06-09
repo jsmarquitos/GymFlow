@@ -23,7 +23,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
-import { format, parseISO, isValid } from "date-fns";
+import { format, parseISO, isValid, formatISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 
@@ -31,6 +31,18 @@ interface PaymentsClientProps {
   initialPayments: PaymentRecord[];
   members: AdminMember[]; 
 }
+
+const formatCsvCell = (value: any): string => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  let strValue = String(value);
+  if (strValue.includes(',') || strValue.includes('\n') || strValue.includes('"')) {
+    strValue = strValue.replace(/"/g, '""'); // Escape double quotes
+    return `"${strValue}"`;
+  }
+  return strValue;
+};
 
 export function PaymentsClient({ initialPayments, members }: PaymentsClientProps) {
   const [payments, setPayments] = useState<PaymentRecord[]>(initialPayments);
@@ -114,19 +126,66 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
     }
 
     const paymentsToExport = payments.filter(payment => {
-      // Ensure payment.paymentDate is a valid date string before parsing
       const paymentDate = parseISO(payment.paymentDate);
       if (!isValid(paymentDate)) return false;
-
-      return paymentDate >= exportStartDate && paymentDate <= exportEndDate;
+      // Adjust exportStartDate to be the beginning of the day and exportEndDate to be the end of the day
+      const startOfDay = new Date(exportStartDate.getFullYear(), exportStartDate.getMonth(), exportStartDate.getDate(), 0, 0, 0);
+      const endOfDay = new Date(exportEndDate.getFullYear(), exportEndDate.getMonth(), exportEndDate.getDate(), 23, 59, 59);
+      return paymentDate >= startOfDay && paymentDate <= endOfDay;
     });
 
-    toast({
-      title: "Exportación Simulada",
-      description: `Se exportarían ${paymentsToExport.length} registros de pago. La generación real de archivos (Excel/PDF) es una funcionalidad avanzada.`,
-    });
-    // En una implementación real, aquí llamarías a una función para generar el archivo.
-    // console.log("Pagos a exportar:", paymentsToExport);
+    if (paymentsToExport.length === 0) {
+      toast({
+        title: "Sin Datos para Exportar",
+        description: "No se encontraron registros de pago en el rango de fechas seleccionado.",
+      });
+      return;
+    }
+
+    const csvHeader = [
+      "ID Pago", "ID Miembro", "Nombre Miembro", "Fecha de Pago", "Monto", 
+      "Método de Pago", "Período Cubierto (Inicio)", "Período Cubierto (Fin)", 
+      "Estado", "Notas"
+    ].map(formatCsvCell).join(',') + '\n';
+
+    const csvRows = paymentsToExport.map(p => [
+      p.id,
+      p.memberId,
+      p.memberName,
+      p.paymentDate, // Already YYYY-MM-DD
+      p.amount.toFixed(2),
+      p.paymentMethod,
+      p.coveredPeriodStart, // Already YYYY-MM-DD
+      p.coveredPeriodEnd,   // Already YYYY-MM-DD
+      p.status,
+      p.notes || ""
+    ].map(formatCsvCell).join(',')).join('\n');
+
+    const csvString = csvHeader + csvRows;
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) { // Check if HTML5 download attribute is supported
+      const url = URL.createObjectURL(blob);
+      const startDateFormatted = format(exportStartDate, "yyyy-MM-dd");
+      const endDateFormatted = format(exportEndDate, "yyyy-MM-dd");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `pagos_gymflow_${startDateFormatted}_a_${endDateFormatted}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast({
+        title: "Exportación Iniciada",
+        description: `Se ha iniciado la descarga de ${paymentsToExport.length} registros de pago como CSV.`,
+      });
+    } else {
+       toast({
+        title: "Error de Exportación",
+        description: "Tu navegador no soporta la descarga directa de archivos. Intenta con otro navegador.",
+        variant: "destructive",
+      });
+    }
   };
 
 
@@ -176,7 +235,7 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
 
       {/* Sección de Exportación */}
       <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
-        <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
+        <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago a CSV</h3>
         <div className="flex flex-col md:flex-row gap-4 items-center">
           <div className="w-full md:w-auto">
             <Popover>
