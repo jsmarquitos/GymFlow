@@ -89,6 +89,7 @@ export function CheckinClient() {
     return () => {
       clearResetTimer();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberDisplayInfo, error]);
 
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
@@ -185,6 +186,16 @@ export function CheckinClient() {
     return null;
   };
 
+  const handleDniChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { value } = event.target;
+    form.setValue('dni', value, { shouldValidate: true }); // Update form value and validate
+
+    if (value.length === 8 && !isLoading && !memberDisplayInfo && !error) {
+      // Check if DNI is valid according to schema before submitting
+      checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
+    }
+  };
+
 
   return (
     <div className="w-full max-w-md">
@@ -204,6 +215,8 @@ export function CheckinClient() {
                           placeholder="Ingresa tu número de DNI"
                           className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground" 
                           {...field}
+                          onChange={handleDniChange} // Use the new handler
+                          maxLength={8} // Optional: prevent more than 8 digits
                           autoFocus
                         />
                       </FormControl>
