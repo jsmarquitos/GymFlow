@@ -213,10 +213,10 @@ export function CheckinClient() {
                         <Input
                           type="text"
                           placeholder="Ingresá tu DNI"
-                          className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground focus:placeholder:text-transparent" 
+                          className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground focus:placeholder:text-transparent"
                           {...field}
-                          onChange={handleDniChange} 
-                          maxLength={8} 
+                          onChange={handleDniChange}
+                          maxLength={8}
                           autoFocus
                         />
                       </FormControl>
@@ -226,7 +226,7 @@ export function CheckinClient() {
                 />
                 <Button 
                   type="submit" 
-                  className="w-full text-lg py-5 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90" 
+                  className="w-full text-lg py-5 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
                   disabled={isLoading}
                 >
                   {isLoading ? (
@@ -304,4 +304,3 @@ export function CheckinClient() {
     </div>
   );
 }
-
