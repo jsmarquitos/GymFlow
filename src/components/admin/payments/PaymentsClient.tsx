@@ -6,7 +6,7 @@ import type { PaymentRecord, AdminMember, PaymentMethod, PaymentStatus } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Search, CalendarIcon, Download } from "lucide-react";
+import { PlusCircle, Search, CalendarIcon, Download, FileText, FileSpreadsheet } from "lucide-react";
 import { PaymentsTable } from "./PaymentsTable";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 import {
@@ -23,7 +23,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
-import { format, parseISO, isValid, formatISO } from "date-fns";
+import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 
@@ -107,14 +107,14 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
     });
   }, [payments, filterMemberName, filterPaymentMethod, filterStatus]);
 
-  const handleExport = () => {
+  const getPaymentsForExport = (): PaymentRecord[] | null => {
     if (!exportStartDate || !exportEndDate) {
       toast({
         title: "Rango de Fechas Requerido",
         description: "Por favor, selecciona una fecha de inicio y fin para exportar.",
         variant: "destructive",
       });
-      return;
+      return null;
     }
     if (exportEndDate < exportStartDate) {
       toast({
@@ -122,13 +122,12 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
         description: "La fecha de fin no puede ser anterior a la fecha de inicio.",
         variant: "destructive",
       });
-      return;
+      return null;
     }
 
     const paymentsToExport = payments.filter(payment => {
       const paymentDate = parseISO(payment.paymentDate);
       if (!isValid(paymentDate)) return false;
-      // Adjust exportStartDate to be the beginning of the day and exportEndDate to be the end of the day
       const startOfDay = new Date(exportStartDate.getFullYear(), exportStartDate.getMonth(), exportStartDate.getDate(), 0, 0, 0);
       const endOfDay = new Date(exportEndDate.getFullYear(), exportEndDate.getMonth(), exportEndDate.getDate(), 23, 59, 59);
       return paymentDate >= startOfDay && paymentDate <= endOfDay;
@@ -139,8 +138,14 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
         title: "Sin Datos para Exportar",
         description: "No se encontraron registros de pago en el rango de fechas seleccionado.",
       });
-      return;
+      return null;
     }
+    return paymentsToExport;
+  };
+
+  const handleExportCSV = () => {
+    const paymentsToExport = getPaymentsForExport();
+    if (!paymentsToExport) return;
 
     const csvHeader = [
       "ID Pago", "ID Miembro", "Nombre Miembro", "Fecha de Pago", "Monto", 
@@ -152,11 +157,11 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
       p.id,
       p.memberId,
       p.memberName,
-      p.paymentDate, // Already YYYY-MM-DD
+      p.paymentDate,
       p.amount.toFixed(2),
       p.paymentMethod,
-      p.coveredPeriodStart, // Already YYYY-MM-DD
-      p.coveredPeriodEnd,   // Already YYYY-MM-DD
+      p.coveredPeriodStart,
+      p.coveredPeriodEnd,
       p.status,
       p.notes || ""
     ].map(formatCsvCell).join(',')).join('\n');
@@ -164,10 +169,10 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
     const csvString = csvHeader + csvRows;
     const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
-    if (link.download !== undefined) { // Check if HTML5 download attribute is supported
+    if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
-      const startDateFormatted = format(exportStartDate, "yyyy-MM-dd");
-      const endDateFormatted = format(exportEndDate, "yyyy-MM-dd");
+      const startDateFormatted = format(exportStartDate!, "yyyy-MM-dd");
+      const endDateFormatted = format(exportEndDate!, "yyyy-MM-dd");
       link.setAttribute("href", url);
       link.setAttribute("download", `pagos_gymflow_${startDateFormatted}_a_${endDateFormatted}.csv`);
       link.style.visibility = 'hidden';
@@ -176,16 +181,27 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       toast({
-        title: "Exportación Iniciada",
-        description: `Se ha iniciado la descarga de ${paymentsToExport.length} registros de pago como CSV.`,
+        title: "Exportación CSV Iniciada",
+        description: `Se ha iniciado la descarga de ${paymentsToExport.length} registros de pago.`,
       });
     } else {
        toast({
-        title: "Error de Exportación",
+        title: "Error de Exportación CSV",
         description: "Tu navegador no soporta la descarga directa de archivos. Intenta con otro navegador.",
         variant: "destructive",
       });
     }
+  };
+
+  const handleExportPDF = () => {
+    const paymentsToExport = getPaymentsForExport();
+    if (!paymentsToExport) return;
+
+    toast({
+      title: "Exportación a PDF (Simulación)",
+      description: `La exportación a PDF de ${paymentsToExport.length} registros está en desarrollo. En un sistema completo, aquí se generaría el archivo PDF.`,
+      duration: 5000,
+    });
   };
 
 
@@ -235,8 +251,8 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
 
       {/* Sección de Exportación */}
       <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
-        <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago a CSV</h3>
-        <div className="flex flex-col md:flex-row gap-4 items-center">
+        <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
+        <div className="flex flex-col md:flex-row gap-4 items-center flex-wrap">
           <div className="w-full md:w-auto">
             <Popover>
               <PopoverTrigger asChild>
@@ -286,10 +302,16 @@ export function PaymentsClient({ initialPayments, members }: PaymentsClientProps
               </PopoverContent>
             </Popover>
           </div>
-          <Button onClick={handleExport} className="w-full md:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
-            <Download className="mr-2 h-4 w-4" />
-            Exportar
-          </Button>
+          <div className="flex gap-2 flex-wrap">
+            <Button onClick={handleExportCSV} className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
+              <FileSpreadsheet className="mr-2 h-4 w-4" />
+              Exportar a CSV (Excel)
+            </Button>
+            <Button onClick={handleExportPDF} variant="outline" className="w-full sm:w-auto">
+              <FileText className="mr-2 h-4 w-4" />
+              Exportar a PDF
+            </Button>
+          </div>
         </div>
       </div>
       
