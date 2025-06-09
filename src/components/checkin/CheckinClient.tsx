@@ -211,7 +211,7 @@ export function CheckinClient() {
                     <FormItem>
                       <FormControl>
                         <Input
-                          type="text"
+                          type="password"
                           placeholder="Ingresá tu DNI"
                           className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground focus:placeholder:text-transparent"
                           {...field}
