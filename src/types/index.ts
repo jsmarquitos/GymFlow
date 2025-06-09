@@ -91,3 +91,13 @@ export interface Instructor {
   profilePictureUrl?: string;
   joinDate: string; 
 }
+
+export interface CheckinLogEntry {
+  logId: string;
+  memberId?: string; // Optional because a DNI might not match any member
+  memberName?: string; // Optional
+  dniSearched: string;
+  timestamp: string; // ISO string for date and time
+  statusShown: 'success' | 'warning' | 'error' | 'info'; // 'info' for DNI not found
+  messageShown: string;
+}

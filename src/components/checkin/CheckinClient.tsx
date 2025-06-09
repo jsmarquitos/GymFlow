@@ -1,17 +1,18 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react"; // Added useEffect and useRef
+import { useState, useEffect, useRef } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { v4 as uuidv4 } from 'uuid';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, Search, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, Award, FileText, RefreshCw } from "lucide-react";
+import { Loader2, Search, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw } from "lucide-react";
 import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS, MOCK_PAYMENT_RECORDS, formatDate } from "@/lib/constants";
-import type { AdminMember, SubscriptionPlan, PaymentRecord } from "@/types";
+import type { AdminMember, CheckinLogEntry } from "@/types";
 import { cn } from "@/lib/utils";
 
 const checkinFormSchema = z.object({
@@ -30,11 +31,33 @@ interface MemberDisplayInfo {
   messageType: "success" | "warning" | "error";
 }
 
+const CHECKIN_LOGS_STORAGE_KEY = 'GYMFLOW_CHECKIN_LOGS';
+
+const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
+  if (typeof window === 'undefined') return;
+
+  const newLogEntry: CheckinLogEntry = {
+    ...logEntryData,
+    logId: uuidv4(),
+    timestamp: new Date().toISOString(),
+  };
+
+  try {
+    const storedLogs = localStorage.getItem(CHECKIN_LOGS_STORAGE_KEY);
+    const logs: CheckinLogEntry[] = storedLogs ? JSON.parse(storedLogs) : [];
+    logs.unshift(newLogEntry); // Add new log to the beginning
+    localStorage.setItem(CHECKIN_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 100))); // Keep last 100 logs
+  } catch (error) {
+    console.error("Error guardando registro de check-in en localStorage", error);
+  }
+};
+
+
 export function CheckinClient() {
   const [isLoading, setIsLoading] = useState(false);
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const resetTimerRef = useRef<NodeJS.Timeout | null>(null); // Ref for the timer
+  const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const form = useForm<CheckinFormValues>({
     resolver: zodResolver(checkinFormSchema),
@@ -49,7 +72,7 @@ export function CheckinClient() {
   };
 
   const handleClear = () => {
-    clearResetTimer(); // Clear timer on manual reset
+    clearResetTimer();
     form.reset({ dni: "" });
     setMemberDisplayInfo(null);
     setError(null);
@@ -57,33 +80,36 @@ export function CheckinClient() {
   };
 
   useEffect(() => {
-    // Effect for auto-resetting
     if (memberDisplayInfo || error) {
-      clearResetTimer(); // Clear any existing timer before setting a new one
+      clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); // 7 seconds
+      }, 7000); 
     }
-
-    // Cleanup function to clear timer on component unmount or when dependencies change
     return () => {
       clearResetTimer();
     };
-  }, [memberDisplayInfo, error]); // Rerun effect if memberDisplayInfo or error changes
+  }, [memberDisplayInfo, error]);
 
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
     setIsLoading(true);
     setMemberDisplayInfo(null);
     setError(null);
-    clearResetTimer(); // Clear timer when a new submission starts
+    clearResetTimer();
 
-    await new Promise(resolve => setTimeout(resolve, 700)); // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 700));
 
     const member = MOCK_ADMIN_MEMBERS.find(m => m.dni === data.dni);
 
     if (!member) {
-      setError("DNI no encontrado. Por favor, verifica el número o consulta en recepción.");
+      const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
+      setError(errorMessage);
       setIsLoading(false);
+      logCheckinEvent({
+        dniSearched: data.dni,
+        statusShown: 'info', // Using 'info' for DNI not found
+        messageShown: errorMessage,
+      });
       return;
     }
 
@@ -125,14 +151,21 @@ export function CheckinClient() {
       messageType = "error";
     }
 
-    setMemberDisplayInfo({
+    const displayInfo: MemberDisplayInfo = {
       name: member.name,
       status: member.status,
       planName,
       paidUntil,
-      // hierarchyName: member.hierarchyId ? MOCK_HIERARCHY_LEVELS.find(h => h.id === member.hierarchyId)?.name : "No asignada", // Assuming MOCK_HIERARCHY_LEVELS is available
       message,
       messageType,
+    };
+    setMemberDisplayInfo(displayInfo);
+    logCheckinEvent({
+      memberId: member.id,
+      memberName: member.name,
+      dniSearched: data.dni,
+      statusShown: displayInfo.messageType,
+      messageShown: displayInfo.message,
     });
 
     setIsLoading(false);
@@ -154,7 +187,7 @@ export function CheckinClient() {
 
 
   return (
-    <div className="w-full max-w-xl">
+    <div className="w-full max-w-md">
       <Card className="shadow-2xl">
         <CardContent className="p-6">
           {!memberDisplayInfo && !error && (
@@ -214,23 +247,23 @@ export function CheckinClient() {
                 {getStatusIcon(memberDisplayInfo.messageType)}
               </div>
               
-              <p className={cn("text-2xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>
+              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>
                 {memberDisplayInfo.message}
               </p>
 
               <Card className="text-left mt-4 bg-background/70 shadow-md">
                 <CardHeader className="pb-3 pt-4 px-4">
-                    <CardTitle className="text-xl flex items-center text-primary">
-                        <User className="mr-2 h-6 w-6" /> {memberDisplayInfo.name}
+                    <CardTitle className="text-lg flex items-center text-primary">
+                        <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-base px-4 pb-4">
+                <CardContent className="space-y-1.5 text-sm px-4 pb-4">
                   <div className="flex items-center">
-                    <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                    <FileText className="mr-2 h-4 w-4 text-muted-foreground" />
                     <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
                   </div>
                   <div className="flex items-center">
-                    <span className={cn("mr-2 p-1 rounded-full h-3 w-3 inline-block", 
+                    <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block", 
                       memberDisplayInfo.status === 'Activo' && 'bg-green-500',
                       memberDisplayInfo.status === 'Inactivo' && 'bg-gray-500',
                       memberDisplayInfo.status === 'Suspendido' && 'bg-red-500',
@@ -239,14 +272,14 @@ export function CheckinClient() {
                   </div>
                   {memberDisplayInfo.paidUntil && (
                     <div className="flex items-center">
-                      <CalendarClock className="mr-2 h-5 w-5 text-muted-foreground" />
+                      <CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />
                       <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
                     </div>
                   )}
                 </CardContent>
               </Card>
               
-              <Button onClick={handleClear} className="text-base py-3 px-6 mt-6 w-full sm:w-auto" variant="outline">
+              <Button onClick={handleClear} className="text-base py-3 px-6 mt-4 w-full sm:w-auto" variant="outline">
                 <RefreshCw className="mr-2 h-5 w-5" /> Nuevo Check-in
               </Button>
             </div>
