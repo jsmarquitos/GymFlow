@@ -21,7 +21,7 @@ export default function CheckinPage() {
             {gymName}
           </h1>
         )}
-        <h2 className="text-2xl font-bold text-primary">Sistema de Check-in</h2>
+        <h2 className="text-2xl font-bold text-primary">Bienvenido/a</h2>
         {/* <p className="text-base text-muted-foreground mt-2">Ingresa tu DNI para registrar tu asistencia y ver tu estado.</p> */}
       </header>
       <CheckinClient />
