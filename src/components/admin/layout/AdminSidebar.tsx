@@ -26,7 +26,7 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/classes", label: "Clases", icon: Activity, adminOnly: true },
   { href: "/admin/payments", label: "Pagos", icon: Receipt, adminOnly: true },
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, adminOnly: true },
-  { href: "/admin/hierarchies", label: "Jerarquías", icon: Award, adminOnly: true },
+  // { href: "/admin/hierarchies", label: "Jerarquías", icon: Award, adminOnly: true }, // Removed from here
   { href: "/admin/settings", label: "Configuración", icon: Settings, adminOnly: true },
 ];
 
