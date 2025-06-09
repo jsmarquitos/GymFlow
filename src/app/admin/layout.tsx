@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Users, CreditCard, Activity, Loader2, Receipt, Settings, UserCog, Award } from "lucide-react";
+import { Users, CreditCard, Activity, Loader2, Receipt, Settings, UserCog, Award, ClipboardList } from "lucide-react"; // Added ClipboardList
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,6 +16,7 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, adminOnly: true }, 
   { href: "/admin/classes", label: "Clases", icon: Activity, adminOnly: true }, 
   { href: "/admin/payments", label: "Pagos", icon: Receipt, adminOnly: true }, 
+  { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, adminOnly: true }, // New Item
   { href: "/admin/hierarchies", label: "Jerarquías", icon: Award, adminOnly: true },
   { href: "/admin/settings", label: "Configuración", icon: Settings, adminOnly: true }, 
 ];
