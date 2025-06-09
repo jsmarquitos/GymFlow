@@ -1,4 +1,3 @@
-
 'use client'; // Already a client component, which is good for usePathname
 
 import { Poppins } from 'next/font/google';
