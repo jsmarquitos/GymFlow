@@ -120,20 +120,20 @@ export function CheckinClient() {
   };
 
   const getStatusIcon = (status: MemberDisplayInfo["messageType"]) => {
-    if (status === "success") return <CheckCircle className="h-16 w-16 mx-auto" />;
-    if (status === "warning") return <AlertTriangle className="h-16 w-16 mx-auto" />;
-    if (status === "error") return <XCircle className="h-16 w-16 mx-auto" />;
+    if (status === "success") return <CheckCircle className="h-12 w-12 mx-auto" />;
+    if (status === "warning") return <AlertTriangle className="h-12 w-12 mx-auto" />;
+    if (status === "error") return <XCircle className="h-12 w-12 mx-auto" />;
     return null;
   };
 
 
   return (
-    <div className="w-full max-w-2xl">
+    <div className="w-full max-w-xl">
       <Card className="shadow-2xl">
-        <CardContent className="p-8">
+        <CardContent className="p-6">
           {!memberDisplayInfo && !error && (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <FormField
                   control={form.control}
                   name="dni"
@@ -143,23 +143,23 @@ export function CheckinClient() {
                         <Input
                           type="text"
                           placeholder="Ingresa tu número de DNI"
-                          className="text-3xl p-8 text-center h-auto rounded-lg shadow-inner placeholder:text-4xl"
+                          className="text-xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-2xl"
                           {...field}
                           autoFocus
                         />
                       </FormControl>
-                      <FormMessage className="text-center text-lg mt-2" />
+                      <FormMessage className="text-center text-base mt-1" />
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full text-2xl py-8 rounded-lg" disabled={isLoading}>
+                <Button type="submit" className="w-full text-lg py-5 rounded-lg" disabled={isLoading}>
                   {isLoading ? (
                     <>
-                      <Loader2 className="mr-3 h-8 w-8 animate-spin" /> Verificando...
+                      <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Verificando...
                     </>
                   ) : (
                     <>
-                      <Search className="mr-3 h-8 w-8" /> Acceder / Consultar
+                      <Search className="mr-2 h-6 w-6" /> Acceder / Consultar
                     </>
                   )}
                 </Button>
@@ -168,64 +168,60 @@ export function CheckinClient() {
           )}
 
           {error && !memberDisplayInfo && (
-            <div className="text-center space-y-6 py-8">
-              <XCircle className="h-20 w-20 mx-auto text-red-500" />
-              <p className="text-3xl font-semibold text-red-500">Error en Check-in</p>
-              <p className="text-xl text-muted-foreground">{error}</p>
-              <Button onClick={handleClear} className="text-xl py-6 px-8 mt-6" variant="outline">
-                <RefreshCw className="mr-2 h-6 w-6" /> Intentar de Nuevo
+            <div className="text-center space-y-4 py-6">
+              <XCircle className="h-16 w-16 mx-auto text-red-500" />
+              <p className="text-2xl font-semibold text-red-500">Error en Check-in</p>
+              <p className="text-base text-muted-foreground">{error}</p>
+              <Button onClick={handleClear} className="text-base py-3 px-5 mt-4" variant="outline">
+                <RefreshCw className="mr-2 h-5 w-5" /> Intentar de Nuevo
               </Button>
             </div>
           )}
 
           {memberDisplayInfo && (
-            <div className={cn("text-center space-y-4 p-6 rounded-lg", 
+            <div className={cn("text-center space-y-3 p-4 rounded-lg", 
               memberDisplayInfo.messageType === 'success' && 'bg-green-500/10',
               memberDisplayInfo.messageType === 'warning' && 'bg-yellow-500/10',
               memberDisplayInfo.messageType === 'error' && 'bg-red-500/10',
             )}>
-              <div className={cn("mb-6", getStatusColor(memberDisplayInfo.messageType))}>
+              <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType))}>
                 {getStatusIcon(memberDisplayInfo.messageType)}
               </div>
               
-              <p className={cn("text-4xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>
+              <p className={cn("text-2xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>
                 {memberDisplayInfo.message}
               </p>
 
-              <Card className="text-left mt-6 bg-background/70 shadow-md">
-                <CardHeader>
-                    <CardTitle className="text-3xl flex items-center text-primary">
-                        <User className="mr-3 h-8 w-8" /> {memberDisplayInfo.name}
+              <Card className="text-left mt-4 bg-background/70 shadow-md">
+                <CardHeader className="pb-3 pt-4 px-4">
+                    <CardTitle className="text-xl flex items-center text-primary">
+                        <User className="mr-2 h-6 w-6" /> {memberDisplayInfo.name}
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-xl">
+                <CardContent className="space-y-2 text-base px-4 pb-4">
                   <div className="flex items-center">
-                    <FileText className="mr-3 h-6 w-6 text-muted-foreground" />
-                    <strong>Plan:</strong> <span className="ml-2">{memberDisplayInfo.planName || "N/A"}</span>
+                    <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                    <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
                   </div>
-                  {/* <div className="flex items-center">
-                    <Award className="mr-3 h-6 w-6 text-muted-foreground" />
-                    <strong>Jerarquía:</strong> <span className="ml-2">{memberDisplayInfo.hierarchyName || "N/A"}</span>
-                  </div> */}
                   <div className="flex items-center">
-                    <span className={cn("mr-3 p-1.5 rounded-full", 
+                    <span className={cn("mr-2 p-1 rounded-full h-3 w-3 inline-block", 
                       memberDisplayInfo.status === 'Activo' && 'bg-green-500',
                       memberDisplayInfo.status === 'Inactivo' && 'bg-gray-500',
                       memberDisplayInfo.status === 'Suspendido' && 'bg-red-500',
                     )}></span>
-                    <strong>Estado:</strong> <span className="ml-2">{memberDisplayInfo.status}</span>
+                    <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                   </div>
                   {memberDisplayInfo.paidUntil && (
                     <div className="flex items-center">
-                      <CalendarClock className="mr-3 h-6 w-6 text-muted-foreground" />
-                      <strong>Pagado hasta:</strong> <span className="ml-2">{memberDisplayInfo.paidUntil}</span>
+                      <CalendarClock className="mr-2 h-5 w-5 text-muted-foreground" />
+                      <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
                     </div>
                   )}
                 </CardContent>
               </Card>
               
-              <Button onClick={handleClear} className="text-xl py-6 px-10 mt-8 w-full sm:w-auto" variant="outline">
-                <RefreshCw className="mr-2 h-6 w-6" /> Nuevo Check-in
+              <Button onClick={handleClear} className="text-base py-3 px-6 mt-6 w-full sm:w-auto" variant="outline">
+                <RefreshCw className="mr-2 h-5 w-5" /> Nuevo Check-in
               </Button>
             </div>
           )}
