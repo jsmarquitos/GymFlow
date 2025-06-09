@@ -143,7 +143,7 @@ export function CheckinClient() {
                         <Input
                           type="text"
                           placeholder="Ingresa tu número de DNI"
-                          className="text-2xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-2xl text-foreground" 
+                          className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground" 
                           {...field}
                           autoFocus
                         />
@@ -230,4 +230,3 @@ export function CheckinClient() {
     </div>
   );
 }
-
