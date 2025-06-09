@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react"; // Added useEffect and useRef
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -34,16 +34,49 @@ export function CheckinClient() {
   const [isLoading, setIsLoading] = useState(false);
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const resetTimerRef = useRef<NodeJS.Timeout | null>(null); // Ref for the timer
 
   const form = useForm<CheckinFormValues>({
     resolver: zodResolver(checkinFormSchema),
     defaultValues: { dni: "" },
   });
 
+  const clearResetTimer = () => {
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  };
+
+  const handleClear = () => {
+    clearResetTimer(); // Clear timer on manual reset
+    form.reset({ dni: "" });
+    setMemberDisplayInfo(null);
+    setError(null);
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    // Effect for auto-resetting
+    if (memberDisplayInfo || error) {
+      clearResetTimer(); // Clear any existing timer before setting a new one
+      resetTimerRef.current = setTimeout(() => {
+        handleClear();
+      }, 5000); // 5 seconds
+    }
+
+    // Cleanup function to clear timer on component unmount or when dependencies change
+    return () => {
+      clearResetTimer();
+    };
+  }, [memberDisplayInfo, error]); // Rerun effect if memberDisplayInfo or error changes
+
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
     setIsLoading(true);
     setMemberDisplayInfo(null);
     setError(null);
+    clearResetTimer(); // Clear timer when a new submission starts
+
     await new Promise(resolve => setTimeout(resolve, 700)); // Simulate API call
 
     const member = MOCK_ADMIN_MEMBERS.find(m => m.dni === data.dni);
@@ -102,13 +135,6 @@ export function CheckinClient() {
       messageType,
     });
 
-    setIsLoading(false);
-  };
-
-  const handleClear = () => {
-    form.reset({ dni: "" });
-    setMemberDisplayInfo(null);
-    setError(null);
     setIsLoading(false);
   };
   
