@@ -62,7 +62,7 @@ export function CheckinClient() {
       clearResetTimer(); // Clear any existing timer before setting a new one
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 5000); // 5 seconds
+      }, 7000); // 7 seconds
     }
 
     // Cleanup function to clear timer on component unmount or when dependencies change
@@ -256,3 +256,4 @@ export function CheckinClient() {
     </div>
   );
 }
+
