@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, Search, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw } from "lucide-react";
 import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS, MOCK_PAYMENT_RECORDS, formatDate } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry } from "@/types";
 import { cn } from "@/lib/utils";
@@ -188,10 +188,10 @@ export function CheckinClient() {
 
   const handleDniChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    form.setValue('dni', value, { shouldValidate: true }); // Update form value and validate
+    form.setValue('dni', value, { shouldValidate: true }); 
 
     if (value.length === 8 && !isLoading && !memberDisplayInfo && !error) {
-      // Check if DNI is valid according to schema before submitting
+      
       checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
     }
   };
@@ -215,8 +215,8 @@ export function CheckinClient() {
                           placeholder="Ingresá tu DNI"
                           className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground" 
                           {...field}
-                          onChange={handleDniChange} // Use the new handler
-                          maxLength={8} // Optional: prevent more than 8 digits
+                          onChange={handleDniChange} 
+                          maxLength={8} 
                           autoFocus
                         />
                       </FormControl>
@@ -224,15 +224,17 @@ export function CheckinClient() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full text-lg py-5 rounded-lg" disabled={isLoading}>
+                <Button 
+                  type="submit" 
+                  className="w-full text-lg py-5 rounded-lg font-bold text-white" 
+                  disabled={isLoading}
+                >
                   {isLoading ? (
                     <>
                       <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Verificando...
                     </>
                   ) : (
-                    <>
-                      <Search className="mr-2 h-6 w-6" /> Acceder / Consultar
-                    </>
+                    "Acceder"
                   )}
                 </Button>
               </form>
