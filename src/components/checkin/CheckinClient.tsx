@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,9 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw } from "lucide-react";
-import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS, MOCK_PAYMENT_RECORDS, formatDate } from "@/lib/constants";
-import type { AdminMember, CheckinLogEntry } from "@/types";
+import { formatDate } from "@/lib/constants";
+import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord } from "@/types";
 import { cn } from "@/lib/utils";
+import { useMembers } from "@/hooks/useMembers";
+import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
+import { usePayments } from "@/hooks/usePayments";
 
 const checkinFormSchema = z.object({
   dni: z.string().min(1, "El DNI es requerido.").regex(/^\d+$/, "El DNI solo debe contener números."),
@@ -26,7 +29,7 @@ interface MemberDisplayInfo {
   status: AdminMember["status"];
   planName?: string;
   paidUntil?: string;
-  hierarchyName?: string;
+  hierarchyName?: string; // Consider adding if HierarchyContext is used here too
   message: string;
   messageType: "success" | "warning" | "error";
 }
@@ -35,29 +38,27 @@ const CHECKIN_LOGS_STORAGE_KEY = 'GYMFLOW_CHECKIN_LOGS';
 
 const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (typeof window === 'undefined') return;
-
-  const newLogEntry: CheckinLogEntry = {
-    ...logEntryData,
-    logId: uuidv4(),
-    timestamp: new Date().toISOString(),
-  };
-
+  const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
   try {
     const storedLogs = localStorage.getItem(CHECKIN_LOGS_STORAGE_KEY);
     const logs: CheckinLogEntry[] = storedLogs ? JSON.parse(storedLogs) : [];
-    logs.unshift(newLogEntry); // Add new log to the beginning
-    localStorage.setItem(CHECKIN_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 100))); // Keep last 100 logs
+    logs.unshift(newLogEntry);
+    localStorage.setItem(CHECKIN_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 100)));
   } catch (error) {
     console.error("Error guardando registro de check-in en localStorage", error);
   }
 };
 
-
 export function CheckinClient() {
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false); // Renamed isLoading to avoid conflict
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const { getMemberByDni, isLoading: isLoadingMembers } = useMembers();
+  const { plans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { getPaymentsByMemberId, isLoading: isLoadingPayments } = usePayments();
+
 
   const form = useForm<CheckinFormValues>({
     resolver: zodResolver(checkinFormSchema),
@@ -71,13 +72,13 @@ export function CheckinClient() {
     }
   };
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     clearResetTimer();
     form.reset({ dni: "" });
     setMemberDisplayInfo(null);
     setError(null);
-    setIsLoading(false);
-  };
+    setIsSubmitting(false);
+  }, [form]);
 
   useEffect(() => {
     if (memberDisplayInfo || error) {
@@ -89,39 +90,34 @@ export function CheckinClient() {
     return () => {
       clearResetTimer();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memberDisplayInfo, error]);
+  }, [memberDisplayInfo, error, handleClear]);
 
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
-    setIsLoading(true);
+    setIsSubmitting(true);
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
 
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await new Promise(resolve => setTimeout(resolve, 700)); // Simulate network delay
 
-    const member = MOCK_ADMIN_MEMBERS.find(m => m.dni === data.dni);
+    const member = getMemberByDni(data.dni);
 
     if (!member) {
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
-      setIsLoading(false);
-      logCheckinEvent({
-        dniSearched: data.dni,
-        statusShown: 'info', // Using 'info' for DNI not found
-        messageShown: errorMessage,
-      });
+      setIsSubmitting(false);
+      logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
 
     let planName: string | undefined = "Sin Plan";
     if (member.subscriptionPlanId) {
-      const plan = MOCK_SUBSCRIPTION_PLANS.find(p => p.id === member.subscriptionPlanId);
+      const plan = plans.find(p => p.id === member.subscriptionPlanId);
       planName = plan ? plan.name : "Plan Desconocido";
     }
     
-    const memberPayments = MOCK_PAYMENT_RECORDS
-      .filter(p => p.memberId === member.id && p.status === "Pagado")
+    const memberPayments = getPaymentsByMemberId(member.id)
+      .filter(p => p.status === "Pagado")
       .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
     
     const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
@@ -152,24 +148,10 @@ export function CheckinClient() {
       messageType = "error";
     }
 
-    const displayInfo: MemberDisplayInfo = {
-      name: member.name,
-      status: member.status,
-      planName,
-      paidUntil,
-      message,
-      messageType,
-    };
+    const displayInfo: MemberDisplayInfo = { name: member.name, status: member.status, planName, paidUntil, message, messageType };
     setMemberDisplayInfo(displayInfo);
-    logCheckinEvent({
-      memberId: member.id,
-      memberName: member.name,
-      dniSearched: data.dni,
-      statusShown: displayInfo.messageType,
-      messageShown: displayInfo.message,
-    });
-
-    setIsLoading(false);
+    logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: displayInfo.messageType, messageShown: displayInfo.message });
+    setIsSubmitting(false);
   };
   
   const getStatusColor = (status: MemberDisplayInfo["messageType"]) => {
@@ -189,13 +171,19 @@ export function CheckinClient() {
   const handleDniChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
     form.setValue('dni', value, { shouldValidate: true }); 
-
-    if (value.length === 8 && !isLoading && !memberDisplayInfo && !error) {
-      
+    if (value.length === 8 && !isSubmitting && !memberDisplayInfo && !error) {
       checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
     }
   };
 
+  if (isLoadingMembers || isLoadingPlans || isLoadingPayments) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-lg text-muted-foreground">Cargando datos del sistema...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-md">
@@ -227,15 +215,11 @@ export function CheckinClient() {
                 <Button 
                   type="submit" 
                   className="w-full text-lg py-5 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
-                  disabled={isLoading}
+                  disabled={isSubmitting}
                 >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Verificando...
-                    </>
-                  ) : (
-                    "Acceder"
-                  )}
+                  {isSubmitting ? (
+                    <> <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Verificando... </>
+                  ) : ( "Acceder" )}
                 </Button>
               </form>
             </Form>
@@ -261,22 +245,13 @@ export function CheckinClient() {
               <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType))}>
                 {getStatusIcon(memberDisplayInfo.messageType)}
               </div>
-              
-              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>
-                {memberDisplayInfo.message}
-              </p>
-
+              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>{memberDisplayInfo.message}</p>
               <Card className="text-left mt-4 bg-background/70 shadow-md">
                 <CardHeader className="pb-3 pt-4 px-4">
-                    <CardTitle className="text-lg flex items-center text-primary">
-                        <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
-                    </CardTitle>
+                  <CardTitle className="text-lg flex items-center text-primary"><User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1.5 text-sm px-4 pb-4">
-                  <div className="flex items-center">
-                    <FileText className="mr-2 h-4 w-4 text-muted-foreground" />
-                    <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
-                  </div>
+                  <div className="flex items-center"><FileText className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span></div>
                   <div className="flex items-center">
                     <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block", 
                       memberDisplayInfo.status === 'Activo' && 'bg-green-500',
@@ -285,15 +260,9 @@ export function CheckinClient() {
                     )}></span>
                     <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                   </div>
-                  {memberDisplayInfo.paidUntil && (
-                    <div className="flex items-center">
-                      <CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />
-                      <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
-                    </div>
-                  )}
+                  {memberDisplayInfo.paidUntil && (<div className="flex items-center"><CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span></div>)}
                 </CardContent>
               </Card>
-              
               <Button onClick={handleClear} className="text-base py-3 px-6 mt-4 w-full sm:w-auto" variant="outline">
                 <RefreshCw className="mr-2 h-5 w-5" /> Nuevo Check-in
               </Button>

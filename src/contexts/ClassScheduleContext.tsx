@@ -3,84 +3,106 @@
 
 import type { ClassSchedule } from "@/types";
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback, useContext } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { db } from '@/lib/firebaseConfig';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
 interface ClassScheduleContextType {
   classes: ClassSchedule[];
-  addClass: (newClass: Omit<ClassSchedule, 'id'>) => void;
-  updateClass: (updatedClass: ClassSchedule) => void;
-  deleteClass: (classId: string) => void;
+  addClass: (newClass: Omit<ClassSchedule, 'id'>) => Promise<void>;
+  updateClass: (updatedClass: ClassSchedule) => Promise<void>;
+  deleteClass: (classId: string) => Promise<void>;
   isLoading: boolean;
-  updateClassSlots: (classId: string, newAvailableSlots: number) => void;
+  updateClassSlots: (classId: string, newAvailableSlots: number) => Promise<void>;
 }
 
 export const ClassScheduleContext = createContext<ClassScheduleContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_KEY = 'classSchedules';
+const CLASSES_COLLECTION = 'classes';
 
 export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchClasses = useCallback(async () => {
+    setIsLoading(true);
+    if (!db) { console.error("Firestore no está inicializado."); setClasses(MOCK_CLASS_SCHEDULES); setIsLoading(false); return; }
     try {
-      const storedClasses = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (storedClasses) {
-        setClasses(JSON.parse(storedClasses));
+      const classesCollectionRef = collection(db, CLASSES_COLLECTION);
+      const q = query(classesCollectionRef, limit(1));
+      const querySnapshot = await getDocs(q);
+
+      if (querySnapshot.empty) {
+        console.log('Colección de clases vacía, poblando con datos mock...');
+        const batch = writeBatch(db);
+        MOCK_CLASS_SCHEDULES.forEach(cs => {
+          const docRef = doc(db, CLASSES_COLLECTION, cs.id || uuidv4());
+          batch.set(docRef, cs);
+        });
+        await batch.commit();
+        setClasses(MOCK_CLASS_SCHEDULES);
       } else {
-        setClasses(MOCK_CLASS_SCHEDULES); // Fallback to mock if nothing in localStorage
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_CLASS_SCHEDULES));
+        const allDocsSnapshot = await getDocs(classesCollectionRef);
+        const fetchedClasses = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassSchedule));
+        setClasses(fetchedClasses);
       }
     } catch (error) {
-      console.error("Error al leer los horarios de clase de localStorage", error);
-      setClasses(MOCK_CLASS_SCHEDULES); // Fallback in case of error
+      console.error("Error al obtener clases de Firestore:", error);
+      setClasses(MOCK_CLASS_SCHEDULES);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, []);
+  
+  useEffect(() => {
+    fetchClasses();
+  }, [fetchClasses]);
 
-  const persistClasses = (updatedClasses: ClassSchedule[]) => {
+  const addClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
+    if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updatedClasses));
+      const docRef = await addDoc(collection(db, CLASSES_COLLECTION), newClassData);
+      setClasses(prevClasses => [...prevClasses, { ...newClassData, id: docRef.id }]);
     } catch (error) {
-      console.error("Error al guardar los horarios de clase en localStorage", error);
+      console.error("Error al añadir clase a Firestore:", error);
     }
   };
 
-  const addClass = useCallback((newClassData: Omit<ClassSchedule, 'id'>) => {
-    setClasses(prevClasses => {
-      const fullNewClass = { ...newClassData, id: `class_${Date.now()}` };
-      const updatedClasses = [...prevClasses, fullNewClass];
-      persistClasses(updatedClasses);
-      return updatedClasses;
-    });
-  }, []);
+  const updateClass = async (updatedClassData: ClassSchedule) => {
+    if (!db) { console.error("Firestore no inicializado."); return; }
+    try {
+      const classDocRef = doc(db, CLASSES_COLLECTION, updatedClassData.id);
+      await updateDoc(classDocRef, updatedClassData);
+      setClasses(prevClasses => prevClasses.map(c => c.id === updatedClassData.id ? updatedClassData : c));
+    } catch (error) {
+      console.error("Error al actualizar clase en Firestore:", error);
+    }
+  };
 
-  const updateClass = useCallback((updatedClassData: ClassSchedule) => {
-    setClasses(prevClasses => {
-      const updatedClasses = prevClasses.map(c => c.id === updatedClassData.id ? updatedClassData : c);
-      persistClasses(updatedClasses);
-      return updatedClasses;
-    });
-  }, []);
+  const deleteClass = async (classId: string) => {
+    if (!db) { console.error("Firestore no inicializado."); return; }
+    try {
+      const classDocRef = doc(db, CLASSES_COLLECTION, classId);
+      await deleteDoc(classDocRef);
+      setClasses(prevClasses => prevClasses.filter(c => c.id !== classId));
+    } catch (error) {
+      console.error("Error al eliminar clase de Firestore:", error);
+    }
+  };
 
-  const deleteClass = useCallback((classId: string) => {
-    setClasses(prevClasses => {
-      const updatedClasses = prevClasses.filter(c => c.id !== classId);
-      persistClasses(updatedClasses);
-      return updatedClasses;
-    });
-  }, []);
-
-  const updateClassSlots = useCallback((classId: string, newAvailableSlots: number) => {
-    setClasses(prevClasses => {
-      const updatedClasses = prevClasses.map(c => 
+  const updateClassSlots = async (classId: string, newAvailableSlots: number) => {
+    if (!db) { console.error("Firestore no inicializado."); return; }
+    try {
+      const classDocRef = doc(db, CLASSES_COLLECTION, classId);
+      await updateDoc(classDocRef, { availableSlots: newAvailableSlots });
+      setClasses(prevClasses => prevClasses.map(c => 
         c.id === classId ? { ...c, availableSlots: newAvailableSlots } : c
-      );
-      persistClasses(updatedClasses); // Persist this change too, as booking is a real action
-      return updatedClasses;
-    });
-  }, []);
-
+      ));
+    } catch (error) {
+      console.error("Error al actualizar cupos de clase en Firestore:", error);
+    }
+  };
 
   return (
     <ClassScheduleContext.Provider value={{ classes, addClass, updateClass, deleteClass, isLoading, updateClassSlots }}>

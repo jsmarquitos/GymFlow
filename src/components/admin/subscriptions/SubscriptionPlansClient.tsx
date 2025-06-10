@@ -1,9 +1,10 @@
+
 "use client";
 
 import { useState } from "react";
 import type { SubscriptionPlan } from "@/types";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Edit, Trash2 } from "lucide-react";
+import { Loader2, PlusCircle } from "lucide-react"; // Added Loader2
 import { SubscriptionPlanCard } from "./SubscriptionPlanCard";
 import { SubscriptionPlanFormDialog } from "./SubscriptionPlanFormDialog";
 import {
@@ -15,31 +16,42 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans"; // Import useSubscriptionPlans
+import { useToast } from "@/hooks/use-toast";
 
-interface SubscriptionPlansClientProps {
-  initialPlans: SubscriptionPlan[];
-}
+export function SubscriptionPlansClient() {
+  const { 
+    plans, 
+    addPlan, 
+    updatePlan, 
+    deletePlan: deletePlanFromContext, 
+    isLoading: isLoadingContext 
+  } = useSubscriptionPlans();
+  const { toast } = useToast();
 
-export function SubscriptionPlansClient({ initialPlans }: SubscriptionPlansClientProps) {
-  const [plans, setPlans] = useState<SubscriptionPlan[]>(initialPlans);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
   const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
 
-  const handleAddPlan = (plan: Omit<SubscriptionPlan, 'id'>) => {
-    setPlans(prev => [...prev, { ...plan, id: `plan_${Date.now()}` }]);
+  const handleAddPlanSubmit = async (planData: Omit<SubscriptionPlan, 'id'>) => {
+    await addPlan(planData);
+    toast({ title: "Plan Añadido", description: `El plan "${planData.name}" ha sido creado.` });
   };
 
-  const handleUpdatePlan = (updatedPlan: SubscriptionPlan) => {
-    setPlans(prev => prev.map(p => p.id === updatedPlan.id ? updatedPlan : p));
+  const handleUpdatePlanSubmit = async (updatedPlanData: SubscriptionPlan) => {
+    await updatePlan(updatedPlanData);
+    toast({ title: "Plan Actualizado", description: `El plan "${updatedPlanData.name}" ha sido actualizado.` });
   };
 
-  const handleDeletePlan = () => {
+  const handleDeletePlan = async () => {
     if (deletingPlanId) {
-      setPlans(prev => prev.filter(p => p.id !== deletingPlanId));
+      const planToDelete = plans.find(p => p.id === deletingPlanId);
+      await deletePlanFromContext(deletingPlanId);
       setDeletingPlanId(null);
+      if (planToDelete) {
+        toast({ title: "Plan Eliminado", description: `El plan "${planToDelete.name}" ha sido eliminado.`, variant: "destructive" });
+      }
     }
   };
 
@@ -56,6 +68,15 @@ export function SubscriptionPlansClient({ initialPlans }: SubscriptionPlansClien
   const openDeleteConfirm = (planId: string) => {
     setDeletingPlanId(planId);
   };
+
+  if (isLoadingContext) {
+    return (
+      <div className="flex justify-center items-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="ml-2 text-muted-foreground">Cargando planes...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -85,7 +106,7 @@ export function SubscriptionPlansClient({ initialPlans }: SubscriptionPlansClien
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         plan={editingPlan}
-        onSubmit={editingPlan ? handleUpdatePlan : handleAddPlan}
+        onSubmit={editingPlan ? handleUpdatePlanSubmit : handleAddPlanSubmit}
       />
 
       <AlertDialog open={!!deletingPlanId} onOpenChange={(isOpen) => !isOpen && setDeletingPlanId(null)}>

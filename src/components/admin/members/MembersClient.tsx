@@ -1,39 +1,45 @@
 
 "use client";
 
-import { useState, useMemo } from "react"; // Added useMemo
-import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
+import { useState, useMemo } from "react";
+import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input"; // Added Input
-import { PlusCircle, Loader2, Search } from "lucide-react"; // Added Search
+import { Input } from "@/components/ui/input";
+import { PlusCircle, Loader2, Search } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
-import { MOCK_ADMIN_MEMBERS, MOCK_SUBSCRIPTION_PLANS } from "@/lib/constants"; 
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
+import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
+import { useMembers } from "@/hooks/useMembers"; // Import useMembers
+import { useToast } from "@/hooks/use-toast";
 
-interface MembersClientProps {
-  initialMembers: AdminMember[];
-  availablePlans: SubscriptionPlan[];
-}
 
-export function MembersClient({ initialMembers, availablePlans }: MembersClientProps) {
-  const [members, setMembers] = useState<AdminMember[]>(initialMembers);
+export function MembersClient() {
+  const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers } = useMembers();
+  const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
+  const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { toast } = useToast();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
-  const [searchTerm, setSearchTerm] = useState(""); // State for search term
+  const [searchTerm, setSearchTerm] = useState("");
   
-  const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
-
-  const handleAddMember = (member: AdminMember) => {
-    setMembers(prev => [...prev, { ...member, id: `member_${Date.now()}` }].sort((a,b) => a.name.localeCompare(b.name)));
+  const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
+    await addMember(memberData);
+    toast({ title: "Miembro Añadido", description: `El miembro "${memberData.name}" ha sido creado.` });
   };
 
-  const handleUpdateMember = (updatedMember: AdminMember) => {
-    setMembers(prev => prev.map(m => m.id === updatedMember.id ? updatedMember : m).sort((a,b) => a.name.localeCompare(b.name)));
+  const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
+    await updateMember(updatedMemberData);
+    toast({ title: "Miembro Actualizado", description: `El miembro "${updatedMemberData.name}" ha sido actualizado.` });
   };
 
-  const handleDeleteMember = (memberId: string) => {
-    setMembers(prev => prev.filter(m => m.id !== memberId));
+  const handleDeleteMember = async (memberId: string) => {
+    const memberToDelete = members.find(m => m.id === memberId);
+    await deleteMember(memberId);
+    if (memberToDelete) {
+      toast({ title: "Miembro Eliminado", description: `El miembro "${memberToDelete.name}" ha sido eliminado.`, variant: "destructive" });
+    }
   };
 
   const openFormForEdit = (member: AdminMember) => {
@@ -54,11 +60,11 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
     return members.filter(member =>
       member.name.toLowerCase().includes(lowercasedFilter) ||
       (member.email && member.email.toLowerCase().includes(lowercasedFilter)) ||
-      (member.dni && member.dni.includes(lowercasedFilter)) // DNI search is direct, not lowercased
+      (member.dni && member.dni.includes(lowercasedFilter))
     );
   }, [members, searchTerm]);
 
-  if (isLoadingHierarchies) {
+  if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans) {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -86,7 +92,7 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
         </Button>
       </div>
       <MembersTable
-        members={filteredMembers} // Use filtered members
+        members={filteredMembers}
         availablePlans={availablePlans}
         availableHierarchies={hierarchyLevels}
         onEdit={openFormForEdit}
@@ -98,7 +104,7 @@ export function MembersClient({ initialMembers, availablePlans }: MembersClientP
         member={editingMember}
         availablePlans={availablePlans}
         availableHierarchies={hierarchyLevels}
-        onSubmit={editingMember ? handleUpdateMember : handleAddMember}
+        onSubmit={editingMember ? handleUpdateMemberSubmit : handleAddMemberSubmit}
       />
     </div>
   );

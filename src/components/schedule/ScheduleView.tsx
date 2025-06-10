@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useMemo, useEffect } from "react";
 import type { ClassSchedule } from "@/types";
-import { useClassSchedules } from "@/hooks/useClassSchedules"; // Import context hook
-import { Loader2, Search } from "lucide-react"; // Import Search icon
+import { useClassSchedules } from "@/hooks/useClassSchedules";
+import { Loader2, Search } from "lucide-react";
 
 const dayOptions = [
   { value: "all", label: "Todos los Días" },
@@ -27,35 +27,25 @@ export function ScheduleView() {
   const [filterDay, setFilterDay] = useState("all"); 
   const [filterTime, setFilterTime] = useState("all"); 
   
-  const [displayClasses, setDisplayClasses] = useState<ClassSchedule[]>([]);
+  // No longer need local displayClasses state if context is the source of truth
+  // const [displayClasses, setDisplayClasses] = useState<ClassSchedule[]>([]);
+  // useEffect(() => {
+  //   if (!isLoadingContext) {
+  //     setDisplayClasses(classesFromContext); // This will cause re-renders if classesFromContext changes
+  //   }
+  // }, [classesFromContext, isLoadingContext]);
 
-  useEffect(() => {
-    if (!isLoadingContext) {
-      setDisplayClasses(classesFromContext);
-    }
-  }, [classesFromContext, isLoadingContext]);
+  const handleClassBooked = async (classId: string) => { // Make async
+    const classToBook = classesFromContext.find(c => c.id === classId);
 
-  const handleClassBooked = (classId: string) => {
-    const classToBookLocally = displayClasses.find(c => c.id === classId);
-
-    if (classToBookLocally && classToBookLocally.availableSlots > 0) {
-      const newLocalAvailableSlots = classToBookLocally.availableSlots - 1;
-      
-      // Update the local state for immediate UI feedback
-      setDisplayClasses(prevDisplayClasses =>
-        prevDisplayClasses.map(cls =>
-          cls.id === classId
-            ? { ...cls, availableSlots: newLocalAvailableSlots }
-            : cls
-        )
-      );
-      // Then, update the context state for persistence and global consistency
-      updateClassSlots(classId, newLocalAvailableSlots);
+    if (classToBook && classToBook.availableSlots > 0) {
+      const newAvailableSlots = classToBook.availableSlots - 1;
+      await updateClassSlots(classId, newAvailableSlots); // Await the update
     }
   };
 
   const filteredClasses = useMemo(() => {
-    return displayClasses.filter(cls => {
+    return classesFromContext.filter(cls => { // Filter directly from context
       const nameMatch = cls.name.toLowerCase().includes(searchTerm.toLowerCase());
       const instructorMatch = cls.instructor.toLowerCase().includes(searchTerm.toLowerCase());
       
@@ -78,13 +68,13 @@ export function ScheduleView() {
 
       return (nameMatch || instructorMatch) && dayMatch && timeOfDayMatch;
     });
-  }, [searchTerm, filterDay, filterTime, displayClasses]);
+  }, [searchTerm, filterDay, filterTime, classesFromContext]); // Use classesFromContext
 
   if (isLoadingContext) {
     return (
       <div className="flex justify-center items-center min-h-[calc(100vh-300px)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="ml-3 text-lg text-muted-foreground">Cargando horarios...</p>
+        <p className="ml-3 text-lg text-muted-foreground">Cargando horarios desde Firestore...</p>
       </div>
     );
   }
@@ -99,7 +89,7 @@ export function ScheduleView() {
             placeholder="Buscar clases o instructores..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10" // Add padding to the left for the icon
+            className="pl-10"
           />
         </div>
         <div className="flex flex-col sm:flex-row gap-4">

@@ -5,13 +5,14 @@ import React, { useEffect, useMemo } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
+import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types"; // Keep these types
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
+// availablePlans and availableHierarchies will now come from props, fed by the client component which uses contexts
 
 const memberFormSchema = z.object({
   hierarchyId: z.string({ required_error: "La jerarquía es requerida." })
@@ -35,9 +36,9 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
-  availablePlans: SubscriptionPlan[];
-  availableHierarchies: HierarchyLevel[];
-  onSubmit: (data: AdminMember) => void;
+  availablePlans: SubscriptionPlan[]; // Prop for plans
+  availableHierarchies: HierarchyLevel[]; // Prop for hierarchies
+  onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void; // Updated onSubmit type
 }
 
 export function MemberFormDialog({ 
@@ -53,9 +54,9 @@ export function MemberFormDialog({
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
-      hierarchyId: "", // Now required, default to empty string for selection
+      hierarchyId: "",
       name: "",
-      dni: "", // Now required, default to empty string
+      dni: "",
       email: "",
       status: "Activo",
       subscriptionPlanId: null,
@@ -67,9 +68,9 @@ export function MemberFormDialog({
     if (isOpen) {
       if (member) {
         form.reset({
-          hierarchyId: member.hierarchyId || "", // Ensure it's a string
+          hierarchyId: member.hierarchyId || "",
           name: member.name,
-          dni: member.dni || "", // Ensure it's a string
+          dni: member.dni || "",
           email: member.email,
           status: member.status,
           subscriptionPlanId: member.subscriptionPlanId,
@@ -90,16 +91,11 @@ export function MemberFormDialog({
   }, [member, isOpen, form, defaultJoinDate]); 
 
   const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
-    const submissionData: AdminMember = {
-      ...(member || { id: "", joinDate: defaultJoinDate }), 
-      ...data,
-      id: member ? member.id : `new_${Date.now()}`, 
-      joinDate: member ? member.joinDate : data.joinDate || defaultJoinDate,
-      subscriptionPlanId: data.subscriptionPlanId || null,
-      hierarchyId: data.hierarchyId, // Already a string from form
-      dni: data.dni, // Already a string from form
-    };
-    onSubmit(submissionData);
+    if (member) {
+      onSubmit({ ...member, ...data, subscriptionPlanId: data.subscriptionPlanId || null });
+    } else {
+      onSubmit({ ...data, joinDate: data.joinDate || defaultJoinDate, subscriptionPlanId: data.subscriptionPlanId || null });
+    }
     onOpenChange(false);
   };
 
@@ -124,7 +120,7 @@ export function MemberFormDialog({
                       <FormLabel>Jerarquía</FormLabel>
                       <Select 
                         onValueChange={field.onChange} 
-                        value={field.value} // field.value will be a string
+                        value={field.value}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -132,7 +128,6 @@ export function MemberFormDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {/* Removed "Sin Jerarquía" as it's now required */}
                           {availableHierarchies.map(level => (
                             <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
                           ))}
