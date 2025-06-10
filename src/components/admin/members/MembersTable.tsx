@@ -6,9 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, IdCard } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, IdCard, Star } from "lucide-react"; 
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/lib/constants";
+import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; // Import VIP_PLAN_ID
 
 interface MembersTableProps {
   members: AdminMember[];
@@ -74,7 +74,14 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
           {members.map((member) => (
             <TableRow key={member.id}>
               <TableCell>{getHierarchyName(member.hierarchyId)}</TableCell>
-              <TableCell className="font-medium">{member.name}</TableCell>
+              <TableCell className="font-medium">
+                <div className="flex items-center">
+                  {member.name}
+                  {member.subscriptionPlanId === VIP_PLAN_ID && (
+                    <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
+                  )}
+                </div>
+              </TableCell>
               <TableCell className="text-xs">
                 <div className="flex items-center">
                   <IdCard className="mr-1 h-3 w-3 text-muted-foreground"/> 
@@ -110,3 +117,4 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     </div>
   );
 }
+

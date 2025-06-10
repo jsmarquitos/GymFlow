@@ -11,7 +11,7 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
   { id: 'h_default', name: 'General', description: 'Nivel general para miembros.' },
 ];
 
-const VIP_PLAN_ID = "plan_vip_gymflow";
+export const VIP_PLAN_ID = "plan_vip_gymflow"; // Exported VIP_PLAN_ID
 
 export const MOCK_VIP_PLAN: SubscriptionPlan = {
   id: VIP_PLAN_ID,
@@ -353,3 +353,4 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     joinDate: "2023-01-15",
   },
 ];
+
