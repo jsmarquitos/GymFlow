@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // Import VIP_PLAN_ID and VIP_PLAN_NAME
+import { formatDate, VIP_PLAN_ID } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -39,7 +39,11 @@ const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestam
   }
 };
 
-export function CheckinClient() {
+interface CheckinClientProps {
+  onVipCheckinStatusChange: (isVipActive: boolean) => void;
+}
+
+export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) {
   const [isSubmitting, setIsSubmitting] = useState(false); 
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +72,8 @@ export function CheckinClient() {
     setMemberDisplayInfo(null);
     setError(null);
     setIsSubmitting(false);
-  }, [form]);
+    onVipCheckinStatusChange(false); // Notificar que el estado VIP ya no está activo
+  }, [form, onVipCheckinStatusChange]);
 
   useEffect(() => {
     if (memberDisplayInfo || error) {
@@ -87,6 +92,7 @@ export function CheckinClient() {
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
+    onVipCheckinStatusChange(false); // Reset VIP status at the beginning of a new check-in
 
     await new Promise(resolve => setTimeout(resolve, 700)); 
 
@@ -106,7 +112,7 @@ export function CheckinClient() {
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
       if (plan) {
         planName = plan.name;
-        if (plan.id === VIP_PLAN_ID) { // Use plan ID for VIP check
+        if (plan.id === VIP_PLAN_ID) {
           isVipMember = true;
         }
       } else {
@@ -119,8 +125,9 @@ export function CheckinClient() {
     let paidUntil: string | undefined = undefined;
 
     if (isVipMember) {
-      message = `¡Bienvenido/a V.I.P., ${member.name.split(" ")[0]}! Tu acceso es privilegiado.`;
+      message = `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
       messageType = "success";
+      onVipCheckinStatusChange(true); // Notificar que un VIP ha hecho check-in
     } else {
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
@@ -173,7 +180,7 @@ export function CheckinClient() {
   };
   
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
-    if (isVip) return 'text-yellow-700 dark:text-yellow-300'; // Adjusted VIP text color
+    if (isVip) return 'text-yellow-900 dark:text-yellow-100'; 
     if (status === "success") return "text-green-500";
     if (status === "warning") return "text-yellow-500";
     if (status === "error") return "text-red-500";
@@ -258,22 +265,29 @@ export function CheckinClient() {
 
           {memberDisplayInfo && (
             <div className={cn("text-center space-y-3 p-4 rounded-lg transition-colors duration-300", 
-              memberDisplayInfo.isVip ? 'bg-gradient-to-br from-amber-400 to-yellow-500 text-yellow-900 dark:from-amber-500 dark:to-yellow-600 dark:text-yellow-950' :
-              memberDisplayInfo.messageType === 'success' ? 'bg-green-500/10' :
+              // La tarjeta interna ya no cambia de color, el fondo de página lo hará
+              memberDisplayInfo.messageType === 'success' && !memberDisplayInfo.isVip ? 'bg-green-500/10' :
               memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
-              memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' : ''
+              memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' : 
+              memberDisplayInfo.isVip ? 'bg-transparent' : '' // VIP card transparent if page is gold
             )}>
               <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
                 {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip)}
               </div>
               <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
-              <Card className={cn("text-left mt-4 shadow-md", memberDisplayInfo.isVip ? 'bg-amber-50/80 dark:bg-yellow-800/30' : 'bg-background/70')}>
+              <Card className={cn("text-left mt-4 shadow-md", 
+                memberDisplayInfo.isVip ? 'bg-yellow-50/80 dark:bg-yellow-800/50 border-yellow-400' : 'bg-background/70'
+              )}>
                 <CardHeader className="pb-3 pt-4 px-4">
-                  <CardTitle className={cn("text-lg flex items-center", memberDisplayInfo.isVip ? 'text-yellow-700 dark:text-amber-400' : 'text-primary')}>
+                  <CardTitle className={cn("text-lg flex items-center", 
+                    memberDisplayInfo.isVip ? 'text-yellow-700 dark:text-amber-300' : 'text-primary'
+                  )}>
                      <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4", memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' : '')}>
+                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4", 
+                  memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' : ''
+                )}>
                   <div className="flex items-center"><FileText className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span></div>
                   <div className="flex items-center">
                     <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block", 
@@ -301,4 +315,3 @@ export function CheckinClient() {
     </div>
   );
 }
-
