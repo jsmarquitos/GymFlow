@@ -13,6 +13,10 @@ const firebaseConfig: FirebaseOptions = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID, // Opcional
 };
 
+// --- TEMPORARY DEBUG LOG ---
+console.log("Firebase Config being used:", firebaseConfig);
+// --- END TEMPORARY DEBUG LOG ---
+
 // Inicializar Firebase
 let app;
 if (!getApps().length) {
