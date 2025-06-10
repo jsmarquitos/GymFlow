@@ -3,27 +3,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Por defecto, denegar todas las lecturas y escrituras
+    // Allow read and write access to all documents for development purposes.
+    // WARNING: These rules are NOT secure for production.
+    // You MUST define more granular rules before launching your app.
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if true;
     }
-
-    // Permitir lectura pública para la configuración del gimnasio, ya que se usa en el header/footer.
-    // La escritura debe ser restringida a administradores en un entorno de producción real.
-    match /gym_config/main_settings {
-      allow read: if true;
-      // Para desarrollo, permitir escritura si el usuario está autenticado.
-      // EN PRODUCCIÓN: Cambiar esto para verificar request.auth.token.role == 'admin'
-      allow write: if request.auth != null;
-    }
-
-    // REGLAS PARA OTRAS COLECCIONES (EJEMPLOS, A DESARROLLAR)
-    // match /members/{memberId} {
-    //   allow read, write: if request.auth != null; // O más específico
-    // }
-    // match /classes/{classId} {
-    //   allow read: if true; // Clases suelen ser públicas
-    //   allow write: if request.auth != null; // Admin para modificar
-    // }
   }
 }
