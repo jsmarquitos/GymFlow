@@ -3,11 +3,18 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read and write access to all documents for development purposes.
-    // WARNING: These rules are NOT secure for production.
-    // You MUST define more granular rules before launching your app.
+    // Regla global permisiva para desarrollo:
+    // Permite leer y escribir en cualquier documento de cualquier colección.
+    // ¡NO USAR EN PRODUCCIÓN!
     match /{document=**} {
       allow read, write: if true;
     }
+
+    // Puedes empezar a definir reglas más específicas por colección aquí a medida que avanzas.
+    // Ejemplo para una colección 'users':
+    // match /users/{userId} {
+    //   allow read: if request.auth != null;
+    //   allow write: if request.auth != null && request.auth.uid == userId;
+    // }
   }
 }
