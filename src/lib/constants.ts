@@ -11,13 +11,14 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
   { id: 'h_default', name: 'General', description: 'Nivel general para miembros.' },
 ];
 
-export const VIP_PLAN_ID = "plan_vip_gymflow"; // Exported VIP_PLAN_ID
+export const VIP_PLAN_ID = "plan_vip_gymflow";
+export const VIP_PLAN_NAME = "Plan V.I.P."; // Definir VIP_PLAN_NAME
 
 export const MOCK_VIP_PLAN: SubscriptionPlan = {
   id: VIP_PLAN_ID,
-  name: "Plan V.I.P.",
-  price: 0, // Precio simbólico o podría ser un costo alto único
-  duration: "Otro", // Duración especial
+  name: VIP_PLAN_NAME, // Usar la constante
+  price: 0,
+  duration: "Otro",
   features: ["Acceso total ilimitado", "Sin validación de pago en check-in", "Taquilla V.I.P.", "Invitados ilimitados", "Asesoramiento prioritario"],
   description: "El plan más exclusivo para nuestros miembros más distinguidos. Acceso privilegiado y sin preocupaciones.",
 };
@@ -47,7 +48,7 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     features: ["Todo lo del Premium", "Descuento anual", "Taquilla personal", "Invitado gratis (1 vez/mes)"],
     description: "El mejor valor para un compromiso a largo plazo.",
   },
-  MOCK_VIP_PLAN, // Añadir el plan VIP a los mocks
+  MOCK_VIP_PLAN,
 ];
 
 const today = new Date();
@@ -136,8 +137,8 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     email: "valeria.vip@example.com",
     joinDate: "2023-01-01",
     status: "Activo",
-    subscriptionPlanId: VIP_PLAN_ID, // Asignar el Plan V.I.P.
-    dni: "99999999", // DNI para prueba
+    subscriptionPlanId: VIP_PLAN_ID,
+    dni: "99999999",
     hierarchyId: "h_advanced",
   },
 ];

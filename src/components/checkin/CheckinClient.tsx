@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
-import { formatDate } from "@/lib/constants";
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // Import VIP_PLAN_ID and VIP_PLAN_NAME
 import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -25,7 +25,6 @@ const checkinFormSchema = z.object({
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
 const CHECKIN_LOGS_STORAGE_KEY = 'GYMFLOW_CHECKIN_LOGS';
-const VIP_PLAN_NAME = "Plan V.I.P.";
 
 const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (typeof window === 'undefined') return;
@@ -107,7 +106,7 @@ export function CheckinClient() {
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
       if (plan) {
         planName = plan.name;
-        if (plan.name === VIP_PLAN_NAME) {
+        if (plan.id === VIP_PLAN_ID) { // Use plan ID for VIP check
           isVipMember = true;
         }
       } else {
@@ -174,7 +173,7 @@ export function CheckinClient() {
   };
   
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
-    if (isVip) return 'text-yellow-700 dark:text-yellow-300';
+    if (isVip) return 'text-yellow-700 dark:text-yellow-300'; // Adjusted VIP text color
     if (status === "success") return "text-green-500";
     if (status === "warning") return "text-yellow-500";
     if (status === "error") return "text-red-500";
@@ -302,3 +301,4 @@ export function CheckinClient() {
     </div>
   );
 }
+
