@@ -3,18 +3,89 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Regla global permisiva para desarrollo:
-    // Permite leer y escribir en cualquier documento de cualquier colección.
-    // ¡NO USAR EN PRODUCCIÓN!
+
+    // Default: Deny all access unless explicitly allowed.
+    // This is a crucial security measure.
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
 
-    // Puedes empezar a definir reglas más específicas por colección aquí a medida que avanzas.
-    // Ejemplo para una colección 'users':
+    // Helper function to check if the user is an admin.
+    // IMPORTANT: For real production, use Firebase Custom Claims for admin roles.
+    // e.g., function isAdmin() { return request.auth.token.admin == true; }
+    // For the current mock setup, we check the authenticated user's email.
+    function isMockAdmin() {
+      return request.auth != null && request.auth.token.email == "admin@gymflow.com";
+    }
+
+    // Gym Settings (e.g., /gym_config/main_settings)
+    // Publicly readable (e.g., gym name for header/footer).
+    // Only admins can write/change settings.
+    match /gym_config/{settingId} {
+      allow read: if true;
+      allow write: if isMockAdmin();
+    }
+
+    // Class Schedules
+    // Publicly readable by anyone to see the schedule.
+    // Only admins can create, update (details, slots), or delete classes.
+    // Note: Member booking logic (decrementing slots) should ideally be a Cloud Function
+    // for security and atomicity. Direct client updates to slots can be problematic.
+    match /classes/{classId} {
+      allow read: if true;
+      allow create, update, delete: if isMockAdmin();
+    }
+
+    // Instructors
+    // Publicly readable (e.g., for class details).
+    // Only admins can manage instructor data.
+    match /instructors/{instructorId} {
+      allow read: if true;
+      allow create, update, delete: if isMockAdmin();
+    }
+
+    // Subscription Plans
+    // Publicly readable for users to see available plans.
+    // Only admins can manage subscription plans.
+    match /subscriptionPlans/{planId} {
+      allow read: if true;
+      allow create, update, delete: if isMockAdmin();
+    }
+
+    // Hierarchy Levels
+    // Readable by anyone (if this information needs to be public or used by clients).
+    // Could be restricted to authenticated users or admins if not public.
+    // Only admins can manage hierarchy levels.
+    match /hierarchyLevels/{levelId} {
+      allow read: if true; // Adjust if not all users should see these
+      allow create, update, delete: if isMockAdmin();
+    }
+
+    // Members
+    // Only admins can manage (read, create, update, delete) member data.
+    // Future consideration for when members can log in:
+    // allow read, update: if isMockAdmin() || (request.auth.uid == memberId && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+    // allow create: if isMockAdmin(); // Or a specific registration function
+    match /members/{memberId} {
+      allow read, create, update, delete: if isMockAdmin();
+    }
+
+    // Payments
+    // Only admins can manage (read, create, update, delete) payment records.
+    // Future consideration for when members can log in and view their payments:
+    // allow read: if isMockAdmin() || (request.auth.uid == resource.data.memberId && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
+    // allow create: if isMockAdmin(); // Or trusted server/function for payment processing
+    match /payments/{paymentId} {
+      allow read, create, update, delete: if isMockAdmin();
+    }
+
+    // Example for a 'users' collection if you implement full Firebase Auth
+    // This collection would store user-specific data tied to their auth UID.
     // match /users/{userId} {
-    //   allow read: if request.auth != null;
-    //   allow write: if request.auth != null && request.auth.uid == userId;
+    //   // A user can read and write their own document.
+    //   allow read, write: if request.auth.uid == userId;
+    //   // Admins can read any user's document (e.g., for support).
+    //   allow read: if isMockAdmin();
     // }
   }
 }
