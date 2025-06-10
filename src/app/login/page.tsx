@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react'; // Added useEffect
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,10 +22,22 @@ const loginFormSchema = z.object({
 type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginPage() {
-  const { login, isLoading: authIsLoading } = useAuth();
+  const { user, login, isLoading: authIsLoading } = useAuth(); // Added user from useAuth
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Redirect if user is already logged in
+  useEffect(() => {
+    if (user) {
+      if (user.role === 'admin') {
+        router.replace('/admin/members');
+      } else {
+        router.replace('/'); // Or to a member dashboard if you have one
+      }
+    }
+  }, [user, router]);
+
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -42,11 +54,20 @@ export default function LoginPage() {
     if (!result.success) {
       setFormError(result.message || 'Error al iniciar sesión. Verifica tus credenciales.');
     } else {
-      // El contexto de Auth ya maneja la redirección en caso de éxito
-      // router.push('/admin/members'); // Esto es manejado por AuthContext
+      // Redirection is handled by AuthContext or useEffect above
     }
     setIsSubmitting(false);
   };
+
+  // If user becomes available while on login page (e.g. due to rehydration or fast auth check), show loading
+  if (authIsLoading || user) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-lg text-muted-foreground">Verificando sesión...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex justify-center items-center min-h-[calc(100vh-200px)] py-8">
@@ -95,9 +116,11 @@ export default function LoginPage() {
               {(isSubmitting || authIsLoading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Iniciar Sesión
             </Button>
-            {/* <p className="text-center text-xs text-muted-foreground">
-              (Sugerencia: admin@gymflow.com / admin123)
-            </p> */}
+            {/* 
+            <p className="text-center text-xs text-muted-foreground">
+              (Sugerencia: admin@gymflow.com / contraseña_configurada_en_firebase)
+            </p> 
+            */}
           </CardFooter>
         </form>
       </Card>

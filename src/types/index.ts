@@ -66,10 +66,10 @@ export interface PaymentRecord {
 }
 
 export interface User {
-  id: string; 
-  name?: string; 
-  role: 'admin'; 
+  id: string; // Firebase UID
   email: string; 
+  name?: string; // Firebase displayName or derived
+  role?: 'admin'; // Role will be set if email matches admin email
 }
 
 export interface GymSettings {
@@ -94,10 +94,10 @@ export interface Instructor {
 
 export interface CheckinLogEntry {
   logId: string;
-  memberId?: string; // Optional because a DNI might not match any member
-  memberName?: string; // Optional
+  memberId?: string; 
+  memberName?: string; 
   dniSearched: string;
-  timestamp: string; // ISO string for date and time
-  statusShown: 'success' | 'warning' | 'error' | 'info'; // 'info' for DNI not found
+  timestamp: string; 
+  statusShown: 'success' | 'warning' | 'error' | 'info'; 
   messageShown: string;
 }
