@@ -10,9 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
 import { formatDate } from "@/lib/constants";
-import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord } from "@/types";
+import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
@@ -24,17 +24,8 @@ const checkinFormSchema = z.object({
 
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
-interface MemberDisplayInfo {
-  name: string;
-  status: AdminMember["status"];
-  planName?: string;
-  paidUntil?: string;
-  hierarchyName?: string; // Consider adding if HierarchyContext is used here too
-  message: string;
-  messageType: "success" | "warning" | "error";
-}
-
 const CHECKIN_LOGS_STORAGE_KEY = 'GYMFLOW_CHECKIN_LOGS';
+const VIP_PLAN_NAME = "Plan V.I.P.";
 
 const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (typeof window === 'undefined') return;
@@ -50,7 +41,7 @@ const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestam
 };
 
 export function CheckinClient() {
-  const [isSubmitting, setIsSubmitting] = useState(false); // Renamed isLoading to avoid conflict
+  const [isSubmitting, setIsSubmitting] = useState(false); 
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -98,7 +89,7 @@ export function CheckinClient() {
     setError(null);
     clearResetTimer();
 
-    await new Promise(resolve => setTimeout(resolve, 700)); // Simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 700)); 
 
     const member = getMemberByDni(data.dni);
 
@@ -111,57 +102,87 @@ export function CheckinClient() {
     }
 
     let planName: string | undefined = "Sin Plan";
+    let isVipMember = false;
     if (member.subscriptionPlanId) {
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
-      planName = plan ? plan.name : "Plan Desconocido";
+      if (plan) {
+        planName = plan.name;
+        if (plan.name === VIP_PLAN_NAME) {
+          isVipMember = true;
+        }
+      } else {
+        planName = "Plan Desconocido";
+      }
     }
     
-    const memberPayments = getPaymentsByMemberId(member.id)
-      .filter(p => p.status === "Pagado")
-      .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
-    
-    const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
-    const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
-    const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd) : null;
-    const today = new Date();
-    today.setHours(0,0,0,0);
-
     let message: string;
     let messageType: "success" | "warning" | "error" = "success";
+    let paidUntil: string | undefined = undefined;
 
-    if (member.status === "Activo") {
-      if (paidUntilDate && paidUntilDate >= today) {
-        message = `¡Bienvenido/a de nuevo, ${member.name.split(" ")[0]}! Tu acceso es válido.`;
-        messageType = "success";
-      } else if (paidUntilDate) {
-        message = `¡Hola, ${member.name.split(" ")[0]}! Tu último pago cubrió hasta el ${paidUntil}. Por favor, regulariza tu situación.`;
-        messageType = "warning";
-      } else {
-        message = `¡Hola, ${member.name.split(" ")[0]}! No encontramos un pago activo. Por favor, consulta en recepción.`;
-        messageType = "warning";
+    if (isVipMember) {
+      message = `¡Bienvenido/a V.I.P., ${member.name.split(" ")[0]}! Tu acceso es privilegiado.`;
+      messageType = "success";
+    } else {
+      const memberPayments = getPaymentsByMemberId(member.id)
+        .filter(p => p.status === "Pagado")
+        .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+      
+      const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
+      paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
+      const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd) : null;
+      const today = new Date();
+      today.setHours(0,0,0,0);
+
+      if (member.status === "Activo") {
+        if (paidUntilDate && paidUntilDate >= today) {
+          message = `¡Bienvenido/a de nuevo, ${member.name.split(" ")[0]}! Tu acceso es válido.`;
+          messageType = "success";
+        } else if (paidUntilDate) {
+          message = `¡Hola, ${member.name.split(" ")[0]}! Tu último pago cubrió hasta el ${paidUntil}. Por favor, regulariza tu situación.`;
+          messageType = "warning";
+        } else {
+          message = `¡Hola, ${member.name.split(" ")[0]}! No encontramos un pago activo. Por favor, consulta en recepción.`;
+          messageType = "warning";
+        }
+      } else if (member.status === "Suspendido") {
+        message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
+        messageType = "error";
+      } else { // Inactivo
+        message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
+        messageType = "error";
       }
-    } else if (member.status === "Suspendido") {
-      message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
-      messageType = "error";
-    } else { // Inactivo
-      message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
-      messageType = "error";
     }
 
-    const displayInfo: MemberDisplayInfo = { name: member.name, status: member.status, planName, paidUntil, message, messageType };
+    const displayInfo: MemberDisplayInfo = { 
+      name: member.name, 
+      status: member.status, 
+      planName, 
+      paidUntil, 
+      message, 
+      messageType,
+      isVip: isVipMember 
+    };
     setMemberDisplayInfo(displayInfo);
-    logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: displayInfo.messageType, messageShown: displayInfo.message });
+    logCheckinEvent({ 
+      memberId: member.id, 
+      memberName: member.name, 
+      dniSearched: data.dni, 
+      statusShown: displayInfo.messageType, 
+      messageShown: displayInfo.message 
+    });
     setIsSubmitting(false);
   };
   
-  const getStatusColor = (status: MemberDisplayInfo["messageType"]) => {
+  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
+    if (isVip) return 'text-yellow-700 dark:text-yellow-300';
     if (status === "success") return "text-green-500";
     if (status === "warning") return "text-yellow-500";
     if (status === "error") return "text-red-500";
     return "text-foreground";
   };
 
-  const getStatusIcon = (status: MemberDisplayInfo["messageType"]) => {
+  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
+    if (isVip) return <Star className="h-12 w-12 mx-auto" />;
     if (status === "success") return <CheckCircle className="h-12 w-12 mx-auto" />;
     if (status === "warning") return <AlertTriangle className="h-12 w-12 mx-auto" />;
     if (status === "error") return <XCircle className="h-12 w-12 mx-auto" />;
@@ -237,30 +258,38 @@ export function CheckinClient() {
           )}
 
           {memberDisplayInfo && (
-            <div className={cn("text-center space-y-3 p-4 rounded-lg", 
-              memberDisplayInfo.messageType === 'success' && 'bg-green-500/10',
-              memberDisplayInfo.messageType === 'warning' && 'bg-yellow-500/10',
-              memberDisplayInfo.messageType === 'error' && 'bg-red-500/10',
+            <div className={cn("text-center space-y-3 p-4 rounded-lg transition-colors duration-300", 
+              memberDisplayInfo.isVip ? 'bg-gradient-to-br from-amber-400 to-yellow-500 text-yellow-900 dark:from-amber-500 dark:to-yellow-600 dark:text-yellow-950' :
+              memberDisplayInfo.messageType === 'success' ? 'bg-green-500/10' :
+              memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
+              memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' : ''
             )}>
-              <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType))}>
-                {getStatusIcon(memberDisplayInfo.messageType)}
+              <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
+                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip)}
               </div>
-              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType))}>{memberDisplayInfo.message}</p>
-              <Card className="text-left mt-4 bg-background/70 shadow-md">
+              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
+              <Card className={cn("text-left mt-4 shadow-md", memberDisplayInfo.isVip ? 'bg-amber-50/80 dark:bg-yellow-800/30' : 'bg-background/70')}>
                 <CardHeader className="pb-3 pt-4 px-4">
-                  <CardTitle className="text-lg flex items-center text-primary"><User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}</CardTitle>
+                  <CardTitle className={cn("text-lg flex items-center", memberDisplayInfo.isVip ? 'text-yellow-700 dark:text-amber-400' : 'text-primary')}>
+                     <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
+                  </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-1.5 text-sm px-4 pb-4">
+                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4", memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' : '')}>
                   <div className="flex items-center"><FileText className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span></div>
                   <div className="flex items-center">
                     <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block", 
-                      memberDisplayInfo.status === 'Activo' && 'bg-green-500',
+                      memberDisplayInfo.status === 'Activo' && (memberDisplayInfo.isVip ? 'bg-yellow-500' : 'bg-green-500'),
                       memberDisplayInfo.status === 'Inactivo' && 'bg-gray-500',
                       memberDisplayInfo.status === 'Suspendido' && 'bg-red-500',
                     )}></span>
                     <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                   </div>
-                  {memberDisplayInfo.paidUntil && (<div className="flex items-center"><CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span></div>)}
+                  {!memberDisplayInfo.isVip && memberDisplayInfo.paidUntil && (
+                    <div className="flex items-center">
+                        <CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
               <Button onClick={handleClear} className="text-base py-3 px-6 mt-4 w-full sm:w-auto" variant="outline">

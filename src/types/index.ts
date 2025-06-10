@@ -92,6 +92,19 @@ export interface Instructor {
   joinDate: string; 
 }
 
+// Utilizado en CheckinClient.tsx
+export interface MemberDisplayInfo {
+  name: string;
+  status: AdminMember["status"];
+  planName?: string;
+  paidUntil?: string;
+  hierarchyName?: string;
+  message: string;
+  messageType: "success" | "warning" | "error";
+  isVip?: boolean; // Nuevo campo para identificar miembros VIP
+}
+
+
 export interface CheckinLogEntry {
   logId: string;
   memberId?: string; 
@@ -101,3 +114,4 @@ export interface CheckinLogEntry {
   statusShown: 'success' | 'warning' | 'error' | 'info'; 
   messageShown: string;
 }
+
