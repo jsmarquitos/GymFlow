@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
-import { formatDate, VIP_PLAN_ID } from "@/lib/constants";
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // Import VIP_PLAN_NAME
 import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -112,7 +112,8 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
       if (plan) {
         planName = plan.name;
-        if (plan.id === VIP_PLAN_ID) {
+        // Check for VIP by ID OR by Name for robustness
+        if (plan.id === VIP_PLAN_ID || plan.name === VIP_PLAN_NAME) {
           isVipMember = true;
         }
       } else {
@@ -315,3 +316,4 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     </div>
   );
 }
+
