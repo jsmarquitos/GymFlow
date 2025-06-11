@@ -14,6 +14,7 @@ interface SubscriptionPlanContextType {
   updatePlan: (updatedPlan: SubscriptionPlan) => Promise<void>;
   deletePlan: (planId: string) => Promise<void>;
   isLoading: boolean;
+  getPlanById: (planId: string | null) => SubscriptionPlan | undefined;
 }
 
 export const SubscriptionPlanContext = createContext<SubscriptionPlanContextType | undefined>(undefined);
@@ -28,7 +29,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
     setIsLoading(true);
     if (!db) {
       console.error("Firestore no está inicializado. No se pueden cargar los planes.");
-      setPlans([]); // Establecer a vacío si no hay DB
+      setPlans(MOCK_SUBSCRIPTION_PLANS); // Fallback to mocks if DB not init
       setIsLoading(false);
       return;
     }
@@ -36,23 +37,24 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
       const plansCollectionRef = collection(db, PLANS_COLLECTION);
       const querySnapshot = await getDocs(query(plansCollectionRef, limit(1))); 
 
-      if (querySnapshot.empty) {
+      if (querySnapshot.empty && MOCK_SUBSCRIPTION_PLANS.length > 0) {
         console.log('Colección de planes vacía, poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_SUBSCRIPTION_PLANS.forEach(plan => {
+          const planData = { ...plan, isFamilyPlan: plan.isFamilyPlan || false };
           const docRef = doc(db, PLANS_COLLECTION, plan.id || uuidv4()); 
-          batch.set(docRef, plan);
+          batch.set(docRef, planData);
         });
         await batch.commit();
-        setPlans(MOCK_SUBSCRIPTION_PLANS); // Establecer con mocks después de sembrar
+        setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan || false})));
       } else {
         const allDocsSnapshot = await getDocs(plansCollectionRef);
-        const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubscriptionPlan));
+        const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isFamilyPlan: doc.data().isFamilyPlan || false } as SubscriptionPlan));
         setPlans(fetchedPlans);
       }
     } catch (error) {
       console.error("Error al obtener planes de Firestore:", error);
-      setPlans([]); // Establecer a vacío en caso de error
+      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan || false}))); // Fallback to mocks on error
     } finally {
       setIsLoading(false);
     }
@@ -65,8 +67,9 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const addPlan = async (newPlanData: Omit<SubscriptionPlan, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const docRef = await addDoc(collection(db, PLANS_COLLECTION), newPlanData);
-      setPlans(prevPlans => [...prevPlans, { ...newPlanData, id: docRef.id }]);
+      const planToAdd = { ...newPlanData, isFamilyPlan: newPlanData.isFamilyPlan || false };
+      const docRef = await addDoc(collection(db, PLANS_COLLECTION), planToAdd);
+      setPlans(prevPlans => [...prevPlans, { ...planToAdd, id: docRef.id }]);
     } catch (error) {
       console.error("Error al añadir plan a Firestore:", error);
     }
@@ -75,9 +78,10 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const updatePlan = async (updatedPlanData: SubscriptionPlan) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const planDocRef = doc(db, PLANS_COLLECTION, updatedPlanData.id);
-      await updateDoc(planDocRef, updatedPlanData);
-      setPlans(prevPlans => prevPlans.map(p => p.id === updatedPlanData.id ? updatedPlanData : p));
+      const planToUpdate = { ...updatedPlanData, isFamilyPlan: updatedPlanData.isFamilyPlan || false };
+      const planDocRef = doc(db, PLANS_COLLECTION, planToUpdate.id);
+      await updateDoc(planDocRef, planToUpdate);
+      setPlans(prevPlans => prevPlans.map(p => p.id === planToUpdate.id ? planToUpdate : p));
     } catch (error) {
       console.error("Error al actualizar plan en Firestore:", error);
     }
@@ -93,9 +97,14 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
       console.error("Error al eliminar plan de Firestore:", error);
     }
   };
+  
+  const getPlanById = useCallback((planId: string | null) => {
+    if (!planId) return undefined;
+    return plans.find(p => p.id === planId);
+  }, [plans]);
 
   return (
-    <SubscriptionPlanContext.Provider value={{ plans, addPlan, updatePlan, deletePlan, isLoading }}>
+    <SubscriptionPlanContext.Provider value={{ plans, addPlan, updatePlan, deletePlan, isLoading, getPlanById }}>
       {children}
     </SubscriptionPlanContext.Provider>
   );

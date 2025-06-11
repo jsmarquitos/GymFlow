@@ -5,14 +5,14 @@ import React, { useEffect, useMemo } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types"; // Keep these types
+import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types"; 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
-// availablePlans and availableHierarchies will now come from props, fed by the client component which uses contexts
+import { useMembers } from "@/hooks/useMembers"; // To get other members for primary selection
 
 const memberFormSchema = z.object({
   hierarchyId: z.string({ required_error: "La jerarquía es requerida." })
@@ -28,6 +28,7 @@ const memberFormSchema = z.object({
   }),
   subscriptionPlanId: z.string().nullable().optional(), 
   joinDate: z.string().optional(), 
+  primaryMemberId: z.string().nullable().optional(), // New field for family plan linkage
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
@@ -36,9 +37,9 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
-  availablePlans: SubscriptionPlan[]; // Prop for plans
-  availableHierarchies: HierarchyLevel[]; // Prop for hierarchies
-  onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void; // Updated onSubmit type
+  availablePlans: SubscriptionPlan[]; 
+  availableHierarchies: HierarchyLevel[]; 
+  onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void; 
 }
 
 export function MemberFormDialog({ 
@@ -50,6 +51,7 @@ export function MemberFormDialog({
   onSubmit 
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const { members: allMembers } = useMembers(); // Get all members for the primary member select
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -61,6 +63,7 @@ export function MemberFormDialog({
       status: "Activo",
       subscriptionPlanId: null,
       joinDate: defaultJoinDate,
+      primaryMemberId: null,
     },
   });
 
@@ -75,6 +78,7 @@ export function MemberFormDialog({
           status: member.status,
           subscriptionPlanId: member.subscriptionPlanId,
           joinDate: member.joinDate,
+          primaryMemberId: member.primaryMemberId || null,
         });
       } else {
         form.reset({ 
@@ -85,19 +89,30 @@ export function MemberFormDialog({
           status: "Activo",
           subscriptionPlanId: null,
           joinDate: defaultJoinDate,
+          primaryMemberId: null,
         });
       }
     }
   }, [member, isOpen, form, defaultJoinDate]); 
 
   const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
+    const submissionData = {
+      ...data,
+      subscriptionPlanId: data.subscriptionPlanId || null,
+      primaryMemberId: data.primaryMemberId || null,
+    };
     if (member) {
-      onSubmit({ ...member, ...data, subscriptionPlanId: data.subscriptionPlanId || null });
+      onSubmit({ ...member, ...submissionData });
     } else {
-      onSubmit({ ...data, joinDate: data.joinDate || defaultJoinDate, subscriptionPlanId: data.subscriptionPlanId || null });
+      onSubmit({ ...submissionData, joinDate: data.joinDate || defaultJoinDate });
     }
     onOpenChange(false);
   };
+  
+  // Filter out the current member from the list of potential primary members
+  const potentialPrimaryMembers = useMemo(() => {
+    return allMembers.filter(m => !member || m.id !== member.id);
+  }, [allMembers, member]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -114,31 +129,6 @@ export function MemberFormDialog({
               <div className="space-y-4 p-1">
                 <FormField
                   control={form.control}
-                  name="hierarchyId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Jerarquía</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
-                        value={field.value}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una jerarquía" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {availableHierarchies.map(level => (
-                            <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
@@ -150,7 +140,7 @@ export function MemberFormDialog({
                     </FormItem>
                   )}
                 />
-                <FormField
+                 <FormField
                   control={form.control}
                   name="dni"
                   render={({ field }) => (
@@ -178,6 +168,31 @@ export function MemberFormDialog({
                 />
                 <FormField
                   control={form.control}
+                  name="hierarchyId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Jerarquía</FormLabel>
+                      <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona una jerarquía" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {availableHierarchies.map(level => (
+                            <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
                   name="subscriptionPlanId"
                   render={({ field }) => (
                     <FormItem>
@@ -192,12 +207,46 @@ export function MemberFormDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">Sin Plan</SelectItem>
+                          <SelectItem value="none">Sin Plan (Individual/Adherente)</SelectItem>
                           {availablePlans.map(plan => (
-                            <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration})</SelectItem>
+                            <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration}) {plan.isFamilyPlan ? "(Plan Familiar)" : ""}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                       <FormDescription>Si es un miembro adherente, usualmente no necesita un plan propio.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="primaryMemberId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
+                      <Select
+                        onValueChange={(value) => field.onChange(value === "none" ? null : value)}
+                        value={field.value === null ? "none" : field.value || undefined}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecciona un titular o 'Ninguno'" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Ninguno (Es titular o individual)</SelectItem>
+                          {potentialPrimaryMembers.map(pm => {
+                            const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+                            const isFamilyPlanHolder = plan?.isFamilyPlan;
+                            return (
+                              <SelectItem key={pm.id} value={pm.id} disabled={!isFamilyPlanHolder && pm.subscriptionPlanId !== null}>
+                                {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (pm.subscriptionPlanId ? `(${plan?.name || 'Plan Individual'})` : '(Sin Plan Propio)')}
+                              </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>Si este miembro es adherente de un plan familiar, selecciona al titular aquí.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

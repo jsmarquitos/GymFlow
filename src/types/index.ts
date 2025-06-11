@@ -30,6 +30,7 @@ export interface SubscriptionPlan {
   duration: 'Mensual' | 'Trimestral' | 'Anual' | 'Otro';
   features: string[];
   description?: string;
+  isFamilyPlan?: boolean; // Optional: to explicitly mark a family plan
 }
 
 export interface HierarchyLevel {
@@ -47,6 +48,7 @@ export interface AdminMember {
   subscriptionPlanId: string | null; 
   dni?: string;
   hierarchyId?: string | null;
+  primaryMemberId?: string | null; // ID of the primary account holder if this is a dependent
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -101,7 +103,9 @@ export interface MemberDisplayInfo {
   hierarchyName?: string;
   message: string;
   messageType: "success" | "warning" | "error";
-  isVip?: boolean; // Nuevo campo para identificar miembros VIP
+  isVip?: boolean; 
+  isDependent?: boolean; // To indicate if the person checking in is a dependent
+  primaryMemberName?: string; // Name of the primary member if dependent
 }
 
 
