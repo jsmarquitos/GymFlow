@@ -117,29 +117,17 @@ export function MemberFormDialog({
   };
   
   const potentialPrimaryMembersList = useMemo(() => {
-    // console.log("Recalculating potentialPrimaryMembersList. availablePlans:", availablePlans);
     const filteredMembers = allMembers.filter(m => !member || m.id !== member.id);
     return filteredMembers.map(pm => {
       const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
       
-      // Logic for isDisabled:
-      // A member is DISABLED as a primary member option if they have a plan, AND that plan is NOT a family plan.
-      // Otherwise (no plan, or has a family plan), they are ENABLED.
-      let isActuallyDisabled = false;
-      if (plan) { // Member has a plan
-        if (plan.isFamilyPlan !== true) { // Plan is NOT a family plan (it's an individual plan)
-          isActuallyDisabled = true;
-        }
-        // If plan.isFamilyPlan IS true, isActuallyDisabled remains false (enabled)
-      }
-      // If no plan, isActuallyDisabled remains false (enabled)
-
-      // console.log(`Member: ${pm.name}, Plan: ${plan?.name}, isFamilyPlan: ${plan?.isFamilyPlan}, isActuallyDisabled: ${isActuallyDisabled}`);
-
-
       const hasFamilyPlan = plan && plan.isFamilyPlan === true;
       const labelSuffix = hasFamilyPlan ? "(Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)');
       
+      // A member is disabled as a primary IF they have an INDIVIDUAL plan.
+      // They are ENABLED if they have NO plan (can be assigned one) OR if they have a FAMILY plan.
+      const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false);
+
       return {
         id: pm.id,
         name: pm.name,
