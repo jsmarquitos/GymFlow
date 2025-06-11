@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // Import VIP_PLAN_NAME
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -44,7 +44,7 @@ interface CheckinClientProps {
 }
 
 export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false); 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -72,7 +72,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     setIsSubmitting(false);
-    onVipCheckinStatusChange(false); // Notificar que el estado VIP ya no está activo
+    onVipCheckinStatusChange(false); 
   }, [form, onVipCheckinStatusChange]);
 
   useEffect(() => {
@@ -80,7 +80,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); 
+      }, 7000);
     }
     return () => {
       clearResetTimer();
@@ -92,9 +92,9 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
-    onVipCheckinStatusChange(false); // Reset VIP status at the beginning of a new check-in
+    // REMOVED: onVipCheckinStatusChange(false); // This was resetting the VIP flow prematurely
 
-    await new Promise(resolve => setTimeout(resolve, 700)); 
+    await new Promise(resolve => setTimeout(resolve, 700));
 
     const member = getMemberByDni(data.dni);
 
@@ -102,6 +102,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
+      onVipCheckinStatusChange(false); // Ensure VIP flow is off if no member found
       logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
@@ -112,15 +113,17 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
       if (plan) {
         planName = plan.name;
-        // Check for VIP by ID OR by Name for robustness
-        if (plan.id === VIP_PLAN_ID || plan.name === VIP_PLAN_NAME) {
+        // Robust V.I.P. check: prioritize ID, then fallback to trimmed name comparison.
+        const isVipById = plan.id === VIP_PLAN_ID;
+        const isVipByName = plan.name && VIP_PLAN_NAME && plan.name.trim() === VIP_PLAN_NAME.trim();
+        if (isVipById || isVipByName) {
           isVipMember = true;
         }
       } else {
         planName = "Plan Desconocido";
       }
     }
-    
+
     let message: string;
     let messageType: "success" | "warning" | "error" = "success";
     let paidUntil: string | undefined = undefined;
@@ -128,12 +131,13 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     if (isVipMember) {
       message = `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
       messageType = "success";
-      onVipCheckinStatusChange(true); // Notificar que un VIP ha hecho check-in
+      onVipCheckinStatusChange(true);
     } else {
+      onVipCheckinStatusChange(false); // Ensure VIP flow is off for non-VIPs
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
-      
+
       const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
       paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
       const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd) : null;
@@ -160,28 +164,28 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       }
     }
 
-    const displayInfo: MemberDisplayInfo = { 
-      name: member.name, 
-      status: member.status, 
-      planName, 
-      paidUntil, 
-      message, 
+    const displayInfo: MemberDisplayInfo = {
+      name: member.name,
+      status: member.status,
+      planName,
+      paidUntil,
+      message,
       messageType,
-      isVip: isVipMember 
+      isVip: isVipMember
     };
     setMemberDisplayInfo(displayInfo);
-    logCheckinEvent({ 
-      memberId: member.id, 
-      memberName: member.name, 
-      dniSearched: data.dni, 
-      statusShown: displayInfo.messageType, 
-      messageShown: displayInfo.message 
+    logCheckinEvent({
+      memberId: member.id,
+      memberName: member.name,
+      dniSearched: data.dni,
+      statusShown: displayInfo.messageType,
+      messageShown: displayInfo.message
     });
     setIsSubmitting(false);
   };
-  
+
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
-    if (isVip) return 'text-yellow-900 dark:text-yellow-100'; 
+    if (isVip) return 'text-yellow-900 dark:text-yellow-100';
     if (status === "success") return "text-green-500";
     if (status === "warning") return "text-yellow-500";
     if (status === "error") return "text-red-500";
@@ -198,7 +202,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
 
   const handleDniChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    form.setValue('dni', value, { shouldValidate: true }); 
+    form.setValue('dni', value, { shouldValidate: true });
     if (value.length === 8 && !isSubmitting && !memberDisplayInfo && !error) {
       checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
     }
@@ -240,8 +244,8 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                     </FormItem>
                   )}
                 />
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   className="w-full text-lg py-5 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
                   disabled={isSubmitting}
                 >
@@ -265,33 +269,32 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
           )}
 
           {memberDisplayInfo && (
-            <div className={cn("text-center space-y-3 p-4 rounded-lg transition-colors duration-300", 
-              // La tarjeta interna ya no cambia de color, el fondo de página lo hará
+            <div className={cn("text-center space-y-3 p-4 rounded-lg transition-colors duration-300",
               memberDisplayInfo.messageType === 'success' && !memberDisplayInfo.isVip ? 'bg-green-500/10' :
               memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
-              memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' : 
-              memberDisplayInfo.isVip ? 'bg-transparent' : '' // VIP card transparent if page is gold
+              memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' :
+              memberDisplayInfo.isVip ? 'bg-transparent' : ''
             )}>
               <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
                 {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip)}
               </div>
               <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
-              <Card className={cn("text-left mt-4 shadow-md", 
+              <Card className={cn("text-left mt-4 shadow-md",
                 memberDisplayInfo.isVip ? 'bg-yellow-50/80 dark:bg-yellow-800/50 border-yellow-400' : 'bg-background/70'
               )}>
                 <CardHeader className="pb-3 pt-4 px-4">
-                  <CardTitle className={cn("text-lg flex items-center", 
+                  <CardTitle className={cn("text-lg flex items-center",
                     memberDisplayInfo.isVip ? 'text-yellow-700 dark:text-amber-300' : 'text-primary'
                   )}>
                      <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4", 
+                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4",
                   memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' : ''
                 )}>
                   <div className="flex items-center"><FileText className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span></div>
                   <div className="flex items-center">
-                    <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block", 
+                    <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block",
                       memberDisplayInfo.status === 'Activo' && (memberDisplayInfo.isVip ? 'bg-yellow-500' : 'bg-green-500'),
                       memberDisplayInfo.status === 'Inactivo' && 'bg-gray-500',
                       memberDisplayInfo.status === 'Suspendido' && 'bg-red-500',
@@ -316,4 +319,3 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     </div>
   );
 }
-
