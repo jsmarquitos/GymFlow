@@ -271,9 +271,8 @@ export function MemberFormDialog({
                               </CommandItem>
                               {potentialPrimaryMembers.map(pm => {
                                 const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-                                // A member is a family plan holder if their plan exists and 'isFamilyPlan' is true.
                                 const isFamilyPlanHolder = Boolean(plan && plan.isFamilyPlan);
-                                // A member should be disabled as a primary if they have a plan AND it's NOT a family plan.
+                                // Un miembro está deshabilitado como titular si tiene un plan Y ESE plan NO es familiar.
                                 const isDisabled = Boolean(plan && !plan.isFamilyPlan);
 
                                 return (
@@ -281,7 +280,7 @@ export function MemberFormDialog({
                                     value={pm.id} 
                                     key={pm.id}
                                     onSelect={() => {
-                                      if (!isDisabled) { // Only allow selection if not disabled
+                                      if (!isDisabled) {
                                         field.onChange(pm.id);
                                       }
                                     }}
@@ -295,7 +294,7 @@ export function MemberFormDialog({
                                           : "opacity-0"
                                       )}
                                     />
-                                    {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (plan ? `(${plan.name || 'Plan Individual'})` : '(Sin Plan Propio)')}
+                                    {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)')}
                                   </CommandItem>
                                 );
                               })}
@@ -303,7 +302,10 @@ export function MemberFormDialog({
                           </Command>
                         </PopoverContent>
                       </Popover>
-                      <FormDescription>Si este miembro es adherente de un plan familiar, selecciona al titular aquí. Solo los titulares de planes familiares pueden ser seleccionados.</FormDescription>
+                      <FormDescription>
+                        Si este miembro es adherente, selecciona al titular. 
+                        Solo pueden ser titulares aquellos con un Plan Familiar o sin plan asignado (para asignarles uno familiar).
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -346,3 +348,4 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
