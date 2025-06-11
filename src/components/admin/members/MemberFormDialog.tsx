@@ -113,12 +113,29 @@ export function MemberFormDialog({
       onSubmit({ ...submissionData, joinDate: data.joinDate || defaultJoinDate });
     }
     onOpenChange(false);
-    setPrimaryMemberPopoverOpen(false); // Ensure popover closes on submit
+    setPrimaryMemberPopoverOpen(false);
   };
   
-  const potentialPrimaryMembers = useMemo(() => {
-    return allMembers.filter(m => !member || m.id !== member.id);
-  }, [allMembers, member]);
+  const potentialPrimaryMembersList = useMemo(() => {
+    const filteredMembers = allMembers.filter(m => !member || m.id !== member.id);
+    return filteredMembers.map(pm => {
+      const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+      
+      const isFamilyPlanHolder = plan ? plan.isFamilyPlan === true : false;
+      // A member is disabled if they have an individual plan (plan exists AND isFamilyPlan is false).
+      // Enabled if they have a family plan (isFamilyPlan is true) OR no plan.
+      const isActuallyDisabled = plan ? plan.isFamilyPlan === false : false;
+      
+      const labelSuffix = isFamilyPlanHolder ? "(Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)');
+      
+      return {
+        id: pm.id,
+        name: pm.name,
+        label: `${pm.name} ${labelSuffix}`,
+        isDisabled: isActuallyDisabled,
+      };
+    });
+  }, [allMembers, member, availablePlans]);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { onOpenChange(open); if (!open) setPrimaryMemberPopoverOpen(false); }}>
@@ -243,9 +260,9 @@ export function MemberFormDialog({
                               )}
                             >
                               {field.value
-                                ? potentialPrimaryMembers.find(
+                                ? potentialPrimaryMembersList.find(
                                     (pm) => pm.id === field.value
-                                  )?.name
+                                  )?.name 
                                 : "Selecciona un titular o 'Ninguno'"}
                               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
@@ -274,37 +291,30 @@ export function MemberFormDialog({
                                 />
                                 Ninguno (Es titular o individual)
                               </CommandItem>
-                              {potentialPrimaryMembers.map(pm => {
-                                const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-                                // A member is disabled if they have a plan AND that plan is NOT a family plan.
-                                // They are enabled if they have NO plan, or if they have a family plan.
-                                const isActuallyDisabled = plan ? (plan.isFamilyPlan !== true) : false;
-                                const isFamilyPlanHolderText = plan && plan.isFamilyPlan === true;
-
-                                return (
+                              {potentialPrimaryMembersList.map(pmItem => (
                                   <CommandItem
-                                    value={pm.id} 
-                                    key={pm.id}
+                                    value={pmItem.id} 
+                                    key={pmItem.id}
                                     onSelect={() => {
-                                      if (!isActuallyDisabled) {
-                                        field.onChange(pm.id);
+                                      if (!pmItem.isDisabled) {
+                                        field.onChange(pmItem.id);
                                       }
                                       setPrimaryMemberPopoverOpen(false);
                                     }}
-                                    disabled={isActuallyDisabled}
+                                    disabled={pmItem.isDisabled}
                                   >
                                     <Check
                                       className={cn(
                                         "mr-2 h-4 w-4",
-                                        pm.id === field.value
+                                        pmItem.id === field.value
                                           ? "opacity-100"
                                           : "opacity-0"
                                       )}
                                     />
-                                    {pm.name} {isFamilyPlanHolderText ? "(Titular Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)')}
+                                    {pmItem.label}
                                   </CommandItem>
-                                );
-                              })}
+                                )
+                              )}
                             </CommandGroup>
                           </Command>
                         </PopoverContent>
@@ -355,3 +365,4 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
