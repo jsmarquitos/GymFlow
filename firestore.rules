@@ -4,80 +4,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    // In a real production app, use Firebase Auth Custom Claims for roles.
-    // This is a simplification for the current setup.
-    function isMockAdmin() {
-      return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-    }
-
-    // --- Default Deny ---
-    // Deny all reads and writes by default unless explicitly allowed.
+    // Allow admin to read/write all collections for setup and management
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // --- Gym Configuration (gym_config) ---
-    // Public can read, only admin can write.
-    match /gym_config/{settingsId} {
-      allow read: if true;
-      allow write: if isMockAdmin();
+    // Public read for gym_config (gym settings)
+    match /gym_config/main_settings {
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // --- Class Schedules (classes) ---
-    // Public can read, only admin can create, update, delete.
+    // Public read for classes and subscription plans
     match /classes/{classId} {
-      allow read: if true;
-      allow create, update, delete: if isMockAdmin();
-      // Note: Allowing members to book (which might update 'availableSlots')
-      // securely is best handled via a Cloud Function.
-      // For now, only admins can modify class details including slots.
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // --- Instructors (instructors) ---
-    // Public can read, only admin can manage.
-    match /instructors/{instructorId} {
-      allow read: if true;
-      allow create, update, delete: if isMockAdmin();
-    }
-
-    // --- Subscription Plans (subscriptionPlans) ---
-    // Public can read, only admin can manage.
     match /subscriptionPlans/{planId} {
-      allow read: if true;
-      allow create, update, delete: if isMockAdmin();
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // --- Hierarchy Levels (hierarchyLevels) ---
-    // Public can read (e.g., if you wanted to display info about them),
-    // only admin can manage.
-    match /hierarchyLevels/{levelId} {
-      allow read: if true;
-      allow create, update, delete: if isMockAdmin();
-    }
-
-    // --- Members (members) ---
-    // Only admin can read and write all member data.
-    // Future: Allow authenticated members to read their own data.
-    // match /members/{memberId} {
-    //   allow read: if isMockAdmin() || (request.auth != null && request.auth.uid == memberId);
-    //   allow create, update, delete: if isMockAdmin();
-    // }
+    // Allow admin to manage members, instructors, hierarchyLevels, payments
     match /members/{memberId} {
-      allow read, create, update, delete: if isMockAdmin();
+      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+    }
+     match /instructors/{instructorId} {
+      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+    }
+    match /hierarchyLevels/{levelId} {
+      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+    }
+     match /payments/{paymentId} {
+      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // --- Payments (payments) ---
-    // Only admin can read and write all payment data.
-    // Future: Allow authenticated members to read their own payments.
-    // match /payments/{paymentId} {
-    //   allow read: if isMockAdmin() || (request.auth != null && resource.data.memberId == request.auth.uid);
-    //   allow create, update, delete: if isMockAdmin();
-    // }
-    match /payments/{paymentId} {
-      allow read, create, update, delete: if isMockAdmin();
+    // Check-in Logs: Anyone can create, only admin can read/list
+    match /checkinLogs/{logId} {
+      allow create: if true; // Allows the check-in kiosk (potentially unauthenticated) to write logs
+      allow read, list: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      // No client-side update or delete for logs for now
     }
-
-    // Add rules for other collections as needed (e.g., checkin_logs if moved to Firestore)
   }
 }

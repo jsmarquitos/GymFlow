@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { usePayments } from "@/hooks/usePayments";
+import { db } from '@/lib/firebaseConfig'; // Import Firestore
+import { collection, addDoc } from 'firebase/firestore'; // Import Firestore functions
 
 const checkinFormSchema = z.object({
   dni: z.string().min(1, "El DNI es requerido.").regex(/^\d+$/, "El DNI solo debe contener números."),
@@ -24,18 +26,20 @@ const checkinFormSchema = z.object({
 
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
-const CHECKIN_LOGS_STORAGE_KEY = 'GYMFLOW_CHECKIN_LOGS';
+// Firestore collection for check-in logs
+const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 
-const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
-  if (typeof window === 'undefined') return;
+const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
+  if (!db) {
+    console.error("Firestore no está inicializado. No se puede guardar el registro de check-in.");
+    return;
+  }
   const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
   try {
-    const storedLogs = localStorage.getItem(CHECKIN_LOGS_STORAGE_KEY);
-    const logs: CheckinLogEntry[] = storedLogs ? JSON.parse(storedLogs) : [];
-    logs.unshift(newLogEntry);
-    localStorage.setItem(CHECKIN_LOGS_STORAGE_KEY, JSON.stringify(logs.slice(0, 100)));
+    await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
+    console.log("Registro de check-in guardado en Firestore:", newLogEntry.logId);
   } catch (error) {
-    console.error("Error guardando registro de check-in en localStorage", error);
+    console.error("Error guardando registro de check-in en Firestore", error);
   }
 };
 
@@ -72,7 +76,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     setIsSubmitting(false);
-    onVipCheckinStatusChange(false); 
+    onVipCheckinStatusChange(false);
   }, [form, onVipCheckinStatusChange]);
 
   useEffect(() => {
@@ -92,7 +96,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
-    // REMOVED: onVipCheckinStatusChange(false); // This was resetting the VIP flow prematurely
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
@@ -102,8 +105,8 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
-      onVipCheckinStatusChange(false); // Ensure VIP flow is off if no member found
-      logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
+      onVipCheckinStatusChange(false);
+      await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
 
@@ -113,7 +116,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const plan = plans.find(p => p.id === member.subscriptionPlanId);
       if (plan) {
         planName = plan.name;
-        // Robust V.I.P. check: prioritize ID, then fallback to trimmed name comparison.
         const isVipById = plan.id === VIP_PLAN_ID;
         const isVipByName = plan.name && VIP_PLAN_NAME && plan.name.trim() === VIP_PLAN_NAME.trim();
         if (isVipById || isVipByName) {
@@ -133,7 +135,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       messageType = "success";
       onVipCheckinStatusChange(true);
     } else {
-      onVipCheckinStatusChange(false); // Ensure VIP flow is off for non-VIPs
+      onVipCheckinStatusChange(false);
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -174,7 +176,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       isVip: isVipMember
     };
     setMemberDisplayInfo(displayInfo);
-    logCheckinEvent({
+    await logCheckinEventToFirestore({
       memberId: member.id,
       memberName: member.name,
       dniSearched: data.dni,
