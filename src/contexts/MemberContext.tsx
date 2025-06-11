@@ -5,7 +5,7 @@ import type { AdminMember } from "@/types";
 import { MOCK_ADMIN_MEMBERS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit, where } from 'firebase/firestore'; // Added 'where'
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit, where } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth"; 
 
@@ -41,11 +41,10 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const q = query(membersCollectionRef, limit(1));
       const querySnapshot = await getDocs(q);
 
-      if (querySnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) { // Check if MOCK_ADMIN_MEMBERS is not empty before seeding
+      if (querySnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) {
         console.log('Colección de miembros vacía (MemberContext), poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_ADMIN_MEMBERS.forEach(member => {
-          // Ensure primaryMemberId is explicitly null if not provided in mocks
           const memberData = { ...member, primaryMemberId: member.primaryMemberId || null };
           const docRef = doc(db, MEMBERS_COLLECTION, member.id || uuidv4());
           batch.set(docRef, memberData);
@@ -70,7 +69,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       if (user && user.role === 'admin') { 
         setIsLoading(true); 
         fetchMembers();
-      } else if (!user) { // Also fetch if no user is logged in (for check-in page)
+      } else if (!user) {
         setIsLoading(true);
         fetchMembers();
       } else {
@@ -80,7 +79,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     }
   }, [user, authIsLoading, fetchMembers]); 
 
-  const addMember = async (newMemberData: Omit<AdminMember, 'id'>) => {
+  const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
       const memberToAdd = { ...newMemberData, primaryMemberId: newMemberData.primaryMemberId || null };
@@ -89,9 +88,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al añadir miembro a Firestore (MemberContext):", error);
     }
-  };
+  }, []);
 
-  const updateMember = async (updatedMemberData: AdminMember) => {
+  const updateMember = useCallback(async (updatedMemberData: AdminMember) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
       const memberToUpdate = { ...updatedMemberData, primaryMemberId: updatedMemberData.primaryMemberId || null };
@@ -101,37 +100,47 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al actualizar miembro en Firestore (MemberContext):", error);
     }
-  };
+  }, []);
 
-  const deleteMember = async (memberId: string) => {
+  const deleteMember = useCallback(async (memberId: string) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
-      // Before deleting a primary member, consider handling their dependents
-      // For now, we just delete. Dependents will have a dangling primaryMemberId.
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
       await deleteDoc(memberDocRef);
       setMembers(prevMembers => prevMembers.filter(m => m.id !== memberId));
     } catch (error) {
       console.error("Error al eliminar miembro de Firestore (MemberContext):", error);
     }
-  };
+  }, []);
 
-  const getMemberById = useCallback((memberId: string) => {
+  const getMemberById = useCallback((memberId: string): AdminMember | undefined => {
     return members.find(member => member.id === memberId);
   }, [members]);
 
-  const getMemberByDni = useCallback((dni: string) => {
+  const getMemberByDni = useCallback((dni: string): AdminMember | undefined => {
     return members.find(member => member.dni === dni);
   }, [members]);
 
-  const getDependentsOfMember = useCallback((primaryMemberId: string) => {
+  const getDependentsOfMember = useCallback((primaryMemberId: string): AdminMember[] => {
     return members.filter(member => member.primaryMemberId === primaryMemberId);
   }, [members]);
 
+  const contextValue: MemberContextType = {
+    members,
+    addMember,
+    updateMember,
+    deleteMember,
+    isLoading,
+    getMemberById,
+    getMemberByDni,
+    getDependentsOfMember,
+  };
 
   return (
-    <MemberContext.Provider value={{ members, addMember, updateMember, deleteMember, isLoading, getMemberById, getMemberByDni, getDependentsOfMember }}>
+    <MemberContext.Provider value={contextValue}>
       {children}
     </MemberContext.Provider>
   );
 }
+
+    

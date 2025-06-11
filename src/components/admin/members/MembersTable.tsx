@@ -31,10 +31,10 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     let badgeClasses = "text-xs";
 
     if (plan.id === VIP_PLAN_ID) {
-      badgeVariant = "default"; // Or a custom VIP color
+      badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-yellow-500/80 text-black hover:bg-yellow-500/70");
     } else if (plan.id === FAMILY_PLAN_ID) {
-      badgeVariant = "default"; // Or a custom family plan color
+      badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-blue-500/80 text-white hover:bg-blue-500/70");
     }
     
@@ -68,14 +68,15 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
 
   const getRelationshipInfo = (member: AdminMember) => {
     if (member.primaryMemberId) {
-      const primaryMember = getMemberById(member.primaryMemberId);
+      const primaryMember = typeof getMemberById === 'function' ? getMemberById(member.primaryMemberId) : null;
       return (
         <div className="flex items-center text-xs text-blue-600 dark:text-blue-400" title={`Adherente de ${primaryMember?.name || 'N/A'}`}>
           <Users className="mr-1 h-3 w-3"/> Adherente de: {primaryMember?.name || "Desconocido"}
         </div>
       );
     }
-    const dependents = getDependentsOfMember(member.id);
+    
+    const dependents = typeof getDependentsOfMember === 'function' ? getDependentsOfMember(member.id) : [];
     if (dependents.length > 0) {
       return (
         <div className="flex items-center text-xs text-purple-600 dark:text-purple-400" title={`Titular con ${dependents.length} adherente(s)`}>
@@ -156,3 +157,5 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     </div>
   );
 }
+
+    
