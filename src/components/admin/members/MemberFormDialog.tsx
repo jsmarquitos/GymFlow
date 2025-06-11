@@ -117,16 +117,28 @@ export function MemberFormDialog({
   };
   
   const potentialPrimaryMembersList = useMemo(() => {
+    // console.log("Recalculating potentialPrimaryMembersList. availablePlans:", availablePlans);
     const filteredMembers = allMembers.filter(m => !member || m.id !== member.id);
     return filteredMembers.map(pm => {
       const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
       
-      const isFamilyPlanHolder = plan ? plan.isFamilyPlan === true : false;
-      // A member is disabled if they have an individual plan (plan exists AND isFamilyPlan is false).
-      // Enabled if they have a family plan (isFamilyPlan is true) OR no plan.
-      const isActuallyDisabled = plan ? plan.isFamilyPlan === false : false;
-      
-      const labelSuffix = isFamilyPlanHolder ? "(Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)');
+      // Logic for isDisabled:
+      // A member is DISABLED as a primary member option if they have a plan, AND that plan is NOT a family plan.
+      // Otherwise (no plan, or has a family plan), they are ENABLED.
+      let isActuallyDisabled = false;
+      if (plan) { // Member has a plan
+        if (plan.isFamilyPlan !== true) { // Plan is NOT a family plan (it's an individual plan)
+          isActuallyDisabled = true;
+        }
+        // If plan.isFamilyPlan IS true, isActuallyDisabled remains false (enabled)
+      }
+      // If no plan, isActuallyDisabled remains false (enabled)
+
+      // console.log(`Member: ${pm.name}, Plan: ${plan?.name}, isFamilyPlan: ${plan?.isFamilyPlan}, isActuallyDisabled: ${isActuallyDisabled}`);
+
+
+      const hasFamilyPlan = plan && plan.isFamilyPlan === true;
+      const labelSuffix = hasFamilyPlan ? "(Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)');
       
       return {
         id: pm.id,
@@ -302,6 +314,7 @@ export function MemberFormDialog({
                                       setPrimaryMemberPopoverOpen(false);
                                     }}
                                     disabled={pmItem.isDisabled}
+                                    className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
                                   >
                                     <Check
                                       className={cn(
@@ -365,4 +378,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
