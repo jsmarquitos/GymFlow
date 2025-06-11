@@ -38,7 +38,7 @@ export function AdminSidebar() {
     <Sidebar collapsible="icon" variant="sidebar" side="left">
       <SidebarHeader className="p-4 flex justify-between items-center">
         <Link href="/admin/members" className="text-xl font-bold text-primary hover:text-primary/90 transition-colors">
-          GymFlow Admin
+          Menú
         </Link>
         {/* The SidebarTrigger for mobile is in AdminPageHeader */}
       </SidebarHeader>
