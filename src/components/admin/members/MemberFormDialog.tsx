@@ -271,15 +271,21 @@ export function MemberFormDialog({
                               </CommandItem>
                               {potentialPrimaryMembers.map(pm => {
                                 const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-                                const isFamilyPlanHolder = plan?.isFamilyPlan;
+                                // A member is a family plan holder if their plan exists and 'isFamilyPlan' is true.
+                                const isFamilyPlanHolder = Boolean(plan && plan.isFamilyPlan);
+                                // A member should be disabled as a primary if they have a plan AND it's NOT a family plan.
+                                const isDisabled = Boolean(plan && !plan.isFamilyPlan);
+
                                 return (
                                   <CommandItem
                                     value={pm.id} 
                                     key={pm.id}
                                     onSelect={() => {
-                                      field.onChange(pm.id);
+                                      if (!isDisabled) { // Only allow selection if not disabled
+                                        field.onChange(pm.id);
+                                      }
                                     }}
-                                    disabled={!isFamilyPlanHolder && pm.subscriptionPlanId !== null}
+                                    disabled={isDisabled}
                                   >
                                     <Check
                                       className={cn(
@@ -289,7 +295,7 @@ export function MemberFormDialog({
                                           : "opacity-0"
                                       )}
                                     />
-                                    {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (pm.subscriptionPlanId ? `(${plan?.name || 'Plan Individual'})` : '(Sin Plan Propio)')}
+                                    {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (plan ? `(${plan.name || 'Plan Individual'})` : '(Sin Plan Propio)')}
                                   </CommandItem>
                                 );
                               })}
@@ -297,7 +303,7 @@ export function MemberFormDialog({
                           </Command>
                         </PopoverContent>
                       </Popover>
-                      <FormDescription>Si este miembro es adherente de un plan familiar, selecciona al titular aquí.</FormDescription>
+                      <FormDescription>Si este miembro es adherente de un plan familiar, selecciona al titular aquí. Solo los titulares de planes familiares pueden ser seleccionados.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
