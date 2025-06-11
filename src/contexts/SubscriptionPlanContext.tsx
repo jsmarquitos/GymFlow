@@ -6,7 +6,7 @@ import { MOCK_SUBSCRIPTION_PLANS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid'; // Keep for mock data with potential non-firestore IDs
+import { v4 as uuidv4 } from 'uuid'; 
 
 interface SubscriptionPlanContextType {
   plans: SubscriptionPlan[];
@@ -27,34 +27,32 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const fetchPlans = useCallback(async () => {
     setIsLoading(true);
     if (!db) {
-      console.error("Firestore no está inicializado.");
-      setPlans(MOCK_SUBSCRIPTION_PLANS); // Fallback to mock
+      console.error("Firestore no está inicializado. No se pueden cargar los planes.");
+      setPlans([]); // Establecer a vacío si no hay DB
       setIsLoading(false);
       return;
     }
     try {
       const plansCollectionRef = collection(db, PLANS_COLLECTION);
-      const querySnapshot = await getDocs(query(plansCollectionRef, limit(1))); // Check if collection is empty efficiently
+      const querySnapshot = await getDocs(query(plansCollectionRef, limit(1))); 
 
       if (querySnapshot.empty) {
-        // Collection is empty, populate with mock data
         console.log('Colección de planes vacía, poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_SUBSCRIPTION_PLANS.forEach(plan => {
-          const docRef = doc(db, PLANS_COLLECTION, plan.id || uuidv4()); // Use mock ID or generate one
+          const docRef = doc(db, PLANS_COLLECTION, plan.id || uuidv4()); 
           batch.set(docRef, plan);
         });
         await batch.commit();
-        setPlans(MOCK_SUBSCRIPTION_PLANS);
+        setPlans(MOCK_SUBSCRIPTION_PLANS); // Establecer con mocks después de sembrar
       } else {
-        // Collection has data, fetch all
         const allDocsSnapshot = await getDocs(plansCollectionRef);
         const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as SubscriptionPlan));
         setPlans(fetchedPlans);
       }
     } catch (error) {
       console.error("Error al obtener planes de Firestore:", error);
-      setPlans(MOCK_SUBSCRIPTION_PLANS); // Fallback to mock on error
+      setPlans([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }
@@ -67,7 +65,6 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const addPlan = async (newPlanData: Omit<SubscriptionPlan, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      // Firestore will auto-generate an ID
       const docRef = await addDoc(collection(db, PLANS_COLLECTION), newPlanData);
       setPlans(prevPlans => [...prevPlans, { ...newPlanData, id: docRef.id }]);
     } catch (error) {

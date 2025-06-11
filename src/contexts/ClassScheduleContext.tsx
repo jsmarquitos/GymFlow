@@ -27,7 +27,12 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
 
   const fetchClasses = useCallback(async () => {
     setIsLoading(true);
-    if (!db) { console.error("Firestore no está inicializado."); setClasses(MOCK_CLASS_SCHEDULES); setIsLoading(false); return; }
+    if (!db) { 
+      console.error("Firestore no está inicializado. No se pueden cargar las clases."); 
+      setClasses([]); // Establecer a vacío si no hay DB
+      setIsLoading(false); 
+      return; 
+    }
     try {
       const classesCollectionRef = collection(db, CLASSES_COLLECTION);
       const q = query(classesCollectionRef, limit(1));
@@ -41,7 +46,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, cs);
         });
         await batch.commit();
-        setClasses(MOCK_CLASS_SCHEDULES);
+        setClasses(MOCK_CLASS_SCHEDULES); // Establecer con mocks después de sembrar
       } else {
         const allDocsSnapshot = await getDocs(classesCollectionRef);
         const fetchedClasses = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassSchedule));
@@ -49,7 +54,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener clases de Firestore:", error);
-      setClasses(MOCK_CLASS_SCHEDULES);
+      setClasses([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }

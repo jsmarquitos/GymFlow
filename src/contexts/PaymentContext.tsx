@@ -27,7 +27,12 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
   const fetchPayments = useCallback(async () => {
     setIsLoading(true);
-    if (!db) { console.error("Firestore no está inicializado."); setPayments(MOCK_PAYMENT_RECORDS); setIsLoading(false); return; }
+    if (!db) { 
+      console.error("Firestore no está inicializado. No se pueden cargar los pagos."); 
+      setPayments([]); // Establecer a vacío si no hay DB
+      setIsLoading(false); 
+      return; 
+    }
     try {
       const paymentsCollectionRef = collection(db, PAYMENTS_COLLECTION);
       const q = query(paymentsCollectionRef, limit(1));
@@ -41,7 +46,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, payment);
         });
         await batch.commit();
-        setPayments(MOCK_PAYMENT_RECORDS.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()));
+        setPayments(MOCK_PAYMENT_RECORDS.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())); // Establecer con mocks después de sembrar
       } else {
         const allDocsQuery = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'));
         const allDocsSnapshot = await getDocs(allDocsQuery);
@@ -50,7 +55,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener pagos de Firestore:", error);
-      setPayments(MOCK_PAYMENT_RECORDS.sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime()));
+      setPayments([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }
@@ -63,9 +68,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const addPayment = async (newPaymentData: Omit<PaymentRecord, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
-      // Re-fetch or add to local state and sort
-      await fetchPayments(); // Simplest way to ensure sorted order
+      await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
+      await fetchPayments(); 
     } catch (error) {
       console.error("Error al añadir pago a Firestore:", error);
     }

@@ -28,7 +28,12 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
   const fetchMembers = useCallback(async () => {
     setIsLoading(true);
-    if (!db) { console.error("Firestore no está inicializado."); setMembers(MOCK_ADMIN_MEMBERS); setIsLoading(false); return; }
+    if (!db) { 
+      console.error("Firestore no está inicializado. No se pueden cargar los miembros."); 
+      setMembers([]); // Establecer a vacío si no hay DB
+      setIsLoading(false); 
+      return; 
+    }
     try {
       const membersCollectionRef = collection(db, MEMBERS_COLLECTION);
       const q = query(membersCollectionRef, limit(1));
@@ -42,7 +47,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, member);
         });
         await batch.commit();
-        setMembers(MOCK_ADMIN_MEMBERS.sort((a,b) => a.name.localeCompare(b.name)));
+        setMembers(MOCK_ADMIN_MEMBERS.sort((a,b) => a.name.localeCompare(b.name))); // Establecer con mocks después de sembrar
       } else {
         const allDocsSnapshot = await getDocs(membersCollectionRef);
         const fetchedMembers = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as AdminMember));
@@ -50,7 +55,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener miembros de Firestore:", error);
-      setMembers(MOCK_ADMIN_MEMBERS.sort((a,b) => a.name.localeCompare(b.name)));
+      setMembers([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }

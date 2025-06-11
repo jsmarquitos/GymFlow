@@ -27,7 +27,12 @@ export function InstructorProvider({ children }: { children: ReactNode }) {
 
   const fetchInstructors = useCallback(async () => {
     setIsLoading(true);
-    if (!db) { console.error("Firestore no está inicializado."); setInstructors(MOCK_INSTRUCTORS); setIsLoading(false); return; }
+    if (!db) { 
+      console.error("Firestore no está inicializado. No se pueden cargar los instructores."); 
+      setInstructors([]); // Establecer a vacío si no hay DB
+      setIsLoading(false); 
+      return; 
+    }
     try {
       const instructorsCollectionRef = collection(db, INSTRUCTORS_COLLECTION);
       const q = query(instructorsCollectionRef, limit(1));
@@ -41,7 +46,7 @@ export function InstructorProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, instructor);
         });
         await batch.commit();
-        setInstructors(MOCK_INSTRUCTORS);
+        setInstructors(MOCK_INSTRUCTORS); // Establecer con mocks después de sembrar
       } else {
         const allDocsSnapshot = await getDocs(instructorsCollectionRef);
         const fetchedInstructors = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Instructor));
@@ -49,7 +54,7 @@ export function InstructorProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener instructores de Firestore:", error);
-      setInstructors(MOCK_INSTRUCTORS);
+      setInstructors([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }

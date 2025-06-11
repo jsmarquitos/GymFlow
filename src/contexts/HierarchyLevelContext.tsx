@@ -27,7 +27,12 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
 
   const fetchHierarchyLevels = useCallback(async () => {
     setIsLoading(true);
-    if (!db) { console.error("Firestore no está inicializado."); setHierarchyLevels(MOCK_HIERARCHY_LEVELS); setIsLoading(false); return; }
+    if (!db) { 
+      console.error("Firestore no está inicializado. No se pueden cargar los niveles de jerarquía."); 
+      setHierarchyLevels([]); // Establecer a vacío si no hay DB
+      setIsLoading(false); 
+      return; 
+    }
     try {
       const hierarchyCollectionRef = collection(db, HIERARCHY_COLLECTION);
       const q = query(hierarchyCollectionRef, limit(1));
@@ -41,7 +46,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, level);
         });
         await batch.commit();
-        setHierarchyLevels(MOCK_HIERARCHY_LEVELS);
+        setHierarchyLevels(MOCK_HIERARCHY_LEVELS); // Establecer con mocks después de sembrar
       } else {
         const allDocsSnapshot = await getDocs(hierarchyCollectionRef);
         const fetchedLevels = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as HierarchyLevel));
@@ -49,7 +54,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener niveles de jerarquía de Firestore:", error);
-      setHierarchyLevels(MOCK_HIERARCHY_LEVELS);
+      setHierarchyLevels([]); // Establecer a vacío en caso de error
     } finally {
       setIsLoading(false);
     }
