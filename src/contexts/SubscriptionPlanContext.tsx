@@ -29,7 +29,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
     setIsLoading(true);
     if (!db) {
       console.error("Firestore no está inicializado. No se pueden cargar los planes.");
-      setPlans(MOCK_SUBSCRIPTION_PLANS); // Fallback to mocks if DB not init
+      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true }))); // Ensure boolean
       setIsLoading(false);
       return;
     }
@@ -41,20 +41,25 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
         console.log('Colección de planes vacía, poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_SUBSCRIPTION_PLANS.forEach(plan => {
-          const planData = { ...plan, isFamilyPlan: plan.isFamilyPlan || false };
+          const planData = { ...plan, isFamilyPlan: plan.isFamilyPlan === true }; // Ensure boolean before seeding
           const docRef = doc(db, PLANS_COLLECTION, plan.id || uuidv4()); 
           batch.set(docRef, planData);
         });
         await batch.commit();
-        setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan || false})));
+        setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}))); // Ensure boolean
       } else {
         const allDocsSnapshot = await getDocs(plansCollectionRef);
-        const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isFamilyPlan: doc.data().isFamilyPlan || false } as SubscriptionPlan));
+        // Ensure isFamilyPlan is strictly a boolean when fetched
+        const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ 
+            id: doc.id, 
+            ...doc.data(), 
+            isFamilyPlan: doc.data().isFamilyPlan === true // Strict boolean conversion
+        } as SubscriptionPlan));
         setPlans(fetchedPlans);
       }
     } catch (error) {
       console.error("Error al obtener planes de Firestore:", error);
-      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan || false}))); // Fallback to mocks on error
+      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}))); // Ensure boolean on error
     } finally {
       setIsLoading(false);
     }
@@ -67,7 +72,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const addPlan = async (newPlanData: Omit<SubscriptionPlan, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const planToAdd = { ...newPlanData, isFamilyPlan: newPlanData.isFamilyPlan || false };
+      const planToAdd = { ...newPlanData, isFamilyPlan: newPlanData.isFamilyPlan === true }; // Ensure boolean
       const docRef = await addDoc(collection(db, PLANS_COLLECTION), planToAdd);
       setPlans(prevPlans => [...prevPlans, { ...planToAdd, id: docRef.id }]);
     } catch (error) {
@@ -78,7 +83,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const updatePlan = async (updatedPlanData: SubscriptionPlan) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const planToUpdate = { ...updatedPlanData, isFamilyPlan: updatedPlanData.isFamilyPlan || false };
+      const planToUpdate = { ...updatedPlanData, isFamilyPlan: updatedPlanData.isFamilyPlan === true }; // Ensure boolean
       const planDocRef = doc(db, PLANS_COLLECTION, planToUpdate.id);
       await updateDoc(planDocRef, planToUpdate);
       setPlans(prevPlans => prevPlans.map(p => p.id === planToUpdate.id ? planToUpdate : p));

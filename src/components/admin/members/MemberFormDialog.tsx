@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useEffect, useMemo, useState } // Added useState
+import React, { useEffect, useMemo, useState } 
   from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -57,7 +57,7 @@ export function MemberFormDialog({
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers } = useMembers(); 
-  const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false); // State for popover
+  const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -113,6 +113,7 @@ export function MemberFormDialog({
       onSubmit({ ...submissionData, joinDate: data.joinDate || defaultJoinDate });
     }
     onOpenChange(false);
+    setPrimaryMemberPopoverOpen(false); // Ensure popover closes on submit
   };
   
   const potentialPrimaryMembers = useMemo(() => {
@@ -120,7 +121,7 @@ export function MemberFormDialog({
   }, [allMembers, member]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={(open) => { onOpenChange(open); if (!open) setPrimaryMemberPopoverOpen(false); }}>
       <DialogContent className="sm:max-w-lg max-h-[90vh]">
         <DialogHeader>
           <DialogTitle>{member ? "Editar Miembro" : "Añadir Nuevo Miembro"}</DialogTitle>
@@ -235,6 +236,7 @@ export function MemberFormDialog({
                             <Button
                               variant="outline"
                               role="combobox"
+                              aria-expanded={primaryMemberPopoverOpen}
                               className={cn(
                                 "w-full justify-between",
                                 !field.value && "text-muted-foreground"
@@ -255,11 +257,11 @@ export function MemberFormDialog({
                             <CommandEmpty>No se encontró ningún miembro titular.</CommandEmpty>
                             <CommandGroup>
                               <CommandItem
-                                value={"none"} 
-                                key={"none-primary"}
+                                value={"none-primary-member"} 
+                                key={"none-primary-member"}
                                 onSelect={() => {
                                   field.onChange(null);
-                                  setPrimaryMemberPopoverOpen(false); // Close popover
+                                  setPrimaryMemberPopoverOpen(false);
                                 }}
                               >
                                 <Check
@@ -274,20 +276,22 @@ export function MemberFormDialog({
                               </CommandItem>
                               {potentialPrimaryMembers.map(pm => {
                                 const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-                                const isFamilyPlanHolder = Boolean(plan && plan.isFamilyPlan === true);
-                                const isDisabled = Boolean(plan && plan.isFamilyPlan === false); // Disable if has an individual plan
+                                // A member is disabled if they have a plan AND that plan is NOT a family plan.
+                                // They are enabled if they have NO plan, or if they have a family plan.
+                                const isActuallyDisabled = plan ? (plan.isFamilyPlan !== true) : false;
+                                const isFamilyPlanHolderText = plan && plan.isFamilyPlan === true;
 
                                 return (
                                   <CommandItem
                                     value={pm.id} 
                                     key={pm.id}
                                     onSelect={() => {
-                                      if (!isDisabled) {
+                                      if (!isActuallyDisabled) {
                                         field.onChange(pm.id);
                                       }
-                                      setPrimaryMemberPopoverOpen(false); // Close popover
+                                      setPrimaryMemberPopoverOpen(false);
                                     }}
-                                    disabled={isDisabled}
+                                    disabled={isActuallyDisabled}
                                   >
                                     <Check
                                       className={cn(
@@ -297,7 +301,7 @@ export function MemberFormDialog({
                                           : "opacity-0"
                                       )}
                                     />
-                                    {pm.name} {isFamilyPlanHolder ? "(Titular Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)')}
+                                    {pm.name} {isFamilyPlanHolderText ? "(Titular Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)')}
                                   </CommandItem>
                                 );
                               })}
@@ -306,8 +310,8 @@ export function MemberFormDialog({
                         </PopoverContent>
                       </Popover>
                       <FormDescription>
-                        Si este miembro es adherente, selecciona al titular. 
-                        Solo pueden ser titulares aquellos con un Plan Familiar o sin plan asignado (para asignarles uno familiar).
+                        Un titular puede ser alguien con un Plan Familiar, o sin plan (para asignarle uno).
+                        Miembros con planes individuales no pueden ser titulares de adherentes.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -339,7 +343,7 @@ export function MemberFormDialog({
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">
               <DialogClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
+                <Button type="button" variant="outline" onClick={() => setPrimaryMemberPopoverOpen(false)}>Cancelar</Button>
               </DialogClose>
               <Button type="submit">
                 {member ? "Guardar Cambios" : "Añadir Miembro"}
@@ -351,4 +355,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
