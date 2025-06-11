@@ -1,7 +1,8 @@
 
 "use client";
 
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } // Added useState
+  from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -56,6 +57,7 @@ export function MemberFormDialog({
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers } = useMembers(); 
+  const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false); // State for popover
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -227,7 +229,7 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
-                       <Popover>
+                       <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -257,6 +259,7 @@ export function MemberFormDialog({
                                 key={"none-primary"}
                                 onSelect={() => {
                                   field.onChange(null);
+                                  setPrimaryMemberPopoverOpen(false); // Close popover
                                 }}
                               >
                                 <Check
@@ -271,9 +274,8 @@ export function MemberFormDialog({
                               </CommandItem>
                               {potentialPrimaryMembers.map(pm => {
                                 const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-                                const isFamilyPlanHolder = Boolean(plan && plan.isFamilyPlan);
-                                // Un miembro está deshabilitado como titular si tiene un plan Y ESE plan NO es familiar.
-                                const isDisabled = Boolean(plan && !plan.isFamilyPlan);
+                                const isFamilyPlanHolder = Boolean(plan && plan.isFamilyPlan === true);
+                                const isDisabled = Boolean(plan && plan.isFamilyPlan === false); // Disable if has an individual plan
 
                                 return (
                                   <CommandItem
@@ -283,6 +285,7 @@ export function MemberFormDialog({
                                       if (!isDisabled) {
                                         field.onChange(pm.id);
                                       }
+                                      setPrimaryMemberPopoverOpen(false); // Close popover
                                     }}
                                     disabled={isDisabled}
                                   >
