@@ -21,9 +21,10 @@ import { cn } from "@/lib/utils";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
+const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__"; // Placeholder for no hierarchy
 
 const memberFormSchema = z.object({
-  hierarchyId: z.string().nullable().optional(), // Ya no es obligatorio
+  hierarchyId: z.string().nullable().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   dni: z.string({ required_error: "El DNI es requerido." })
         .min(1, "El DNI es requerido.")
@@ -91,7 +92,7 @@ export function MemberFormDialog({
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
-      hierarchyId: null, // Cambiado a null
+      hierarchyId: null,
       name: "",
       dni: "",
       email: "",
@@ -114,7 +115,7 @@ export function MemberFormDialog({
         }
 
         form.reset({
-          hierarchyId: member.hierarchyId || null, // Cambiado a null
+          hierarchyId: member.hierarchyId || null,
           name: member.name,
           dni: member.dni || "",
           email: member.email,
@@ -125,7 +126,7 @@ export function MemberFormDialog({
         });
       } else {
         form.reset({
-          hierarchyId: null, // Cambiado a null
+          hierarchyId: null,
           name: "",
           dni: "",
           email: "",
@@ -144,11 +145,13 @@ export function MemberFormDialog({
       ? null
       : data.subscriptionPlanId;
 
+    const actualHierarchyId = data.hierarchyId === NO_HIERARCHY_VALUE ? null : data.hierarchyId;
+
     const submissionData = {
       ...data,
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
-      hierarchyId: data.hierarchyId || null, // Asegurar que se envía null si está vacío
+      hierarchyId: actualHierarchyId,
     };
 
     if (member) {
@@ -166,7 +169,7 @@ export function MemberFormDialog({
       return [];
     }
     return allMembers
-      .filter(pm => !member || pm.id !== member.id) // Excluir el miembro actual si se está editando
+      .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
         let itemIsDisabled: boolean;
@@ -186,7 +189,7 @@ export function MemberFormDialog({
           id: pm.id,
           name: pm.name,
           dni: pm.dni || "N/A",
-          label: `${pm.name} (DNI: ${pm.dni || "N/A"}) ${itemLabelSuffix}`, // DNI añadido al label para búsqueda
+          label: `${pm.name} (DNI: ${pm.dni || "N/A"}) ${itemLabelSuffix}`,
           isDisabled: itemIsDisabled,
         };
       })
@@ -259,8 +262,8 @@ export function MemberFormDialog({
                     <FormItem>
                       <FormLabel>Jerarquía (Opcional)</FormLabel>
                       <Select
-                        onValueChange={field.onChange}
-                        value={field.value || ""} // Permitir valor vacío para "sin selección"
+                        onValueChange={(value) => field.onChange(value === NO_HIERARCHY_VALUE ? null : value)}
+                        value={field.value || NO_HIERARCHY_VALUE}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -268,7 +271,7 @@ export function MemberFormDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                           <SelectItem value="">Sin Jerarquía</SelectItem> {/* Opción para no seleccionar */}
+                           <SelectItem value={NO_HIERARCHY_VALUE}>Sin Jerarquía</SelectItem>
                           {availableHierarchies.map(level => (
                             <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
                           ))}
@@ -451,5 +454,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
-    
