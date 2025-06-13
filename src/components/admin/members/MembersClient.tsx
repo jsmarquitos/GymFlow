@@ -10,14 +10,16 @@ import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
-import { useMembers } from "@/hooks/useMembers"; // Import useMembers
+import { useMembers } from "@/hooks/useMembers"; 
 import { useToast } from "@/hooks/use-toast";
+import { useGymSettings } from "@/hooks/useGymSettings";
 
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers } = useMembers();
   const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
   const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { settings, isLoading: isLoadingGymSettings } = useGymSettings();
   const { toast } = useToast();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -64,7 +66,7 @@ export function MembersClient() {
     );
   }, [members, searchTerm]);
 
-  if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans) {
+  if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -102,7 +104,7 @@ export function MembersClient() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         member={editingMember}
-        availablePlans={availablePlans}
+        availablePlans={availablePlans} // This prop is used by MemberFormDialog
         availableHierarchies={hierarchyLevels}
         onSubmit={editingMember ? handleUpdateMemberSubmit : handleAddMemberSubmit}
       />

@@ -19,9 +19,10 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
+import { useGymSettings } from "@/hooks/useGymSettings"; // Import useGymSettings
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
-const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__"; // Placeholder for no hierarchy
+const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__"; 
 
 const memberFormSchema = z.object({
   hierarchyId: z.string().nullable().optional(),
@@ -71,6 +72,7 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
+  availablePlans: SubscriptionPlan[]; // Keep this prop, it's used
   availableHierarchies: HierarchyLevel[];
   onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void;
 }
@@ -79,12 +81,15 @@ export function MemberFormDialog({
   isOpen,
   onOpenChange,
   member,
+  availablePlans, // This prop is indeed used
   availableHierarchies,
   onSubmit
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
-  const { members: allMembers } = useMembers();
-  const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { members: allMembers, getDependentsOfMember } = useMembers();
+  // availablePlans is passed as a prop, no need for useSubscriptionPlans here.
+  // const { plans: availablePlansFromHook, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
   const [titularSearch, setTitularSearch] = useState('');
 
@@ -165,19 +170,29 @@ export function MemberFormDialog({
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
-    if (isLoadingPlans || !availablePlans || availablePlans.length === 0) {
+    if (isLoadingGymSettings || !availablePlans || availablePlans.length === 0) {
       return [];
     }
+    const maxDependentsAllowed = settings?.maxFamilyDependents ?? 2;
+
     return allMembers
       .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+        const existingDependents = getDependentsOfMember(pm.id);
+        
         let itemIsDisabled: boolean;
         let itemLabelSuffix: string;
 
         if (plan && plan.isFamilyPlan === true) {
-          itemIsDisabled = false;
-          itemLabelSuffix = `(${plan.name} - Familiar)`;
+          const canAcceptNewDependent = existingDependents.length < maxDependentsAllowed;
+          if (canAcceptNewDependent) {
+            itemIsDisabled = false;
+            itemLabelSuffix = `(${plan.name} - Familiar, ${existingDependents.length}/${maxDependentsAllowed} adher.)`;
+          } else {
+            itemIsDisabled = true;
+            itemLabelSuffix = `(${plan.name} - Familiar, LÍMITE ALCANZADO ${existingDependents.length}/${maxDependentsAllowed})`;
+          }
         } else if (plan && plan.isFamilyPlan === false) {
           itemIsDisabled = true;
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
@@ -194,7 +209,7 @@ export function MemberFormDialog({
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allMembers, member, availablePlans, isLoadingPlans]);
+  }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
 
 
   return (
@@ -267,7 +282,7 @@ export function MemberFormDialog({
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una jerarquía (opcional)" />
+                            <SelectValue placeholder="Selecciona una jerarquía" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -405,7 +420,7 @@ export function MemberFormDialog({
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Solo se listan miembros con un Plan Familiar activo. Escribe para buscar por nombre o DNI.
+                          Solo se listan miembros con Plan Familiar activo y cupo disponible. Escribe para buscar por nombre o DNI.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

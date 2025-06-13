@@ -13,7 +13,7 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
 
 export const VIP_PLAN_ID = "plan_vip_gymflow";
 export const VIP_PLAN_NAME = "Plan V.I.P.";
-export const FAMILY_PLAN_ID = "plan_family_monthly"; // ID for the actual family plan
+export const FAMILY_PLAN_ID = "plan_family_monthly"; 
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
@@ -27,7 +27,7 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   },
   {
     id: "plan_premium_mensual",
-    name: "Plan Premium", // Correct name
+    name: "Plan Premium",
     price: 49.99,
     duration: "Mensual",
     features: ["Acceso ilimitado al gimnasio", "Todas las clases grupales", "Acceso a la piscina", "Entrenador personal (1 sesión/mes)"],
@@ -43,7 +43,7 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     description: "El mejor valor para un compromiso a largo plazo.",
     isFamilyPlan: false,
   },
-  { // MOCK_VIP_PLAN inlined
+  { 
     id: VIP_PLAN_ID,
     name: VIP_PLAN_NAME,
     price: 0,
@@ -52,14 +52,14 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     description: "El plan más exclusivo para nuestros miembros más distinguidos.",
     isFamilyPlan: false,
   },
-  { // MOCK_FAMILY_PLAN inlined
-    id: FAMILY_PLAN_ID, // ID: "plan_family_monthly"
-    name: "Plan Familiar Mensual", // Correct name
+  { 
+    id: FAMILY_PLAN_ID, 
+    name: "Plan Familiar Mensual",
     price: 79.99,
     duration: "Mensual",
-    features: ["Acceso para titular + 2 adherentes", "Todas las clases grupales", "Vestuarios con duchas"],
+    features: ["Acceso para titular + hasta X adherentes (configurable)", "Todas las clases grupales", "Vestuarios con duchas"],
     description: "Ideal para que toda la familia disfrute del gimnasio.",
-    isFamilyPlan: true, // This plan IS a family plan
+    isFamilyPlan: true,
   },
 ];
 
@@ -79,7 +79,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     email: "carlos.s@example.com",
     joinDate: "2023-05-15",
     status: "Activo",
-    subscriptionPlanId: FAMILY_PLAN_ID, // Asigna el Plan Familiar Mensual
+    subscriptionPlanId: FAMILY_PLAN_ID, 
     dni: "12345678",
     hierarchyId: "h_intermediate",
     primaryMemberId: null,
@@ -90,10 +90,10 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     email: "laura.v@example.com",
     joinDate: "2024-01-20",
     status: "Activo",
-    subscriptionPlanId: null, // Los adherentes no tienen plan propio
+    subscriptionPlanId: null, 
     dni: "87654321",
     hierarchyId: "h_beginner",
-    primaryMemberId: "member_001", // Vinculada a Carlos Santana
+    primaryMemberId: "member_001", 
   },
   {
     id: "member_008", // Otro adherente de Carlos
@@ -104,7 +104,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     subscriptionPlanId: null,
     dni: "87654322",
     hierarchyId: "h_beginner",
-    primaryMemberId: "member_001", // Vinculado a Carlos Santana
+    primaryMemberId: "member_001", 
   },
   {
     id: "member_003",
@@ -262,10 +262,10 @@ export const MOCK_CLASS_SCHEDULES: ClassSchedule[] = [
 export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   {
     id: "pay_001",
-    memberId: "member_001", // Carlos Santana (ahora titular familiar)
+    memberId: "member_001", 
     memberName: "Carlos Santana (Titular)",
     paymentDate: format(today, "yyyy-MM-dd"),
-    amount: 79.99, // Precio del Plan Familiar
+    amount: 79.99, 
     paymentMethod: "Tarjeta de Crédito",
     coveredPeriodStart: format(today, "yyyy-MM-dd"),
     coveredPeriodEnd: format(oneMonthFromNow, "yyyy-MM-dd"),
@@ -274,7 +274,7 @@ export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   },
   {
     id: "pay_002",
-    memberId: "member_005", // Ana Activa (Plan Premium individual)
+    memberId: "member_005", 
     memberName: "Ana Activa (Pago al Día)",
     paymentDate: format(today, "yyyy-MM-dd"),
     amount: 49.99,
@@ -285,7 +285,7 @@ export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   },
    {
     id: "pay_003",
-    memberId: "member_001", // Carlos Santana (pago anterior)
+    memberId: "member_001", 
     memberName: "Carlos Santana (Titular)",
     paymentDate: format(oneMonthAgo, "yyyy-MM-dd"),
     amount: 79.99,
@@ -322,7 +322,7 @@ export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
     id: "pay_006",
     memberId: "member_005",
     memberName: "Ana Activa (Pago al Día)",
-    paymentDate: format(oneMonthAgo, "yyyy-MM-dd"), // Pago anterior de Ana
+    paymentDate: format(oneMonthAgo, "yyyy-MM-dd"), 
     amount: 49.99,
     paymentMethod: "Transferencia Bancaria",
     coveredPeriodStart: format(oneMonthAgo, "yyyy-MM-dd"),
@@ -354,6 +354,7 @@ export const MOCK_GYM_SETTINGS: GymSettings = {
   instagramUrl: "https://instagram.com/gymflow",
   facebookUrl: "https://facebook.com/gymflow",
   twitterUrl: "https://twitter.com/gymflow",
+  maxFamilyDependents: 2, // Valor por defecto para el límite de adherentes
 };
 
 export const MOCK_INSTRUCTORS: Instructor[] = [

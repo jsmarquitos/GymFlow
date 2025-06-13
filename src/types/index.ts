@@ -82,6 +82,7 @@ export interface GymSettings {
   instagramUrl?: string;
   facebookUrl?: string;
   twitterUrl?: string;
+  maxFamilyDependents?: number; // Nuevo campo para el límite de adherentes
 }
 
 export interface Instructor {

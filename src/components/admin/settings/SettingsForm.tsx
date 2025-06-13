@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Globe, Instagram, Facebook, Twitter, Save } from "lucide-react";
+import { Globe, Instagram, Facebook, Twitter, Save, Users } from "lucide-react";
 
 const settingsFormSchema = z.object({
   gymName: z.string().min(3, "El nombre del gimnasio debe tener al menos 3 caracteres.").max(100),
@@ -20,6 +20,11 @@ const settingsFormSchema = z.object({
   instagramUrl: z.string().url("Debe ser una URL válida para Instagram.").max(200).optional().or(z.literal('')),
   facebookUrl: z.string().url("Debe ser una URL válida para Facebook.").max(200).optional().or(z.literal('')),
   twitterUrl: z.string().url("Debe ser una URL válida para X/Twitter.").max(200).optional().or(z.literal('')),
+  maxFamilyDependents: z.coerce
+    .number({ invalid_type_error: "Debe ser un número." })
+    .int({ message: "Debe ser un número entero." })
+    .min(0, "No puede ser negativo.")
+    .max(10, "No puede ser mayor a 10 (ajustar si es necesario)."),
 });
 
 type SettingsFormValues = z.infer<typeof settingsFormSchema>;
@@ -29,21 +34,19 @@ interface SettingsFormProps {
   onSubmit: (data: SettingsFormValues) => void;
 }
 
-// Initial default values for the form to ensure all inputs start as controlled.
-const initialFormValues: SettingsFormValues = {
-  gymName: "",
-  address: "",
-  phone: "",
-  email: "",
-  instagramUrl: "",
-  facebookUrl: "",
-  twitterUrl: "",
-};
-
 export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
-    defaultValues: initialFormValues, // Initialize with empty strings
+    defaultValues: {
+      gymName: "",
+      address: "",
+      phone: "",
+      email: "",
+      instagramUrl: "",
+      facebookUrl: "",
+      twitterUrl: "",
+      maxFamilyDependents: 2, // Default value
+    },
   });
 
   useEffect(() => {
@@ -56,14 +59,10 @@ export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
         instagramUrl: currentSettings.instagramUrl || "",
         facebookUrl: currentSettings.facebookUrl || "",
         twitterUrl: currentSettings.twitterUrl || "",
+        maxFamilyDependents: currentSettings.maxFamilyDependents ?? 2,
       });
     }
-    // It's also safe to reset to initialFormValues if currentSettings is not yet available,
-    // but SettingsClient should prevent rendering this form if currentSettings is null.
-    // else { 
-    //   form.reset(initialFormValues);
-    // }
-  }, [currentSettings, form.reset]);
+  }, [currentSettings, form]);
 
   const handleSubmit: SubmitHandler<SettingsFormValues> = (data) => {
     onSubmit(data);
@@ -128,6 +127,29 @@ export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
             )}
           />
         </div>
+
+        <FormField
+          control={form.control}
+          name="maxFamilyDependents"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="flex items-center"><Users className="mr-2 h-4 w-4 text-primary" /> Máximo Adherentes por Plan Familiar</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  placeholder="Ej: 2"
+                  {...field}
+                  onChange={e => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+                  value={field.value ?? ''}
+                />
+              </FormControl>
+              <FormDescription>
+                Límite de miembros adherentes que se pueden vincular a un titular con plan familiar (0 para ilimitado).
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <fieldset className="border p-4 rounded-md space-y-4">
           <legend className="text-sm font-medium px-1 text-muted-foreground flex items-center">
