@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans"; // Import useSubscriptionPlans
 
 const SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL = "__NO_PLAN_INDIVIDUAL__";
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
@@ -34,7 +35,7 @@ const memberFormSchema = z.object({
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
-  subscriptionPlanId: z.string().nullable().optional(), // Stores actual plan IDs or special strings
+  subscriptionPlanId: z.string().nullable().optional(), 
   joinDate: z.string().optional(), 
   primaryMemberId: z.string().nullable().optional(), 
 }).superRefine((data, ctx) => {
@@ -49,7 +50,6 @@ const memberFormSchema = z.object({
   }
 
   if (!isAdherenteMode && data.primaryMemberId) {
-    // This means subscriptionPlanId is an actual plan or NO_PLAN_INDIVIDUAL
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene plan propio o es individual sin plan, no puede tener titular.",
@@ -64,7 +64,6 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
-  availablePlans: SubscriptionPlan[]; 
   availableHierarchies: HierarchyLevel[]; 
   onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void; 
 }
@@ -73,12 +72,12 @@ export function MemberFormDialog({
   isOpen, 
   onOpenChange, 
   member, 
-  availablePlans, 
   availableHierarchies, 
   onSubmit 
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers } = useMembers(); 
+  const { plans: availablePlans } = useSubscriptionPlans();
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
 
   const form = useForm<MemberFormValues>({
@@ -89,7 +88,7 @@ export function MemberFormDialog({
       dni: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL, // Default to individual, no plan
+      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL, 
       joinDate: defaultJoinDate,
       primaryMemberId: null,
     },
@@ -104,8 +103,6 @@ export function MemberFormDialog({
         } else if (!member.primaryMemberId && member.subscriptionPlanId === null) {
           formSubscriptionPlanId = SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL;
         }
-        // If member.subscriptionPlanId is a valid plan ID, it remains as is.
-
         form.reset({
           hierarchyId: member.hierarchyId || "",
           name: member.name,
@@ -116,9 +113,9 @@ export function MemberFormDialog({
           joinDate: member.joinDate,
           primaryMemberId: member.primaryMemberId || null,
         });
-      } else { // New member
+      } else { 
         form.reset({ 
-          hierarchyId: "",
+          hierarchyId: availableHierarchies.length > 0 ? availableHierarchies[0].id : "",
           name: "",
           dni: "",
           email: "",
@@ -129,7 +126,7 @@ export function MemberFormDialog({
         });
       }
     }
-  }, [member, isOpen, form, defaultJoinDate]); 
+  }, [member, isOpen, form, defaultJoinDate, availableHierarchies]); 
 
   const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId = 
@@ -156,7 +153,7 @@ export function MemberFormDialog({
     const filteredMembers = allMembers.filter(m => !member || m.id !== member.id); 
     return filteredMembers.map(pm => {
       const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-      const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false);
+      const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false); // Disabled if has an INDIVIDUAL plan
 
       return {
         id: pm.id,
@@ -166,6 +163,17 @@ export function MemberFormDialog({
       };
     });
   }, [allMembers, member, availablePlans]);
+
+
+  // useEffect(() => {
+  //   if (isOpen) {
+  //     console.log('MemberFormDialog: allMembers count:', allMembers.length);
+  //     console.log('MemberFormDialog: availablePlans count:', availablePlans.length);
+  //     console.log('MemberFormDialog: potentialPrimaryMembersList count:', potentialPrimaryMembersList.length);
+  //     console.log('MemberFormDialog: potentialPrimaryMembersList content:', JSON.stringify(potentialPrimaryMembersList.map(p=> ({label:p.label, isDisabled:p.isDisabled, id: p.id}))));
+  //   }
+  // }, [isOpen, allMembers, availablePlans, potentialPrimaryMembersList]);
+
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { onOpenChange(open); if (!open) setPrimaryMemberPopoverOpen(false); }}>
@@ -313,13 +321,15 @@ export function MemberFormDialog({
                               <CommandInput placeholder="Buscar titular..." />
                               <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
                               <CommandGroup>
-                                {/* No "Ninguno" option here, as it's required if in "Adherente" mode */}
                                 {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
-                                      value={pmItem.id} 
+                                      value={pmItem.label} 
                                       key={pmItem.id}
-                                      onSelect={(currentValue) => { 
-                                        form.setValue('primaryMemberId', currentValue, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                                      onSelect={(currentLabelValue) => { 
+                                        const selectedMember = potentialPrimaryMembersList.find(item => item.label === currentLabelValue);
+                                        if (selectedMember) {
+                                          form.setValue('primaryMemberId', selectedMember.id, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                                        }
                                         setPrimaryMemberPopoverOpen(false);
                                       }}
                                       disabled={pmItem.isDisabled}
