@@ -34,7 +34,7 @@ const memberFormSchema = z.object({
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
-  subscriptionPlanId: z.string().nullable().optional(), // This will hold SPECIAL_PLAN_ID_IS_ADHERENTE or actual plan IDs
+  subscriptionPlanId: z.string().nullable().optional(),
   joinDate: z.string().optional(),
   primaryMemberId: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
@@ -55,11 +55,8 @@ const memberFormSchema = z.object({
       path: ["primaryMemberId"],
     });
   }
-
+  
   if (!isAdherenteMode && !data.subscriptionPlanId) {
-    // This case implies no specific plan was selected, and it's not adherent mode.
-    // This should ideally not happen if the UI forces a choice or defaults to adherent.
-    // However, to be safe, if this state occurs, it means a plan needs to be selected.
      ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Debe seleccionar un plan específico o configurar al miembro como adherente.",
@@ -89,6 +86,8 @@ export function MemberFormDialog({
   const { members: allMembers } = useMembers();
   const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
+  const [titularSearch, setTitularSearch] = useState('');
+
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -98,7 +97,7 @@ export function MemberFormDialog({
       dni: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE, // Default to adherent
+      subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE,
       joinDate: defaultJoinDate,
       primaryMemberId: null,
     },
@@ -106,14 +105,15 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (isOpen) {
+      setTitularSearch(''); // Reset search term when dialog opens or member changes
       if (member) {
         let formSubscriptionPlanId: string | null = member.subscriptionPlanId;
-        if (member.primaryMemberId && member.subscriptionPlanId === null) {
+        if (member.primaryMemberId && !member.subscriptionPlanId) {
           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
-        } else if (!member.primaryMemberId && member.subscriptionPlanId === null) {
-          // If truly no plan and not adherent, default to adherent mode in form
-          formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
+        } else if (!member.primaryMemberId && !member.subscriptionPlanId) {
+           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE; // Default to adherent if no plan and not linked
         }
+
         form.reset({
           hierarchyId: member.hierarchyId || (availableHierarchies.length > 0 ? availableHierarchies[0].id : ""),
           name: member.name,
@@ -131,7 +131,7 @@ export function MemberFormDialog({
           dni: "",
           email: "",
           status: "Activo",
-          subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE, // Default to adherent for new members
+          subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE,
           joinDate: defaultJoinDate,
           primaryMemberId: null,
         });
@@ -158,6 +158,7 @@ export function MemberFormDialog({
     }
     onOpenChange(false);
     setPrimaryMemberPopoverOpen(false);
+    setTitularSearch('');
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
@@ -177,14 +178,14 @@ export function MemberFormDialog({
         } else if (plan && plan.isFamilyPlan === false) {
           itemIsDisabled = true;
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
-        } else { // No plan assigned, or plan not found
+        } else { 
           itemIsDisabled = true;
-          itemLabelSuffix = '(Sin Plan Familiar Asignado)';
+          itemLabelSuffix = '(Sin Plan o Plan Desconocido)';
         }
-
         return {
           id: pm.id,
           name: pm.name,
+          dni: pm.dni,
           label: `${pm.name} ${itemLabelSuffix}`,
           isDisabled: itemIsDisabled,
         };
@@ -194,7 +195,13 @@ export function MemberFormDialog({
 
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { onOpenChange(open); if (!open) setPrimaryMemberPopoverOpen(false); }}>
+    <Dialog open={isOpen} onOpenChange={(open) => { 
+        onOpenChange(open); 
+        if (!open) {
+            setPrimaryMemberPopoverOpen(false);
+            setTitularSearch(''); 
+        }
+    }}>
       <DialogContent className="sm:max-w-lg max-h-[90vh]">
         <DialogHeader>
           <DialogTitle>{member ? "Editar Miembro" : "Añadir Nuevo Miembro"}</DialogTitle>
@@ -283,7 +290,7 @@ export function MemberFormDialog({
                             form.setValue('primaryMemberId', null, { shouldValidate: true });
                           }
                         }}
-                        value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE} // Default to adherent if value is null/undefined
+                        value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -312,7 +319,10 @@ export function MemberFormDialog({
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
                         <FormLabel>Vincular a Titular (Con Plan Familiar)</FormLabel>
-                        <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
+                        <Popover open={primaryMemberPopoverOpen} onOpenChange={(open) => {
+                           setPrimaryMemberPopoverOpen(open);
+                           if (!open) setTitularSearch(''); // Clear search on popover close
+                        }}>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
@@ -335,46 +345,59 @@ export function MemberFormDialog({
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
-                              <CommandInput placeholder="Buscar titular..." />
+                              <CommandInput 
+                                placeholder="Buscar titular..."
+                                value={titularSearch}
+                                onValueChange={setTitularSearch}
+                              />
                               <CommandList>
-                                <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
-                                <CommandGroup>
-                                  {potentialPrimaryMembersList.map(pmItem => (
-                                    <CommandItem
-                                      value={pmItem.label} // Search against the label
-                                      key={pmItem.id}
-                                      onSelect={() => {
-                                        if (!pmItem.isDisabled) {
-                                          form.setValue('primaryMemberId', pmItem.id, {
-                                            shouldValidate: true,
-                                            shouldDirty: true,
-                                            shouldTouch: true
-                                          });
-                                          setPrimaryMemberPopoverOpen(false);
-                                        }
-                                      }}
-                                      disabled={pmItem.isDisabled}
-                                      className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
-                                    >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          pmItem.id === field.value
-                                            ? "opacity-100"
-                                            : "opacity-0"
-                                        )}
-                                      />
-                                      {pmItem.label}
-                                    </CommandItem>
-                                  )
+                                {titularSearch.trim() === '' ? (
+                                  <div className="py-6 text-center text-sm text-muted-foreground">
+                                    Escribe el nombre o DNI del titular.
+                                  </div>
+                                ) : (
+                                  <>
+                                    <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
+                                    <CommandGroup>
+                                      {potentialPrimaryMembersList.map(pmItem => (
+                                        <CommandItem
+                                          key={pmItem.id}
+                                          value={pmItem.label} 
+                                          onSelect={() => {
+                                            if (!pmItem.isDisabled) {
+                                              form.setValue('primaryMemberId', pmItem.id, {
+                                                shouldValidate: true,
+                                                shouldDirty: true,
+                                                shouldTouch: true
+                                              });
+                                              setPrimaryMemberPopoverOpen(false);
+                                              setTitularSearch(''); 
+                                            }
+                                          }}
+                                          disabled={pmItem.isDisabled}
+                                          className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
+                                        >
+                                          <Check
+                                            className={cn(
+                                              "mr-2 h-4 w-4",
+                                              pmItem.id === field.value
+                                                ? "opacity-100"
+                                                : "opacity-0"
+                                            )}
+                                          />
+                                          {pmItem.label}
+                                        </CommandItem>
+                                      )
+                                    )}
+                                    </CommandGroup>
+                                  </>
                                 )}
-                                </CommandGroup>
                               </CommandList>
                             </Command>
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Solo se listan miembros con un Plan Familiar activo.
+                          Solo se listan miembros con un Plan Familiar activo. Escribe para buscar.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -408,7 +431,10 @@ export function MemberFormDialog({
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">
               <DialogClose asChild>
-                <Button type="button" variant="outline" onClick={() => setPrimaryMemberPopoverOpen(false)}>Cancelar</Button>
+                <Button type="button" variant="outline" onClick={() => {
+                    setPrimaryMemberPopoverOpen(false);
+                    setTitularSearch('');
+                }}>Cancelar</Button>
               </DialogClose>
               <Button type="submit">
                 {member ? "Guardar Cambios" : "Añadir Miembro"}
@@ -420,4 +446,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
