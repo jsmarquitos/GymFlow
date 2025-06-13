@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers"; 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
@@ -50,8 +50,6 @@ const memberFormSchema = z.object({
   }
 
   if (!isAdherenteMode && data.primaryMemberId && data.subscriptionPlanId !== SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL) {
-     // Only raise issue if they have an actual plan and are also trying to be an adherente
-     // If they are "NO_PLAN_INDIVIDUAL" and somehow primaryMemberId is set (which UI prevents), it will be cleared.
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene plan propio o es individual sin plan, no puede tener titular.",
@@ -130,7 +128,7 @@ export function MemberFormDialog({
     }
   }, [member, isOpen, form, defaultJoinDate, availableHierarchies]); 
 
-  const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
+  const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId = 
       (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE || data.subscriptionPlanId === SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL)
       ? null
@@ -153,13 +151,10 @@ export function MemberFormDialog({
   
   const potentialPrimaryMembersList = useMemo(() => {
     return allMembers
-      .filter(pm => !member || pm.id !== member.id) // Exclude current member being edited
+      .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-        // Member can be a primary if they have NO plan OR they have a FAMILY plan.
-        // They are disabled if they have a plan AND it's NOT a family plan (i.e., it's an individual plan).
         const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false); 
-
         return {
           id: pm.id,
           name: pm.name,
@@ -181,7 +176,7 @@ export function MemberFormDialog({
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 py-2">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="space-y-4 py-2">
             <ScrollArea className="h-[calc(80vh-100px)] pr-4"> 
               <div className="space-y-4 p-1">
                 <FormField
@@ -288,7 +283,7 @@ export function MemberFormDialog({
                   <FormField
                     control={form.control}
                     name="primaryMemberId"
-                    render={({ field }) => (
+                    render={({ field }) => ( 
                       <FormItem className="flex flex-col">
                         <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
@@ -303,7 +298,7 @@ export function MemberFormDialog({
                                   !field.value && "text-muted-foreground"
                                 )}
                               >
-                                {field.value
+                                {field.value 
                                   ? potentialPrimaryMembersList.find(
                                       (pm) => pm.id === field.value
                                     )?.name 
@@ -315,16 +310,27 @@ export function MemberFormDialog({
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
                               <CommandInput placeholder="Buscar titular..." />
-                              <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
-                              <CommandGroup>
-                                {potentialPrimaryMembersList.map(pmItem => (
+                              <CommandList>
+                                <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
+                                <CommandGroup>
+                                  {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
-                                      value={pmItem.label} // Value for cmdk search
+                                      value={pmItem.label} 
                                       key={pmItem.id}
-                                      onSelect={() => { // Use the pmItem from the closure
+                                      onSelect={() => {
+                                        // Log para depuración
+                                        console.log("CommandItem onSelect - Item:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
                                         if (!pmItem.isDisabled) {
-                                          field.onChange(pmItem.id); // Update form with the ID
+                                          form.setValue('primaryMemberId', pmItem.id, { 
+                                            shouldValidate: true, 
+                                            shouldDirty: true,
+                                            shouldTouch: true 
+                                          });
+                                          // field.onChange(pmItem.id); // Alternativa
                                           setPrimaryMemberPopoverOpen(false);
+                                          console.log("Form value set for primaryMemberId:", form.getValues("primaryMemberId"));
+                                        } else {
+                                          console.log("Selection prevented for disabled item:", pmItem.label);
                                         }
                                       }}
                                       disabled={pmItem.isDisabled}
@@ -333,7 +339,7 @@ export function MemberFormDialog({
                                       <Check
                                         className={cn(
                                           "mr-2 h-4 w-4",
-                                          pmItem.id === field.value // field.value is the ID
+                                          pmItem.id === field.value 
                                             ? "opacity-100"
                                             : "opacity-0"
                                         )}
@@ -342,7 +348,8 @@ export function MemberFormDialog({
                                     </CommandItem>
                                   )
                                 )}
-                              </CommandGroup>
+                                </CommandGroup>
+                              </CommandList>
                             </Command>
                           </PopoverContent>
                         </Popover>
@@ -394,3 +401,4 @@ export function MemberFormDialog({
   );
 }
 
+    
