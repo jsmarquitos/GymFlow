@@ -53,7 +53,7 @@ export function SettingsClient() {
         <CardHeader>
           <CardTitle>Gestión de Jerarquías de Miembros</CardTitle>
           <CardDescription>
-            Define los niveles de jerarquía para clasificar a los miembros del gimnasio. (Actualmente usa localStorage).
+            Define los niveles de jerarquía para clasificar a los miembros del gimnasio. Estos datos se guardan en Firestore.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -63,3 +63,4 @@ export function SettingsClient() {
     </div>
   );
 }
+

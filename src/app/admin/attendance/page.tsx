@@ -6,10 +6,10 @@ export default function AdminAttendancePage() {
     <div className="space-y-6">
       <h2 className="text-2xl font-semibold text-foreground">Registro de Asistencias (Check-ins)</h2>
       <p className="text-sm text-muted-foreground">
-        Aquí se muestran los últimos eventos de check-in registrados en este navegador.
-        Los datos se almacenan localmente.
+        Aquí se muestran los últimos eventos de check-in registrados. Los datos se obtienen desde Firestore.
       </p>
       <AttendanceLogClient />
     </div>
   );
 }
+
