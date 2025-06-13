@@ -1,19 +1,19 @@
 
 "use client";
 
-import React, { useEffect, useMemo, useState } 
+import React, { useEffect, useMemo, useState }
   from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types"; 
+import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useMembers } from "@/hooks/useMembers"; 
+import { useMembers } from "@/hooks/useMembers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Check, ChevronsUpDown } from "lucide-react";
@@ -35,12 +35,12 @@ const memberFormSchema = z.object({
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
-  subscriptionPlanId: z.string().nullable().optional(), 
-  joinDate: z.string().optional(), 
-  primaryMemberId: z.string().nullable().optional(), 
+  subscriptionPlanId: z.string().nullable().optional(),
+  joinDate: z.string().optional(),
+  primaryMemberId: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
   const isAdherenteMode = data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE;
-  
+
   if (isAdherenteMode && !data.primaryMemberId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -64,19 +64,19 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
-  availableHierarchies: HierarchyLevel[]; 
-  onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void; 
+  availableHierarchies: HierarchyLevel[];
+  onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void;
 }
 
-export function MemberFormDialog({ 
-  isOpen, 
-  onOpenChange, 
-  member, 
-  availableHierarchies, 
-  onSubmit 
+export function MemberFormDialog({
+  isOpen,
+  onOpenChange,
+  member,
+  availableHierarchies,
+  onSubmit
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
-  const { members: allMembers } = useMembers(); 
+  const { members: allMembers } = useMembers();
   const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
 
@@ -88,7 +88,7 @@ export function MemberFormDialog({
       dni: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL, 
+      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL,
       joinDate: defaultJoinDate,
       primaryMemberId: null,
     },
@@ -113,8 +113,8 @@ export function MemberFormDialog({
           joinDate: member.joinDate,
           primaryMemberId: member.primaryMemberId || null,
         });
-      } else { 
-        form.reset({ 
+      } else {
+        form.reset({
           hierarchyId: availableHierarchies.length > 0 ? availableHierarchies[0].id : "",
           name: "",
           dni: "",
@@ -126,10 +126,10 @@ export function MemberFormDialog({
         });
       }
     }
-  }, [member, isOpen, form, defaultJoinDate, availableHierarchies]); 
+  }, [member, isOpen, form, defaultJoinDate, availableHierarchies]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    const actualSubscriptionPlanId = 
+    const actualSubscriptionPlanId =
       (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE || data.subscriptionPlanId === SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL)
       ? null
       : data.subscriptionPlanId;
@@ -139,7 +139,7 @@ export function MemberFormDialog({
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
     };
-    
+
     if (member) {
       onSubmit({ ...member, ...submissionData });
     } else {
@@ -148,34 +148,34 @@ export function MemberFormDialog({
     onOpenChange(false);
     setPrimaryMemberPopoverOpen(false);
   };
-  
+
   const potentialPrimaryMembersList = useMemo(() => {
-    console.log("[MemberFormDialog] Calculating potentialPrimaryMembersList. Available plans:", JSON.stringify(availablePlans, null, 2));
-    if (isLoadingPlans) {
-      console.log("[MemberFormDialog] isLoadingPlans is true, returning empty list for now.");
+    // console.log("[MemberFormDialog] Calculating potentialPrimaryMembersList. availablePlans received:", JSON.stringify(availablePlans, null, 2)); // DEBUG
+    if (isLoadingPlans || !availablePlans || availablePlans.length === 0) {
+      // console.log("[MemberFormDialog] isLoadingPlans is true or availablePlans is empty, returning empty list for now."); // DEBUG
       return [];
     }
 
     return allMembers
-      .filter(pm => !member || pm.id !== member.id) 
+      .filter(pm => !member || pm.id !== member.id)
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-        console.log(`[MemberFormDialog] Processing PM: ${pm.name} (ID: ${pm.id}), PlanID: ${pm.subscriptionPlanId}. Found plan:`, plan ? JSON.stringify(plan) : 'Not Found');
+        // console.log(`[MemberFormDialog] Processing PM: ${pm.name} (ID: ${pm.id}), PlanID: ${pm.subscriptionPlanId}. Found plan:`, plan ? JSON.stringify(plan) : 'Not Found'); // DEBUG
 
         let itemIsDisabled: boolean;
         let itemLabelSuffix: string;
 
         if (plan && plan.isFamilyPlan === true) {
-          itemIsDisabled = false; 
-          itemLabelSuffix = '(Plan Familiar)';
+          itemIsDisabled = false;
+          itemLabelSuffix = `(${plan.name} - Familiar)`;
         } else if (plan && plan.isFamilyPlan === false) {
           itemIsDisabled = true;
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
-        } else { 
+        } else {
           itemIsDisabled = true;
           itemLabelSuffix = '(Sin Plan Familiar Asignado)';
         }
-        
+
         return {
           id: pm.id,
           name: pm.name,
@@ -198,7 +198,7 @@ export function MemberFormDialog({
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="space-y-4 py-2">
-            <ScrollArea className="h-[calc(80vh-100px)] pr-4"> 
+            <ScrollArea className="h-[calc(80vh-100px)] pr-4">
               <div className="space-y-4 p-1">
                 <FormField
                   control={form.control}
@@ -218,7 +218,7 @@ export function MemberFormDialog({
                   name="dni"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>DNI</FormLabel> 
+                      <FormLabel>DNI</FormLabel>
                       <FormControl>
                         <Input placeholder="Ej: 12345678" {...field} type="text" />
                       </FormControl>
@@ -245,8 +245,8 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Jerarquía</FormLabel>
-                      <Select 
-                        onValueChange={field.onChange} 
+                      <Select
+                        onValueChange={field.onChange}
                         value={field.value || (availableHierarchies.length > 0 ? availableHierarchies[0].id : "")}
                       >
                         <FormControl>
@@ -270,7 +270,7 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Tipo de Membresía / Plan</FormLabel>
-                      <Select 
+                      <Select
                         onValueChange={(value) => {
                           field.onChange(value);
                           if (value !== SPECIAL_PLAN_ID_IS_ADHERENTE) {
@@ -299,12 +299,12 @@ export function MemberFormDialog({
                     </FormItem>
                   )}
                 />
-                
+
                 {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
                   <FormField
                     control={form.control}
                     name="primaryMemberId"
-                    render={({ field }) => ( 
+                    render={({ field }) => (
                       <FormItem className="flex flex-col">
                         <FormLabel>Vincular a Titular (Con Plan Familiar)</FormLabel>
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
@@ -319,10 +319,10 @@ export function MemberFormDialog({
                                   !field.value && "text-muted-foreground"
                                 )}
                               >
-                                {field.value 
+                                {field.value
                                   ? potentialPrimaryMembersList.find(
                                       (pm) => pm.id === field.value
-                                    )?.name 
+                                    )?.name
                                   : "Selecciona un titular"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
@@ -336,20 +336,20 @@ export function MemberFormDialog({
                                 <CommandGroup>
                                   {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
-                                      value={pmItem.label} 
+                                      value={pmItem.label}
                                       key={pmItem.id}
                                       onSelect={() => {
-                                        console.log("[MemberFormDialog] CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
+                                        // console.log("[MemberFormDialog] CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled); // DEBUG
                                         if (!pmItem.isDisabled) {
-                                          form.setValue('primaryMemberId', pmItem.id, { 
-                                            shouldValidate: true, 
+                                          form.setValue('primaryMemberId', pmItem.id, {
+                                            shouldValidate: true,
                                             shouldDirty: true,
-                                            shouldTouch: true 
+                                            shouldTouch: true
                                           });
                                           setPrimaryMemberPopoverOpen(false);
-                                          console.log("[MemberFormDialog] Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId"));
+                                          // console.log("[MemberFormDialog] Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId")); // DEBUG
                                         } else {
-                                          console.log("[MemberFormDialog] Selection prevented for disabled item:", pmItem.label);
+                                          // console.log("[MemberFormDialog] Selection prevented for disabled item:", pmItem.label); // DEBUG
                                         }
                                       }}
                                       disabled={pmItem.isDisabled}
@@ -358,7 +358,7 @@ export function MemberFormDialog({
                                       <Check
                                         className={cn(
                                           "mr-2 h-4 w-4",
-                                          pmItem.id === field.value 
+                                          pmItem.id === field.value
                                             ? "opacity-100"
                                             : "opacity-0"
                                         )}
@@ -419,4 +419,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-    
