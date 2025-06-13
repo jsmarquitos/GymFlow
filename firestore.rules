@@ -4,55 +4,84 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Función para identificar al administrador
+    // Helper function to check if the user is an admin
     function isAdmin() {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      // For a more robust production setup, consider using custom claims:
+      // return request.auth != null && request.auth.token.admin == true;
     }
 
-    // Regla general permisiva para desarrollo:
-    // Permite a cualquier usuario autenticado leer y escribir en cualquier documento.
-    // Los administradores también están cubiertos por esto.
-    // Para producción, esto DEBE ser reemplazado por reglas más granulares.
+    // Default: Deny all reads and writes
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
 
-    // Colecciones que necesitan ser leídas públicamente (sin autenticación)
+    // Gym Configuration (main_settings document)
+    // Public can read, Admin can update.
+    match /gym_config/main_settings {
+      allow get: if true;
+      allow update: if isAdmin();
+      // Explicitly deny create, delete, list for this specific document path
+      allow list, create, delete: if false;
+    }
+
+    // Members Collection
+    // WARNING: Allowing public 'get' and 'list' on the members collection is necessary
+    // for the current Check-in client implementation, which fetches member data
+    // client-side. For a more secure production environment, refactor the Check-in
+    // client to use a secure backend endpoint (e.g., a Firebase Function or Next.js API route)
+    // to look up members by DNI. This would allow you to restrict direct client-side
+    // read access to this collection.
+    match /members/{memberId} {
+      allow get, list: if true; // Allows public read/query for Check-in & potentially other public views
+      allow create, update, delete: if isAdmin(); // Admins have full write access
+      // Allow admins to read individual member documents too (covered by get)
+      allow read: if isAdmin(); // Redundant if get/list is true, but explicit for admin
+    }
+
+    // Subscription Plans Collection
+    // Public can read (e.g., for Check-in VIP status, displaying plans), Admin can manage.
+    match /subscriptionPlans/{planId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+      allow read: if isAdmin(); // Explicit admin read
+    }
+
+    // Classes Collection
+    // Public can read (for schedule), Admin can manage.
     match /classes/{classId} {
       allow get, list: if true;
-      // Las operaciones de escritura (create, update, delete) están cubiertas por la regla general
-      // si el usuario está autenticado (ej. el admin).
+      allow create, update, delete: if isAdmin();
+      allow read: if isAdmin(); // Explicit admin read
     }
 
-    match /gym_config/{docId} {
-      allow get: if true; // Para el nombre del gimnasio en la página de check-in, footer, etc.
-      // Escritura cubierta por la regla general para usuarios autenticados.
+    // Instructors Collection
+    // Public can read (if instructor info is displayed publicly), Admin can manage.
+    match /instructors/{instructorId} {
+      allow get, list: if true;
+      allow create, update, delete: if isAdmin();
+      allow read: if isAdmin(); // Explicit admin read
     }
 
-    match /members/{memberId} {
-      allow get, list: if true; // La página de Check-in necesita leer datos de miembros por DNI.
-      // Escritura cubierta por la regla general para usuarios autenticados.
+    // Hierarchy Levels Collection
+    // Only Admins can read and manage.
+    match /hierarchyLevels/{levelId} {
+      allow read, list, create, update, delete: if isAdmin();
     }
 
-    match /subscriptionPlans/{planId} {
-      allow get, list: if true; // La página de Check-in necesita leer detalles de los planes.
-      // Escritura cubierta por la regla general para usuarios autenticados.
-    }
-
+    // Payments Collection
+    // Only Admins can read and manage. (Sensitive Data)
     match /payments/{paymentId} {
-      allow get, list: if true; // La página de Check-in necesita verificar pagos.
-      // Escritura cubierta por la regla general para usuarios autenticados.
+      allow read, list, create, update, delete: if isAdmin();
     }
 
-    // La colección checkinLogs permite la creación por cualquier usuario (incluyendo no autenticados para la página de check-in)
+    // Check-in Logs Collection
+    // Anyone can create (for the public check-in page). Only Admins can read.
+    // Logs should generally be immutable once created.
     match /checkinLogs/{logId} {
       allow create: if true;
-      // Leer, actualizar, eliminar logs permitido para usuarios autenticados (admin).
-      allow read, update, delete: if request.auth != null;
+      allow read, list: if isAdmin();
+      allow update, delete: if false; // Prevent modification or deletion of logs
     }
-
-    // Las colecciones específicas de administración como hierarchyLevels, instructors, etc.,
-    // estarán cubiertas por la regla general `allow read, write: if request.auth != null;`
-    // lo que significa que el admin autenticado podrá operar sobre ellas.
   }
 }
