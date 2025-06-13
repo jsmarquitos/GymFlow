@@ -77,7 +77,7 @@ export function MemberFormDialog({
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers } = useMembers(); 
-  const { plans: availablePlans } = useSubscriptionPlans();
+  const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
 
   const form = useForm<MemberFormValues>({
@@ -150,21 +150,29 @@ export function MemberFormDialog({
   };
   
   const potentialPrimaryMembersList = useMemo(() => {
+    console.log("[MemberFormDialog] Calculating potentialPrimaryMembersList. Available plans:", JSON.stringify(availablePlans, null, 2));
+    if (isLoadingPlans) {
+      console.log("[MemberFormDialog] isLoadingPlans is true, returning empty list for now.");
+      return [];
+    }
+
     return allMembers
       .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+        console.log(`[MemberFormDialog] Processing PM: ${pm.name} (ID: ${pm.id}), PlanID: ${pm.subscriptionPlanId}. Found plan:`, plan ? JSON.stringify(plan) : 'Not Found');
+
         let itemIsDisabled: boolean;
         let itemLabelSuffix: string;
 
         if (plan && plan.isFamilyPlan === true) {
-          itemIsDisabled = false; // Eligible: has a family plan
+          itemIsDisabled = false; 
           itemLabelSuffix = '(Plan Familiar)';
         } else if (plan && plan.isFamilyPlan === false) {
-          itemIsDisabled = true;  // Not eligible: has an individual plan
+          itemIsDisabled = true;
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
-        } else { // !plan (no plan assigned)
-          itemIsDisabled = true;  // Not eligible: no plan assigned means not explicitly a family plan holder
+        } else { 
+          itemIsDisabled = true;
           itemLabelSuffix = '(Sin Plan Familiar Asignado)';
         }
         
@@ -176,7 +184,7 @@ export function MemberFormDialog({
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allMembers, member, availablePlans]);
+  }, [allMembers, member, availablePlans, isLoadingPlans]);
 
 
   return (
@@ -331,7 +339,7 @@ export function MemberFormDialog({
                                       value={pmItem.label} 
                                       key={pmItem.id}
                                       onSelect={() => {
-                                        console.log("CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
+                                        console.log("[MemberFormDialog] CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
                                         if (!pmItem.isDisabled) {
                                           form.setValue('primaryMemberId', pmItem.id, { 
                                             shouldValidate: true, 
@@ -339,9 +347,9 @@ export function MemberFormDialog({
                                             shouldTouch: true 
                                           });
                                           setPrimaryMemberPopoverOpen(false);
-                                          console.log("Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId"));
+                                          console.log("[MemberFormDialog] Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId"));
                                         } else {
-                                          console.log("Selection prevented for disabled item:", pmItem.label);
+                                          console.log("[MemberFormDialog] Selection prevented for disabled item:", pmItem.label);
                                         }
                                       }}
                                       disabled={pmItem.isDisabled}

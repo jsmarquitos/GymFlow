@@ -27,41 +27,50 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
 
   const fetchPlans = useCallback(async () => {
     setIsLoading(true);
+    console.log("[SubscriptionPlanContext] Starting fetchPlans. isLoading:", true);
     if (!db) {
-      console.error("Firestore no está inicializado. No se pueden cargar los planes.");
-      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true }))); // Ensure boolean
+      console.error("[SubscriptionPlanContext] Firestore not initialized. Falling back to mocks.");
+      const mockPlansWithBool = MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true }));
+      setPlans(mockPlansWithBool);
+      console.log('[SubscriptionPlanContext] Mocks set due to no DB:', JSON.stringify(mockPlansWithBool, null, 2));
       setIsLoading(false);
       return;
     }
     try {
+      console.log("[SubscriptionPlanContext] Fetching plans from Firestore...");
       const plansCollectionRef = collection(db, PLANS_COLLECTION);
       const querySnapshot = await getDocs(query(plansCollectionRef, limit(1))); 
 
       if (querySnapshot.empty && MOCK_SUBSCRIPTION_PLANS.length > 0) {
-        console.log('Colección de planes vacía, poblando con datos mock...');
+        console.log('[SubscriptionPlanContext] Firestore collection empty, seeding mocks...');
         const batch = writeBatch(db);
         MOCK_SUBSCRIPTION_PLANS.forEach(plan => {
-          const planData = { ...plan, isFamilyPlan: plan.isFamilyPlan === true }; // Ensure boolean before seeding
+          const planData = { ...plan, isFamilyPlan: plan.isFamilyPlan === true }; 
           const docRef = doc(db, PLANS_COLLECTION, plan.id || uuidv4()); 
           batch.set(docRef, planData);
         });
         await batch.commit();
-        setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}))); // Ensure boolean
+        const mockPlansWithBool = MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}));
+        setPlans(mockPlansWithBool);
+        console.log('[SubscriptionPlanContext] Mocks seeded and set:', JSON.stringify(mockPlansWithBool, null, 2));
       } else {
         const allDocsSnapshot = await getDocs(plansCollectionRef);
-        // Ensure isFamilyPlan is strictly a boolean when fetched
         const fetchedPlans = allDocsSnapshot.docs.map(doc => ({ 
             id: doc.id, 
             ...doc.data(), 
-            isFamilyPlan: doc.data().isFamilyPlan === true // Strict boolean conversion
+            isFamilyPlan: doc.data().isFamilyPlan === true 
         } as SubscriptionPlan));
         setPlans(fetchedPlans);
+        console.log('[SubscriptionPlanContext] Fetched plans from Firestore set:', JSON.stringify(fetchedPlans, null, 2));
       }
     } catch (error) {
-      console.error("Error al obtener planes de Firestore:", error);
-      setPlans(MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}))); // Ensure boolean on error
+      console.error("[SubscriptionPlanContext] Error fetching/seeding plans:", error);
+      const mockPlansOnError = MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}));
+      setPlans(mockPlansOnError); 
+      console.log('[SubscriptionPlanContext] Error fallback, mocks set:', JSON.stringify(mockPlansOnError, null, 2));
     } finally {
       setIsLoading(false);
+      console.log("[SubscriptionPlanContext] fetchPlans finished. isLoading:", false);
     }
   }, []);
 
@@ -72,7 +81,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const addPlan = async (newPlanData: Omit<SubscriptionPlan, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const planToAdd = { ...newPlanData, isFamilyPlan: newPlanData.isFamilyPlan === true }; // Ensure boolean
+      const planToAdd = { ...newPlanData, isFamilyPlan: newPlanData.isFamilyPlan === true }; 
       const docRef = await addDoc(collection(db, PLANS_COLLECTION), planToAdd);
       setPlans(prevPlans => [...prevPlans, { ...planToAdd, id: docRef.id }]);
     } catch (error) {
@@ -83,7 +92,7 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
   const updatePlan = async (updatedPlanData: SubscriptionPlan) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      const planToUpdate = { ...updatedPlanData, isFamilyPlan: updatedPlanData.isFamilyPlan === true }; // Ensure boolean
+      const planToUpdate = { ...updatedPlanData, isFamilyPlan: updatedPlanData.isFamilyPlan === true }; 
       const planDocRef = doc(db, PLANS_COLLECTION, planToUpdate.id);
       await updateDoc(planDocRef, planToUpdate);
       setPlans(prevPlans => prevPlans.map(p => p.id === planToUpdate.id ? planToUpdate : p));
