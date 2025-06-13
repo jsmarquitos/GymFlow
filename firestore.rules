@@ -4,47 +4,55 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Allow admin to read/write all collections for setup and management
+    // Función para identificar al administrador
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+    }
+
+    // Regla general permisiva para desarrollo:
+    // Permite a cualquier usuario autenticado leer y escribir en cualquier documento.
+    // Los administradores también están cubiertos por esto.
+    // Para producción, esto DEBE ser reemplazado por reglas más granulares.
     match /{document=**} {
-      allow read, write: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      allow read, write: if request.auth != null;
     }
 
-    // Public read for gym_config (gym settings)
-    match /gym_config/main_settings {
-      allow get: if true;
-      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-    }
-
-    // Public read for classes and subscription plans
+    // Colecciones que necesitan ser leídas públicamente (sin autenticación)
     match /classes/{classId} {
-      allow get: if true;
-      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      allow get, list: if true;
+      // Las operaciones de escritura (create, update, delete) están cubiertas por la regla general
+      // si el usuario está autenticado (ej. el admin).
+    }
+
+    match /gym_config/{docId} {
+      allow get: if true; // Para el nombre del gimnasio en la página de check-in, footer, etc.
+      // Escritura cubierta por la regla general para usuarios autenticados.
+    }
+
+    match /members/{memberId} {
+      allow get, list: if true; // La página de Check-in necesita leer datos de miembros por DNI.
+      // Escritura cubierta por la regla general para usuarios autenticados.
     }
 
     match /subscriptionPlans/{planId} {
-      allow get: if true;
-      allow list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      allow get, list: if true; // La página de Check-in necesita leer detalles de los planes.
+      // Escritura cubierta por la regla general para usuarios autenticados.
     }
 
-    // Allow admin to manage members, instructors, hierarchyLevels, payments
-    match /members/{memberId} {
-      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-    }
-     match /instructors/{instructorId} {
-      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-    }
-    match /hierarchyLevels/{levelId} {
-      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-    }
-     match /payments/{paymentId} {
-      allow read, list, create, update, delete: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+    match /payments/{paymentId} {
+      allow get, list: if true; // La página de Check-in necesita verificar pagos.
+      // Escritura cubierta por la regla general para usuarios autenticados.
     }
 
-    // Check-in Logs: Anyone can create, only admin can read/list
+    // La colección checkinLogs permite la creación por cualquier usuario (incluyendo no autenticados para la página de check-in)
     match /checkinLogs/{logId} {
-      allow create: if true; // Allows the check-in kiosk (potentially unauthenticated) to write logs
-      allow read, list: if request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-      // No client-side update or delete for logs for now
+      allow create: if true;
+      // Leer, actualizar, eliminar logs permitido para usuarios autenticados (admin).
+      allow read, update, delete: if request.auth != null;
     }
+
+    // Las colecciones específicas de administración como hierarchyLevels, instructors, etc.,
+    // estarán cubiertas por la regla general `allow read, write: if request.auth != null;`
+    // lo que significa que el admin autenticado podrá operar sobre ellas.
   }
 }
