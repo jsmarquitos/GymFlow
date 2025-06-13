@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PlusCircle, Trash2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch"; // Import Switch
 
 const planFormSchema = z.object({
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
@@ -23,6 +24,7 @@ const planFormSchema = z.object({
   }),
   description: z.string().max(300, "La descripción no puede exceder los 300 caracteres.").optional(),
   features: z.array(z.object({ value: z.string().min(1, "La característica no puede estar vacía.") })).min(1, "Debe añadir al menos una característica."),
+  isFamilyPlan: z.boolean().optional(),
 });
 
 type PlanFormValues = z.infer<typeof planFormSchema>;
@@ -41,6 +43,7 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
     duration: "Mensual" as SubscriptionPlan['duration'],
     description: "",
     features: [{ value: "" }],
+    isFamilyPlan: false,
   }), []);
   
   const form = useForm<PlanFormValues>({
@@ -62,17 +65,19 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
           duration: plan.duration,
           description: plan.description || "",
           features: plan.features.map(f => ({ value: f })),
+          isFamilyPlan: plan.isFamilyPlan || false,
         });
       } else {
         form.reset(defaultFormValues);
       }
     }
-  }, [plan, isOpen, form.reset, defaultFormValues]);
+  }, [plan, isOpen, form, defaultFormValues]); // form.reset was form
 
   const handleSubmit: SubmitHandler<PlanFormValues> = (data) => {
     const submissionData = {
       ...data,
       features: data.features.map(f => f.value), 
+      isFamilyPlan: data.isFamilyPlan || false,
     };
     if (plan) {
       onSubmit({ ...plan, ...submissionData });
@@ -106,7 +111,7 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="price"
@@ -192,6 +197,27 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
                 {form.formState.errors.features?.root?.message || form.formState.errors.features?.message}
               </FormMessage>
             </div>
+
+            <FormField
+              control={form.control}
+              name="isFamilyPlan"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <FormLabel>¿Es Plan Familiar?</FormLabel>
+                    <FormDescription>
+                      Marcar si este plan permite miembros adherentes.
+                    </FormDescription>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
 
             <DialogFooter>
                <DialogClose asChild>

@@ -191,56 +191,54 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
-        <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto flex-wrap">
-          <div className="relative w-full sm:w-auto">
+      <div className="flex flex-col lg:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
+        <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto flex-wrap items-center">
+          <div className="relative w-full sm:w-auto flex-grow sm:flex-grow-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input type="text" placeholder="Buscar por miembro..." value={filterMemberName} onChange={(e) => setFilterMemberName(e.target.value)} className="pl-8 w-full sm:w-[200px] lg:w-[250px]" />
           </div>
           <Select value={filterPaymentMethod} onValueChange={(value) => setFilterPaymentMethod(value as PaymentMethod | "all")}>
-            <SelectTrigger className="w-full sm:w-[170px] lg:w-[180px]"><SelectValue placeholder="Método de pago" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Método de pago" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los Métodos</SelectItem>
               {PAYMENT_METHODS.map(method => (<SelectItem key={method} value={method}>{method}</SelectItem>))}
             </SelectContent>
           </Select>
           <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as PaymentStatus | "all")}>
-            <SelectTrigger className="w-full sm:w-[170px] lg:w-[180px]"><SelectValue placeholder="Estado del pago" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Estado del pago" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos los Estados</SelectItem>
               {PAYMENT_STATUSES.map(status => (<SelectItem key={status} value={status}>{status}</SelectItem>))}
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={openFormForAdd} className="w-full sm:w-auto mt-2 sm:mt-0">
+        <Button onClick={openFormForAdd} className="w-full lg:w-auto mt-4 lg:mt-0">
           <PlusCircle className="mr-2 h-4 w-4" /> Añadir Pago
         </Button>
       </div>
 
       <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
         <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
-        <div className="flex flex-col md:flex-row gap-4 items-center flex-wrap">
-          <div className="w-full md:w-auto">
+        <div className="flex flex-col xl:flex-row gap-4 items-center flex-wrap">
+          <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant={"outline"} className={cn("w-full md:w-[240px] justify-start text-left font-normal", !exportStartDate && "text-muted-foreground")}>
+                <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportStartDate && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{exportStartDate ? format(exportStartDate, "PPP", { locale: es }) : <span>Fecha desde</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportStartDate} onSelect={setExportStartDate} initialFocus /></PopoverContent>
             </Popover>
-          </div>
-          <div className="w-full md:w-auto">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant={"outline"} className={cn("w-full md:w-[240px] justify-start text-left font-normal", !exportEndDate && "text-muted-foreground")}>
+                <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportEndDate && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{exportEndDate ? format(exportEndDate, "PPP", { locale: es }) : <span>Fecha hasta</span>}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportEndDate} onSelect={setExportEndDate} disabled={(date) => exportStartDate && date < exportStartDate} initialFocus /></PopoverContent>
             </Popover>
           </div>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
             <Button onClick={handleExportCSV} className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
               <FileSpreadsheet className="mr-2 h-4 w-4" /> Exportar a CSV (Excel)
             </Button>

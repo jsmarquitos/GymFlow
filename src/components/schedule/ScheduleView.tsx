@@ -89,12 +89,12 @@ export function ScheduleView() {
             placeholder="Buscar clases o instructores..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
+            className="pl-10 w-full"
           />
         </div>
-        <div className="flex flex-col sm:flex-row gap-4">
+        <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
           <Select value={filterDay} onValueChange={setFilterDay}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
               <SelectValue placeholder="Filtrar por día" />
             </SelectTrigger>
             <SelectContent>
@@ -104,7 +104,7 @@ export function ScheduleView() {
             </SelectContent>
           </Select>
           <Select value={filterTime} onValueChange={setFilterTime}>
-            <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
               <SelectValue placeholder="Filtrar por hora" />
             </SelectTrigger>
             <SelectContent>
