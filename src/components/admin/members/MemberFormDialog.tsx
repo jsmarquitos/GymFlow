@@ -117,21 +117,17 @@ export function MemberFormDialog({
   };
   
   const potentialPrimaryMembersList = useMemo(() => {
-    const filteredMembers = allMembers.filter(m => !member || m.id !== member.id);
+    const filteredMembers = allMembers.filter(m => !member || m.id !== member.id); // Exclude current member if editing
     return filteredMembers.map(pm => {
       const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-      
-      const hasFamilyPlan = plan && plan.isFamilyPlan === true;
-      const labelSuffix = hasFamilyPlan ? "(Plan Familiar)" : (plan ? `(${plan.name})` : '(Sin Plan Propio)');
-      
       // A member is disabled as a primary IF they have an INDIVIDUAL plan.
-      // They are ENABLED if they have NO plan (can be assigned one) OR if they have a FAMILY plan.
+      // They are ENABLED if they have NO plan OR if they have a FAMILY plan.
       const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false);
 
       return {
         id: pm.id,
         name: pm.name,
-        label: `${pm.name} ${labelSuffix}`,
+        label: `${pm.name} ${plan ? (plan.isFamilyPlan ? '(Plan Familiar)' : `(${plan.name})`) : '(Sin Plan Propio)'}`,
         isDisabled: isActuallyDisabled,
       };
     });
@@ -295,10 +291,10 @@ export function MemberFormDialog({
                                   <CommandItem
                                     value={pmItem.id} 
                                     key={pmItem.id}
-                                    onSelect={() => {
-                                      if (!pmItem.isDisabled) {
-                                        field.onChange(pmItem.id);
-                                      }
+                                    onSelect={(currentValue) => { // Use currentValue passed by CMDK
+                                      // The 'disabled' prop on CommandItem should prevent onSelect if item is disabled.
+                                      // If onSelect is called, we assume the item is selectable.
+                                      field.onChange(currentValue); 
                                       setPrimaryMemberPopoverOpen(false);
                                     }}
                                     disabled={pmItem.isDisabled}
