@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans"; // Import useSubscriptionPlans
+import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 
 const SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL = "__NO_PLAN_INDIVIDUAL__";
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
@@ -49,7 +49,9 @@ const memberFormSchema = z.object({
     });
   }
 
-  if (!isAdherenteMode && data.primaryMemberId) {
+  if (!isAdherenteMode && data.primaryMemberId && data.subscriptionPlanId !== SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL) {
+     // Only raise issue if they have an actual plan and are also trying to be an adherente
+     // If they are "NO_PLAN_INDIVIDUAL" and somehow primaryMemberId is set (which UI prevents), it will be cleared.
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene plan propio o es individual sin plan, no puede tener titular.",
@@ -104,7 +106,7 @@ export function MemberFormDialog({
           formSubscriptionPlanId = SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL;
         }
         form.reset({
-          hierarchyId: member.hierarchyId || "",
+          hierarchyId: member.hierarchyId || (availableHierarchies.length > 0 ? availableHierarchies[0].id : ""),
           name: member.name,
           dni: member.dni || "",
           email: member.email,
@@ -150,29 +152,23 @@ export function MemberFormDialog({
   };
   
   const potentialPrimaryMembersList = useMemo(() => {
-    const filteredMembers = allMembers.filter(m => !member || m.id !== member.id); 
-    return filteredMembers.map(pm => {
-      const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-      const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false); // Disabled if has an INDIVIDUAL plan
+    return allMembers
+      .filter(pm => !member || pm.id !== member.id) // Exclude current member being edited
+      .map(pm => {
+        const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+        // Member can be a primary if they have NO plan OR they have a FAMILY plan.
+        // They are disabled if they have a plan AND it's NOT a family plan (i.e., it's an individual plan).
+        const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false); 
 
-      return {
-        id: pm.id,
-        name: pm.name,
-        label: `${pm.name} ${plan ? (plan.isFamilyPlan ? '(Plan Familiar)' : `(${plan.name})`) : '(Sin Plan Propio)'}`,
-        isDisabled: isActuallyDisabled,
-      };
-    });
+        return {
+          id: pm.id,
+          name: pm.name,
+          label: `${pm.name} ${plan ? (plan.isFamilyPlan ? '(Plan Familiar)' : `(${plan.name})`) : '(Sin Plan Propio)'}`,
+          isDisabled: isActuallyDisabled,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [allMembers, member, availablePlans]);
-
-
-  // useEffect(() => {
-  //   if (isOpen) {
-  //     console.log('MemberFormDialog: allMembers count:', allMembers.length);
-  //     console.log('MemberFormDialog: availablePlans count:', availablePlans.length);
-  //     console.log('MemberFormDialog: potentialPrimaryMembersList count:', potentialPrimaryMembersList.length);
-  //     console.log('MemberFormDialog: potentialPrimaryMembersList content:', JSON.stringify(potentialPrimaryMembersList.map(p=> ({label:p.label, isDisabled:p.isDisabled, id: p.id}))));
-  //   }
-  // }, [isOpen, allMembers, availablePlans, potentialPrimaryMembersList]);
 
 
   return (
@@ -235,7 +231,7 @@ export function MemberFormDialog({
                       <FormLabel>Jerarquía</FormLabel>
                       <Select 
                         onValueChange={field.onChange} 
-                        value={field.value}
+                        value={field.value || (availableHierarchies.length > 0 ? availableHierarchies[0].id : "")}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -281,7 +277,7 @@ export function MemberFormDialog({
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        Si es 'Adherente', se requerirá vincular a un titular. Si es 'Individual', no tendrá plan propio inicialmente.
+                        Si es 'Adherente', se requerirá vincular a un titular.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -323,14 +319,13 @@ export function MemberFormDialog({
                               <CommandGroup>
                                 {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
-                                      value={pmItem.label} 
+                                      value={pmItem.label} // Value for cmdk search
                                       key={pmItem.id}
-                                      onSelect={(currentLabelValue) => { 
-                                        const selectedMember = potentialPrimaryMembersList.find(item => item.label === currentLabelValue);
-                                        if (selectedMember) {
-                                          form.setValue('primaryMemberId', selectedMember.id, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                                      onSelect={() => { // Use the pmItem from the closure
+                                        if (!pmItem.isDisabled) {
+                                          field.onChange(pmItem.id); // Update form with the ID
+                                          setPrimaryMemberPopoverOpen(false);
                                         }
-                                        setPrimaryMemberPopoverOpen(false);
                                       }}
                                       disabled={pmItem.isDisabled}
                                       className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
@@ -338,7 +333,7 @@ export function MemberFormDialog({
                                       <Check
                                         className={cn(
                                           "mr-2 h-4 w-4",
-                                          pmItem.id === field.value
+                                          pmItem.id === field.value // field.value is the ID
                                             ? "opacity-100"
                                             : "opacity-0"
                                         )}
@@ -352,7 +347,7 @@ export function MemberFormDialog({
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Selecciona el miembro titular del plan familiar. Solo se listan miembros con plan familiar o sin plan propio.
+                          Selecciona el miembro titular. Solo se listan miembros con plan familiar o sin plan propio.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -398,3 +393,4 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
