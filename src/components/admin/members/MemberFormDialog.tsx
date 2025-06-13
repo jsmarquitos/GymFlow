@@ -154,12 +154,25 @@ export function MemberFormDialog({
       .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-        const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false); 
+        let itemIsDisabled: boolean;
+        let itemLabelSuffix: string;
+
+        if (plan && plan.isFamilyPlan === true) {
+          itemIsDisabled = false; // Eligible: has a family plan
+          itemLabelSuffix = '(Plan Familiar)';
+        } else if (plan && plan.isFamilyPlan === false) {
+          itemIsDisabled = true;  // Not eligible: has an individual plan
+          itemLabelSuffix = `(${plan.name} - No es Familiar)`;
+        } else { // !plan (no plan assigned)
+          itemIsDisabled = true;  // Not eligible: no plan assigned means not explicitly a family plan holder
+          itemLabelSuffix = '(Sin Plan Familiar Asignado)';
+        }
+        
         return {
           id: pm.id,
           name: pm.name,
-          label: `${pm.name} ${plan ? (plan.isFamilyPlan ? '(Plan Familiar)' : `(${plan.name})`) : '(Sin Plan Propio)'}`,
-          isDisabled: isActuallyDisabled,
+          label: `${pm.name} ${itemLabelSuffix}`,
+          isDisabled: itemIsDisabled,
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -272,7 +285,7 @@ export function MemberFormDialog({
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        Si es 'Adherente', se requerirá vincular a un titular.
+                        Si es 'Adherente', se requerirá vincular a un titular con Plan Familiar.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -285,7 +298,7 @@ export function MemberFormDialog({
                     name="primaryMemberId"
                     render={({ field }) => ( 
                       <FormItem className="flex flex-col">
-                        <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
+                        <FormLabel>Vincular a Titular (Con Plan Familiar)</FormLabel>
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -318,17 +331,15 @@ export function MemberFormDialog({
                                       value={pmItem.label} 
                                       key={pmItem.id}
                                       onSelect={() => {
-                                        // Log para depuración
-                                        console.log("CommandItem onSelect - Item:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
+                                        console.log("CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled);
                                         if (!pmItem.isDisabled) {
                                           form.setValue('primaryMemberId', pmItem.id, { 
                                             shouldValidate: true, 
                                             shouldDirty: true,
                                             shouldTouch: true 
                                           });
-                                          // field.onChange(pmItem.id); // Alternativa
                                           setPrimaryMemberPopoverOpen(false);
-                                          console.log("Form value set for primaryMemberId:", form.getValues("primaryMemberId"));
+                                          console.log("Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId"));
                                         } else {
                                           console.log("Selection prevented for disabled item:", pmItem.label);
                                         }
@@ -354,7 +365,7 @@ export function MemberFormDialog({
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Selecciona el miembro titular. Solo se listan miembros con plan familiar o sin plan propio.
+                          Solo se listan miembros con un Plan Familiar activo.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -400,5 +411,4 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
     
