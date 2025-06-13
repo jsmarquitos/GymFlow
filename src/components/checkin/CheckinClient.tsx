@@ -10,15 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star } from "lucide-react";
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
+import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, RefreshCw, Star, Users2Icon } from "lucide-react";
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME, FAMILY_PLAN_ID } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, SubscriptionPlan, PaymentRecord, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { usePayments } from "@/hooks/usePayments";
-import { db } from '@/lib/firebaseConfig'; // Import Firestore
-import { collection, addDoc } from 'firebase/firestore'; // Import Firestore functions
+import { db } from '@/lib/firebaseConfig'; 
+import { collection, addDoc } from 'firebase/firestore'; 
 
 const checkinFormSchema = z.object({
   dni: z.string().min(1, "El DNI es requerido.").regex(/^\d+$/, "El DNI solo debe contener números."),
@@ -26,7 +26,6 @@ const checkinFormSchema = z.object({
 
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
-// Firestore collection for check-in logs
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 
 const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
@@ -53,10 +52,9 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
   const [error, setError] = useState<string | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const { getMemberByDni, isLoading: isLoadingMembers } = useMembers();
-  const { plans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { getMemberByDni, getMemberById, isLoading: isLoadingMembers } = useMembers();
+  const { plans, isLoading: isLoadingPlans, getPlanById } = useSubscriptionPlans();
   const { getPaymentsByMemberId, isLoading: isLoadingPayments } = usePayments();
-
 
   const form = useForm<CheckinFormValues>({
     resolver: zodResolver(checkinFormSchema),
@@ -84,7 +82,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000);
+      }, 7000); // Increased to 7 seconds
     }
     return () => {
       clearResetTimer();
@@ -96,6 +94,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
+    onVipCheckinStatusChange(false); // Reset VIP status by default
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
@@ -105,46 +104,120 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
-      onVipCheckinStatusChange(false);
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
 
-    let planName: string | undefined = "Sin Plan";
+    let displayInfo: MemberDisplayInfo | null = null;
+    let memberPlanName: string | undefined = "Sin Plan";
     let isVipMember = false;
+
+    // 1. Check if the member checking in has a VIP plan themselves
     if (member.subscriptionPlanId) {
-      const plan = plans.find(p => p.id === member.subscriptionPlanId);
-      if (plan) {
-        planName = plan.name;
-        const isVipById = plan.id === VIP_PLAN_ID;
-        const isVipByName = plan.name && VIP_PLAN_NAME && plan.name.trim() === VIP_PLAN_NAME.trim();
+      const ownPlan = getPlanById(member.subscriptionPlanId);
+      if (ownPlan) {
+        memberPlanName = ownPlan.name;
+        const isVipById = ownPlan.id === VIP_PLAN_ID;
+        const isVipByName = ownPlan.name && VIP_PLAN_NAME && ownPlan.name.trim() === VIP_PLAN_NAME.trim();
         if (isVipById || isVipByName) {
           isVipMember = true;
         }
       } else {
-        planName = "Plan Desconocido";
+        memberPlanName = "Plan Desconocido";
       }
     }
 
-    let message: string;
-    let messageType: "success" | "warning" | "error" = "success";
-    let paidUntil: string | undefined = undefined;
-
     if (isVipMember) {
-      message = `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
-      messageType = "success";
       onVipCheckinStatusChange(true);
+      displayInfo = {
+        name: member.name,
+        status: member.status,
+        planName: memberPlanName,
+        message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`,
+        messageType: "success",
+        isVip: true,
+      };
+    } else if (member.primaryMemberId) {
+      // 2. Member is a dependent, check primary member's family plan
+      const primaryMember = getMemberById(member.primaryMemberId);
+      if (primaryMember) {
+        const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
+
+        if (primaryPlan && primaryPlan.isFamilyPlan) {
+          const primaryMemberPayments = getPaymentsByMemberId(primaryMember.id)
+            .filter(p => p.status === "Pagado")
+            .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+          const latestPrimaryValidPayment = primaryMemberPayments.length > 0 ? primaryMemberPayments[0] : null;
+          const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd) : null;
+          const today = new Date(); today.setHours(0, 0, 0, 0);
+
+          if (primaryMember.status === "Activo" && primaryPaidUntilDate && primaryPaidUntilDate >= today) {
+            // Primary's family plan is active
+            if (member.status === "Activo") {
+              displayInfo = {
+                name: member.name,
+                status: member.status,
+                planName: `Adherente (Plan Familiar de ${primaryMember.name})`,
+                message: `¡Bienvenido/a, ${member.name.split(" ")[0]}! Acceso concedido como adherente de ${primaryMember.name}.`,
+                messageType: "success",
+                isDependent: true,
+                primaryMemberName: primaryMember.name,
+              };
+            } else { // Dependent themselves is not active
+              displayInfo = {
+                name: member.name,
+                status: member.status,
+                planName: `Adherente (Plan Familiar de ${primaryMember.name})`,
+                message: `Tu cuenta de adherente (${member.name}) está ${member.status.toLowerCase()}. Consulta en recepción.`,
+                messageType: "error",
+                isDependent: true,
+                primaryMemberName: primaryMember.name,
+              };
+            }
+          } else { // Primary's family plan is not active/paid
+            displayInfo = {
+              name: member.name,
+              status: member.status,
+              planName: `Adherente (Plan Familiar de ${primaryMember.name})`,
+              message: `El Plan Familiar de ${primaryMember.name} (titular) no está activo o al día. Por favor, consulta en recepción.`,
+              messageType: "warning",
+              isDependent: true,
+              primaryMemberName: primaryMember.name,
+            };
+          }
+        } else { // Primary member doesn't have a family plan
+          displayInfo = {
+            name: member.name,
+            status: member.status,
+            planName: "Adherente (Sin plan familiar activo del titular)",
+            message: `Hola, ${member.name.split(" ")[0]}. Tu titular (${primaryMember.name}) no tiene un Plan Familiar activo.`,
+            messageType: "warning",
+            isDependent: true,
+            primaryMemberName: primaryMember.name,
+          };
+        }
+      } else { // Primary member not found
+        displayInfo = {
+          name: member.name,
+          status: member.status,
+          planName: "Adherente (Error)",
+          message: "Error al verificar tu estado como adherente. No se encontró el titular. Consulta en recepción.",
+          messageType: "error",
+          isDependent: true,
+        };
+      }
     } else {
-      onVipCheckinStatusChange(false);
+      // 3. Not VIP, Not Dependent -> Individual check
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
-
       const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
-      paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
+      const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
       const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd) : null;
-      const today = new Date();
-      today.setHours(0,0,0,0);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+
+      let message: string;
+      let messageType: "success" | "warning" | "error" = "success";
 
       if (member.status === "Activo") {
         if (paidUntilDate && paidUntilDate >= today) {
@@ -154,7 +227,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
           message = `¡Hola, ${member.name.split(" ")[0]}! Tu último pago cubrió hasta el ${paidUntil}. Por favor, regulariza tu situación.`;
           messageType = "warning";
         } else {
-          message = `¡Hola, ${member.name.split(" ")[0]}! No encontramos un pago activo. Por favor, consulta en recepción.`;
+          message = `¡Hola, ${member.name.split(" ")[0]}! No encontramos un pago activo para tu plan "${memberPlanName}". Por favor, consulta en recepción.`;
           messageType = "warning";
         }
       } else if (member.status === "Suspendido") {
@@ -164,25 +237,19 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
+      displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType };
     }
 
-    const displayInfo: MemberDisplayInfo = {
-      name: member.name,
-      status: member.status,
-      planName,
-      paidUntil,
-      message,
-      messageType,
-      isVip: isVipMember
-    };
-    setMemberDisplayInfo(displayInfo);
-    await logCheckinEventToFirestore({
-      memberId: member.id,
-      memberName: member.name,
-      dniSearched: data.dni,
-      statusShown: displayInfo.messageType,
-      messageShown: displayInfo.message
-    });
+    if (displayInfo) {
+      setMemberDisplayInfo(displayInfo);
+      await logCheckinEventToFirestore({
+        memberId: member.id,
+        memberName: member.name,
+        dniSearched: data.dni,
+        statusShown: displayInfo.messageType,
+        messageShown: displayInfo.message
+      });
+    }
     setIsSubmitting(false);
   };
 
@@ -194,8 +261,9 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     return "text-foreground";
   };
 
-  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
+  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean) => {
     if (isVip) return <Star className="h-12 w-12 mx-auto" />;
+    if (isDependent && status === "success") return <Users2Icon className="h-12 w-12 mx-auto" />;
     if (status === "success") return <CheckCircle className="h-12 w-12 mx-auto" />;
     if (status === "warning") return <AlertTriangle className="h-12 w-12 mx-auto" />;
     if (status === "error") return <XCircle className="h-12 w-12 mx-auto" />;
@@ -275,10 +343,10 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
               memberDisplayInfo.messageType === 'success' && !memberDisplayInfo.isVip ? 'bg-green-500/10' :
               memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
               memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' :
-              memberDisplayInfo.isVip ? 'bg-transparent' : ''
+              memberDisplayInfo.isVip ? 'bg-transparent' : '' // For VIP, background is handled by parent page
             )}>
               <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
-                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip)}
+                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent)}
               </div>
               <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
               <Card className={cn("text-left mt-4 shadow-md",
@@ -294,7 +362,10 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                 <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4",
                   memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' : ''
                 )}>
-                  <div className="flex items-center"><FileText className="mr-2 h-4 w-4 text-muted-foreground" /><strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span></div>
+                  <div className="flex items-center">
+                    <FileText className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
+                  </div>
                   <div className="flex items-center">
                     <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block",
                       memberDisplayInfo.status === 'Activo' && (memberDisplayInfo.isVip ? 'bg-yellow-500' : 'bg-green-500'),
@@ -303,10 +374,16 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                     )}></span>
                     <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                   </div>
-                  {!memberDisplayInfo.isVip && memberDisplayInfo.paidUntil && (
+                  {!memberDisplayInfo.isVip && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
                     <div className="flex items-center">
                         <CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />
                         <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
+                    </div>
+                  )}
+                   {memberDisplayInfo.isDependent && memberDisplayInfo.primaryMemberName && (
+                    <div className="flex items-center text-xs text-muted-foreground pt-1">
+                        <Users2Icon className="mr-1.5 h-3.5 w-3.5" />
+                        <span>Titular: {memberDisplayInfo.primaryMemberName}</span>
                     </div>
                   )}
                 </CardContent>
