@@ -20,7 +20,6 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 
-const SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL = "__NO_PLAN_INDIVIDUAL__";
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 
 const memberFormSchema = z.object({
@@ -35,7 +34,7 @@ const memberFormSchema = z.object({
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
-  subscriptionPlanId: z.string().nullable().optional(),
+  subscriptionPlanId: z.string().nullable().optional(), // This will hold SPECIAL_PLAN_ID_IS_ADHERENTE or actual plan IDs
   joinDate: z.string().optional(),
   primaryMemberId: z.string().nullable().optional(),
 }).superRefine((data, ctx) => {
@@ -49,11 +48,22 @@ const memberFormSchema = z.object({
     });
   }
 
-  if (!isAdherenteMode && data.primaryMemberId && data.subscriptionPlanId !== SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL) {
+  if (!isAdherenteMode && data.primaryMemberId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene plan propio o es individual sin plan, no puede tener titular.",
+      message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene un plan propio, no puede tener titular.",
       path: ["primaryMemberId"],
+    });
+  }
+
+  if (!isAdherenteMode && !data.subscriptionPlanId) {
+    // This case implies no specific plan was selected, and it's not adherent mode.
+    // This should ideally not happen if the UI forces a choice or defaults to adherent.
+    // However, to be safe, if this state occurs, it means a plan needs to be selected.
+     ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Debe seleccionar un plan específico o configurar al miembro como adherente.",
+      path: ["subscriptionPlanId"],
     });
   }
 });
@@ -88,7 +98,7 @@ export function MemberFormDialog({
       dni: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL,
+      subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE, // Default to adherent
       joinDate: defaultJoinDate,
       primaryMemberId: null,
     },
@@ -101,7 +111,8 @@ export function MemberFormDialog({
         if (member.primaryMemberId && member.subscriptionPlanId === null) {
           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
         } else if (!member.primaryMemberId && member.subscriptionPlanId === null) {
-          formSubscriptionPlanId = SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL;
+          // If truly no plan and not adherent, default to adherent mode in form
+          formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
         }
         form.reset({
           hierarchyId: member.hierarchyId || (availableHierarchies.length > 0 ? availableHierarchies[0].id : ""),
@@ -120,7 +131,7 @@ export function MemberFormDialog({
           dni: "",
           email: "",
           status: "Activo",
-          subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL,
+          subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE, // Default to adherent for new members
           joinDate: defaultJoinDate,
           primaryMemberId: null,
         });
@@ -130,7 +141,7 @@ export function MemberFormDialog({
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId =
-      (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE || data.subscriptionPlanId === SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL)
+      (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE)
       ? null
       : data.subscriptionPlanId;
 
@@ -150,18 +161,13 @@ export function MemberFormDialog({
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
-    // console.log("[MemberFormDialog] Calculating potentialPrimaryMembersList. availablePlans received:", JSON.stringify(availablePlans, null, 2)); // DEBUG
     if (isLoadingPlans || !availablePlans || availablePlans.length === 0) {
-      // console.log("[MemberFormDialog] isLoadingPlans is true or availablePlans is empty, returning empty list for now."); // DEBUG
       return [];
     }
-
     return allMembers
       .filter(pm => !member || pm.id !== member.id)
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-        // console.log(`[MemberFormDialog] Processing PM: ${pm.name} (ID: ${pm.id}), PlanID: ${pm.subscriptionPlanId}. Found plan:`, plan ? JSON.stringify(plan) : 'Not Found'); // DEBUG
-
         let itemIsDisabled: boolean;
         let itemLabelSuffix: string;
 
@@ -171,7 +177,7 @@ export function MemberFormDialog({
         } else if (plan && plan.isFamilyPlan === false) {
           itemIsDisabled = true;
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
-        } else {
+        } else { // No plan assigned, or plan not found
           itemIsDisabled = true;
           itemLabelSuffix = '(Sin Plan Familiar Asignado)';
         }
@@ -277,7 +283,7 @@ export function MemberFormDialog({
                             form.setValue('primaryMemberId', null, { shouldValidate: true });
                           }
                         }}
-                        value={field.value || SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL}
+                        value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE} // Default to adherent if value is null/undefined
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -285,7 +291,6 @@ export function MemberFormDialog({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value={SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL}>Sin Plan Propio (Individual)</SelectItem>
                           <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Es Adherente (Vincular a Titular)</SelectItem>
                           {availablePlans.map(plan => (
                             <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration}) {plan.isFamilyPlan ? "(Plan Familiar)" : ""}</SelectItem>
@@ -336,10 +341,9 @@ export function MemberFormDialog({
                                 <CommandGroup>
                                   {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
-                                      value={pmItem.label}
+                                      value={pmItem.label} // Search against the label
                                       key={pmItem.id}
                                       onSelect={() => {
-                                        // console.log("[MemberFormDialog] CommandItem onSelect - Attempting to select:", pmItem.label, "ID:", pmItem.id, "IsDisabled:", pmItem.isDisabled); // DEBUG
                                         if (!pmItem.isDisabled) {
                                           form.setValue('primaryMemberId', pmItem.id, {
                                             shouldValidate: true,
@@ -347,9 +351,6 @@ export function MemberFormDialog({
                                             shouldTouch: true
                                           });
                                           setPrimaryMemberPopoverOpen(false);
-                                          // console.log("[MemberFormDialog] Form value for primaryMemberId after setValue:", form.getValues("primaryMemberId")); // DEBUG
-                                        } else {
-                                          // console.log("[MemberFormDialog] Selection prevented for disabled item:", pmItem.label); // DEBUG
                                         }
                                       }}
                                       disabled={pmItem.isDisabled}
@@ -419,3 +420,4 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
