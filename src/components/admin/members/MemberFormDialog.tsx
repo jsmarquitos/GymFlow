@@ -19,6 +19,9 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL = "__NO_PLAN_INDIVIDUAL__";
+const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
+
 const memberFormSchema = z.object({
   hierarchyId: z.string({ required_error: "La jerarquía es requerida." })
                .min(1, "La jerarquía es requerida."),
@@ -31,9 +34,28 @@ const memberFormSchema = z.object({
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
-  subscriptionPlanId: z.string().nullable().optional(), 
+  subscriptionPlanId: z.string().nullable().optional(), // Stores actual plan IDs or special strings
   joinDate: z.string().optional(), 
   primaryMemberId: z.string().nullable().optional(), 
+}).superRefine((data, ctx) => {
+  const isAdherenteMode = data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE;
+  
+  if (isAdherenteMode && !data.primaryMemberId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Si el miembro es adherente, debe seleccionar un titular.",
+      path: ["primaryMemberId"],
+    });
+  }
+
+  if (!isAdherenteMode && data.primaryMemberId) {
+    // This means subscriptionPlanId is an actual plan or NO_PLAN_INDIVIDUAL
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene plan propio o es individual sin plan, no puede tener titular.",
+      path: ["primaryMemberId"],
+    });
+  }
 });
 
 type MemberFormValues = z.infer<typeof memberFormSchema>;
@@ -67,7 +89,7 @@ export function MemberFormDialog({
       dni: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: null,
+      subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL, // Default to individual, no plan
       joinDate: defaultJoinDate,
       primaryMemberId: null,
     },
@@ -76,24 +98,32 @@ export function MemberFormDialog({
   useEffect(() => {
     if (isOpen) {
       if (member) {
+        let formSubscriptionPlanId: string | null = member.subscriptionPlanId;
+        if (member.primaryMemberId && member.subscriptionPlanId === null) {
+          formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
+        } else if (!member.primaryMemberId && member.subscriptionPlanId === null) {
+          formSubscriptionPlanId = SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL;
+        }
+        // If member.subscriptionPlanId is a valid plan ID, it remains as is.
+
         form.reset({
           hierarchyId: member.hierarchyId || "",
           name: member.name,
           dni: member.dni || "",
           email: member.email,
           status: member.status,
-          subscriptionPlanId: member.subscriptionPlanId,
+          subscriptionPlanId: formSubscriptionPlanId,
           joinDate: member.joinDate,
           primaryMemberId: member.primaryMemberId || null,
         });
-      } else {
+      } else { // New member
         form.reset({ 
           hierarchyId: "",
           name: "",
           dni: "",
           email: "",
           status: "Activo",
-          subscriptionPlanId: null,
+          subscriptionPlanId: SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL,
           joinDate: defaultJoinDate,
           primaryMemberId: null,
         });
@@ -102,11 +132,17 @@ export function MemberFormDialog({
   }, [member, isOpen, form, defaultJoinDate]); 
 
   const handleSubmit: SubmitHandler<MemberFormValues> = (data) => {
+    const actualSubscriptionPlanId = 
+      (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE || data.subscriptionPlanId === SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL)
+      ? null
+      : data.subscriptionPlanId;
+
     const submissionData = {
       ...data,
-      subscriptionPlanId: data.subscriptionPlanId || null,
-      primaryMemberId: data.primaryMemberId || null,
+      subscriptionPlanId: actualSubscriptionPlanId,
+      primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
     };
+    
     if (member) {
       onSubmit({ ...member, ...submissionData });
     } else {
@@ -120,8 +156,6 @@ export function MemberFormDialog({
     const filteredMembers = allMembers.filter(m => !member || m.id !== member.id); 
     return filteredMembers.map(pm => {
       const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
-      // A member is disabled as a primary IF they have an INDIVIDUAL plan (plan exists AND isFamilyPlan is false).
-      // They are ENABLED if they have NO plan OR if they have a FAMILY plan (plan exists AND isFamilyPlan is true).
       const isActuallyDisabled = !!(plan && plan.isFamilyPlan === false);
 
       return {
@@ -215,113 +249,107 @@ export function MemberFormDialog({
                   name="subscriptionPlanId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Plan de Suscripción</FormLabel>
+                      <FormLabel>Tipo de Membresía / Plan</FormLabel>
                       <Select 
-                        onValueChange={(value) => field.onChange(value === "none" ? null : value)} 
-                        value={field.value === null ? "none" : field.value || undefined}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                          if (value !== SPECIAL_PLAN_ID_IS_ADHERENTE) {
+                            form.setValue('primaryMemberId', null, { shouldValidate: true });
+                          }
+                        }}
+                        value={field.value || SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL}
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un plan" />
+                            <SelectValue placeholder="Selecciona un tipo o plan" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="none">Sin Plan (Individual/Adherente)</SelectItem>
+                          <SelectItem value={SPECIAL_PLAN_ID_NO_PLAN_INDIVIDUAL}>Sin Plan Propio (Individual)</SelectItem>
+                          <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Es Adherente (Vincular a Titular)</SelectItem>
                           {availablePlans.map(plan => (
                             <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration}) {plan.isFamilyPlan ? "(Plan Familiar)" : ""}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                       <FormDescription>Si es un miembro adherente, usualmente no necesita un plan propio.</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="primaryMemberId"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
-                       <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant="outline"
-                              role="combobox"
-                              aria-expanded={primaryMemberPopoverOpen}
-                              className={cn(
-                                "w-full justify-between",
-                                !field.value && "text-muted-foreground"
-                              )}
-                            >
-                              {field.value
-                                ? potentialPrimaryMembersList.find(
-                                    (pm) => pm.id === field.value
-                                  )?.name 
-                                : "Selecciona un titular o 'Ninguno'"}
-                              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                          <Command>
-                            <CommandInput placeholder="Buscar titular..." />
-                            <CommandEmpty>No se encontró ningún miembro titular.</CommandEmpty>
-                            <CommandGroup>
-                              <CommandItem
-                                value={"none-primary-member"} 
-                                key={"none-primary-member"}
-                                onSelect={() => {
-                                  form.setValue('primaryMemberId', null, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                                  setPrimaryMemberPopoverOpen(false);
-                                }}
-                              >
-                                <Check
-                                  className={cn(
-                                    "mr-2 h-4 w-4",
-                                    field.value === null || field.value === undefined
-                                      ? "opacity-100"
-                                      : "opacity-0"
-                                  )}
-                                />
-                                Ninguno (Es titular o individual)
-                              </CommandItem>
-                              {potentialPrimaryMembersList.map(pmItem => (
-                                  <CommandItem
-                                    value={pmItem.id} 
-                                    key={pmItem.id}
-                                    onSelect={(currentValue) => { 
-                                      form.setValue('primaryMemberId', currentValue, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
-                                      setPrimaryMemberPopoverOpen(false);
-                                    }}
-                                    disabled={pmItem.isDisabled}
-                                    className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
-                                  >
-                                    <Check
-                                      className={cn(
-                                        "mr-2 h-4 w-4",
-                                        pmItem.id === field.value
-                                          ? "opacity-100"
-                                          : "opacity-0"
-                                      )}
-                                    />
-                                    {pmItem.label}
-                                  </CommandItem>
-                                )
-                              )}
-                            </CommandGroup>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
                       <FormDescription>
-                        Un titular puede ser alguien con un Plan Familiar, o sin plan (para asignarle uno).
-                        Miembros con planes individuales no pueden ser titulares de adherentes.
+                        Si es 'Adherente', se requerirá vincular a un titular. Si es 'Individual', no tendrá plan propio inicialmente.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+                
+                {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
+                  <FormField
+                    control={form.control}
+                    name="primaryMemberId"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Vincular a Titular (Plan Familiar)</FormLabel>
+                        <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                aria-expanded={primaryMemberPopoverOpen}
+                                className={cn(
+                                  "w-full justify-between",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? potentialPrimaryMembersList.find(
+                                      (pm) => pm.id === field.value
+                                    )?.name 
+                                  : "Selecciona un titular"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                              <CommandInput placeholder="Buscar titular..." />
+                              <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
+                              <CommandGroup>
+                                {/* No "Ninguno" option here, as it's required if in "Adherente" mode */}
+                                {potentialPrimaryMembersList.map(pmItem => (
+                                    <CommandItem
+                                      value={pmItem.id} 
+                                      key={pmItem.id}
+                                      onSelect={(currentValue) => { 
+                                        form.setValue('primaryMemberId', currentValue, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
+                                        setPrimaryMemberPopoverOpen(false);
+                                      }}
+                                      disabled={pmItem.isDisabled}
+                                      className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          pmItem.id === field.value
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      {pmItem.label}
+                                    </CommandItem>
+                                  )
+                                )}
+                              </CommandGroup>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormDescription>
+                          Selecciona el miembro titular del plan familiar. Solo se listan miembros con plan familiar o sin plan propio.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
                  <FormField
                   control={form.control}
                   name="status"
