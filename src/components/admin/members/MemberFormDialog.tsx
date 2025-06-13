@@ -23,8 +23,7 @@ import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 
 const memberFormSchema = z.object({
-  hierarchyId: z.string({ required_error: "La jerarquía es requerida." })
-               .min(1, "La jerarquía es requerida."),
+  hierarchyId: z.string().nullable().optional(), // Ya no es obligatorio
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   dni: z.string({ required_error: "El DNI es requerido." })
         .min(1, "El DNI es requerido.")
@@ -92,7 +91,7 @@ export function MemberFormDialog({
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
     defaultValues: {
-      hierarchyId: "",
+      hierarchyId: null, // Cambiado a null
       name: "",
       dni: "",
       email: "",
@@ -105,17 +104,17 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (isOpen) {
-      setTitularSearch(''); // Reset search term when dialog opens or member changes
+      setTitularSearch(''); 
       if (member) {
         let formSubscriptionPlanId: string | null = member.subscriptionPlanId;
         if (member.primaryMemberId && !member.subscriptionPlanId) {
           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
         } else if (!member.primaryMemberId && !member.subscriptionPlanId) {
-           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE; // Default to adherent if no plan and not linked
+           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
         }
 
         form.reset({
-          hierarchyId: member.hierarchyId || (availableHierarchies.length > 0 ? availableHierarchies[0].id : ""),
+          hierarchyId: member.hierarchyId || null, // Cambiado a null
           name: member.name,
           dni: member.dni || "",
           email: member.email,
@@ -126,7 +125,7 @@ export function MemberFormDialog({
         });
       } else {
         form.reset({
-          hierarchyId: availableHierarchies.length > 0 ? availableHierarchies[0].id : "",
+          hierarchyId: null, // Cambiado a null
           name: "",
           dni: "",
           email: "",
@@ -149,6 +148,7 @@ export function MemberFormDialog({
       ...data,
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
+      hierarchyId: data.hierarchyId || null, // Asegurar que se envía null si está vacío
     };
 
     if (member) {
@@ -166,7 +166,7 @@ export function MemberFormDialog({
       return [];
     }
     return allMembers
-      .filter(pm => !member || pm.id !== member.id)
+      .filter(pm => !member || pm.id !== member.id) // Excluir el miembro actual si se está editando
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
         let itemIsDisabled: boolean;
@@ -180,13 +180,13 @@ export function MemberFormDialog({
           itemLabelSuffix = `(${plan.name} - No es Familiar)`;
         } else { 
           itemIsDisabled = true;
-          itemLabelSuffix = '(Sin Plan o Plan Desconocido)';
+          itemLabelSuffix = '(Sin Plan Familiar Asignado)';
         }
         return {
           id: pm.id,
           name: pm.name,
-          dni: pm.dni,
-          label: `${pm.name} ${itemLabelSuffix}`,
+          dni: pm.dni || "N/A",
+          label: `${pm.name} (DNI: ${pm.dni || "N/A"}) ${itemLabelSuffix}`, // DNI añadido al label para búsqueda
           isDisabled: itemIsDisabled,
         };
       })
@@ -257,17 +257,18 @@ export function MemberFormDialog({
                   name="hierarchyId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Jerarquía</FormLabel>
+                      <FormLabel>Jerarquía (Opcional)</FormLabel>
                       <Select
                         onValueChange={field.onChange}
-                        value={field.value || (availableHierarchies.length > 0 ? availableHierarchies[0].id : "")}
+                        value={field.value || ""} // Permitir valor vacío para "sin selección"
                       >
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una jerarquía" />
+                            <SelectValue placeholder="Selecciona una jerarquía (opcional)" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
+                           <SelectItem value="">Sin Jerarquía</SelectItem> {/* Opción para no seleccionar */}
                           {availableHierarchies.map(level => (
                             <SelectItem key={level.id} value={level.id}>{level.name}</SelectItem>
                           ))}
@@ -321,7 +322,7 @@ export function MemberFormDialog({
                         <FormLabel>Vincular a Titular (Con Plan Familiar)</FormLabel>
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={(open) => {
                            setPrimaryMemberPopoverOpen(open);
-                           if (!open) setTitularSearch(''); // Clear search on popover close
+                           if (!open) setTitularSearch(''); 
                         }}>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -346,7 +347,7 @@ export function MemberFormDialog({
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
                               <CommandInput 
-                                placeholder="Buscar titular..."
+                                placeholder="Buscar titular (nombre o DNI)..."
                                 value={titularSearch}
                                 onValueChange={setTitularSearch}
                               />
@@ -359,7 +360,11 @@ export function MemberFormDialog({
                                   <>
                                     <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
                                     <CommandGroup>
-                                      {potentialPrimaryMembersList.map(pmItem => (
+                                      {potentialPrimaryMembersList
+                                        .filter(pmItem => 
+                                          pmItem.label.toLowerCase().includes(titularSearch.toLowerCase())
+                                        )
+                                        .map(pmItem => (
                                         <CommandItem
                                           key={pmItem.id}
                                           value={pmItem.label} 
@@ -397,7 +402,7 @@ export function MemberFormDialog({
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Solo se listan miembros con un Plan Familiar activo. Escribe para buscar.
+                          Solo se listan miembros con un Plan Familiar activo. Escribe para buscar por nombre o DNI.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -446,3 +451,5 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
+    
