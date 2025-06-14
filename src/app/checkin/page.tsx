@@ -112,6 +112,9 @@ export default function CheckinPage() {
           onCheckinStatusChange={handleOverallCheckinStatus}
         />
       </div>
+      <footer className={cn("mt-12 text-center text-xs", mutedTextColor)}>
+        <p>desarrollado por mpdevs.uno</p>
+      </footer>
     </div>
   );
 }
