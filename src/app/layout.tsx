@@ -17,7 +17,7 @@ import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react'; // Import useState and useEffect
+import { useState, useEffect } from 'react';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -31,8 +31,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname(); // Moved usePathname to the top level
 
-  // This useEffect ensures that 'mounted' is true only on the client-side after initial render.
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -40,32 +40,30 @@ export default function RootLayout({
   let bodyContent;
 
   if (!mounted) {
-    // This block runs on the server and during the initial client render BEFORE useEffect.
-    // It must render a consistent structure to avoid hydration errors.
-    // Header and Footer are NOT rendered here.
-    // Main tag gets a minimal, path-agnostic class.
+    // This bodyContent is rendered on the server and on the initial client render
+    // It must be simple and not use pathname-dependent logic for its structure.
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        <main className="flex-grow"> {/* Minimal classes for server/initial client render */}
+        {/* Header and Footer are NOT rendered on server/initial client */}
+        <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
           {children}
         </main>
       </div>
     );
   } else {
     // This block runs ONLY ON THE CLIENT, after 'mounted' is true.
-    // It's safe to use client-side hooks like usePathname here for conditional rendering.
-    const pathname = usePathname(); // Get current path on client
+    // `pathname` (from the unconditional usePathname() call) can be used here.
     const isAdminPathClient = pathname.startsWith('/admin');
     const isCheckinPathClient = pathname === '/checkin';
     
-    // Determine if the main Header and Footer should be shown
+    // Client-side calculation for showing Header and Footer
     const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
     // Define default classes for the main content area (used for non-admin/non-checkin pages)
     const defaultMainContainerClasses = "container mx-auto px-4 py-8";
     const defaultMainAnimationClass = "animate-fadeInPage";
 
-    // Determine the classes for the <main> tag based on the current path
+    // Determine the classes for the <main> tag based on the current path on the client
     const clientResolvedMainClasses = cn(
       "flex-grow", // Base class for main content area
       !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general pages
