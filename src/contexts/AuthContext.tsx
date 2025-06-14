@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Open checkin in new tab if admin logs in successfully
           if (typeof window !== 'undefined') { // Ensure window is defined (client-side)
             window.open('/checkin', '_blank');
+            window.focus(); // Attempt to focus back on the current window
           }
           router.replace('/admin/members');
         }
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (pathname !== '/login') { // Avoid double new tab if already handled by useEffect
             if (typeof window !== 'undefined') {
               window.open('/checkin', '_blank');
+              window.focus(); // Attempt to focus back on the current window
             }
         }
         router.replace('/admin/members');
