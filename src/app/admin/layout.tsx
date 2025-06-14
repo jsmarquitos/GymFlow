@@ -42,10 +42,11 @@ export default function AdminLayout({
       <AdminSidebar />
       <SidebarInset>
         <AdminPageHeader />
-        <div className="px-4 pb-6 sm:px-6"> {/* Main content padding */}
+        <div className="px-4 pt-6 pb-6 sm:px-6"> {/* Main content padding with pt-6 added */}
           {children}
         </div>
       </SidebarInset>
     </SidebarProvider>
   );
 }
+
