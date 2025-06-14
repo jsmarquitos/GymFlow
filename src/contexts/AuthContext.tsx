@@ -41,6 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(appUser);
         // Redirect admin to admin dashboard if they are on login page
         if (appUser.role === 'admin' && pathname === '/login') {
+          // Open checkin in new tab if admin logs in successfully
+          if (typeof window !== 'undefined') { // Ensure window is defined (client-side)
+            window.open('/checkin', '_blank');
+          }
           router.replace('/admin/members');
         }
       } else {
@@ -50,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => unsubscribe(); // Cleanup subscription on unmount
-  }, [router, pathname]);
+  }, [router, pathname]); // Removed user from dependencies as setUser is stable
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
     if (!password) {
@@ -67,19 +71,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
         role: firebaseUser.email === ADMIN_EMAIL ? 'admin' : undefined,
       };
-      setUser(appUser);
+      setUser(appUser); // This will trigger the useEffect above if path is /login
       
+      // If not on /login page initially, or if the useEffect redirection didn't catch it
+      // (e.g. user was already logged in and refreshed, but then re-logins)
       if (appUser.role === 'admin') {
+        if (pathname !== '/login') { // Avoid double new tab if already handled by useEffect
+            if (typeof window !== 'undefined') {
+              window.open('/checkin', '_blank');
+            }
+        }
         router.replace('/admin/members');
       } else {
-        // Redirect non-admin users to a default page, e.g., home or schedule
         router.replace('/'); 
       }
-      setIsLoading(false);
+      // setIsLoading(false) is handled by the onAuthStateChanged effect
       return { success: true };
     } catch (error: any) {
       setIsLoading(false);
-      // Handle Firebase auth errors
       let message = 'Error al iniciar sesión. Verifica tus credenciales.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         message = 'Correo electrónico o contraseña incorrectos.';
@@ -89,21 +98,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Firebase login error:", error);
       return { success: false, message };
     }
-  }, [router]);
+  }, [router, pathname]); // Removed setIsLoading, setUser from login dependencies
 
   const logout = useCallback(async () => {
     setIsLoading(true);
     try {
       await signOut(auth);
       setUser(null);
-      router.push('/login'); // Redirect to login page after logout
+      router.push('/login'); 
     } catch (error) {
       console.error("Error during sign out:", error);
-      // Handle sign out error if needed
     } finally {
-      setIsLoading(false);
+      // setIsLoading(false) is handled by the onAuthStateChanged effect
     }
-  }, [router]);
+  }, [router]); // Removed setIsLoading, setUser
 
   return (
     <AuthContext.Provider value={{ user, login, logout, isLoading }}>
