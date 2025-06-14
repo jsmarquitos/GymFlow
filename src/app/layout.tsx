@@ -10,10 +10,10 @@ import { cn } from '@/lib/utils';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { GymSettingsProvider } from '@/contexts/GymSettingsContext';
+import { SubscriptionPlanProvider } from '@/contexts/SubscriptionPlanContext'; // Re-affirm this import
 import { ClassScheduleProvider } from '@/contexts/ClassScheduleContext';
 import { InstructorProvider } from '@/contexts/InstructorContext'; 
 import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
-import { SubscriptionPlanProvider } from '@/contexts/SubscriptionPlanContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
 import { usePathname } from 'next/navigation';
@@ -36,16 +36,8 @@ export default function RootLayout({
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Common constants, can be defined outside the conditional blocks
-  const defaultMainContainerClasses = "container mx-auto px-4 py-8";
-  const defaultMainAnimationClass = "animate-fadeInPage";
   
   if (!mounted) {
-    // This block runs on the SERVER and for the INITIAL CLIENT RENDER (before useEffect)
-    // All values here must be static or derived without client-specific hooks (except pathname if handled carefully)
-    // For maximum safety against hydration errors, keep this block's output strictly identical
-    // regardless of pathname.
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
@@ -68,7 +60,6 @@ export default function RootLayout({
                             disableTransitionOnChange
                           >
                             <div className="flex flex-col min-h-screen">
-                              {/* Header and Footer are NOT rendered on server/initial client render */}
                               <main className="flex-grow"> {/* Static, path-agnostic class */}
                                 {children}
                               </main>
@@ -88,20 +79,19 @@ export default function RootLayout({
     );
   }
 
-  // This part runs ONLY ON THE CLIENT after 'mounted' is true
-  // Here we can safely use path-dependent logic for Header/Footer and main classes
+  const defaultMainContainerClasses = "container mx-auto px-4 py-8";
+  const defaultMainAnimationClass = "animate-fadeInPage";
 
   const isAdminPathClient = pathname.startsWith('/admin');
   const isCheckinPathClient = pathname === '/checkin';
   const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
-  // Define clientResolvedMainClasses *inside* this block to ensure it's only computed client-side post-mount
   const clientResolvedMainClasses = cn(
     "flex-grow", // Base class
     !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
-    isCheckinPathClient ? "px-0 py-0 max-w-full" : // Checkin specific styling
-    isAdminPathClient ? "p-0" : // Admin specific styling (no padding)
-    defaultMainContainerClasses // Default container styling
+    isCheckinPathClient ? "px-0 py-0 max-w-full" : 
+    isAdminPathClient ? "p-0" : 
+    defaultMainContainerClasses 
   );
   
   return (
@@ -127,7 +117,7 @@ export default function RootLayout({
                         >
                           <div className="flex flex-col min-h-screen">
                             {showHeaderFooterClient && <Header />}
-                            <main className={clientResolvedMainClasses}> {/* Use client-resolved classes */}
+                            <main className={clientResolvedMainClasses}> 
                               {children}
                             </main>
                             {showHeaderFooterClient && <Footer />}
