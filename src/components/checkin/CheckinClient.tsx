@@ -21,7 +21,10 @@ import { db } from '@/lib/firebaseConfig';
 import { collection, addDoc } from 'firebase/firestore'; 
 
 const checkinFormSchema = z.object({
-  dni: z.string().min(1, "El DNI es requerido.").regex(/^\d+$/, "El DNI solo debe contener números."),
+  dni: z.string()
+    .min(1, "El DNI es requerido.")
+    .regex(/^\d+$/, "El DNI solo debe contener números.")
+    .length(8, "El DNI debe tener exactamente 8 dígitos."),
 });
 
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
@@ -82,7 +85,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); // Increased to 7 seconds
+      }, 7000); 
     }
     return () => {
       clearResetTimer();
@@ -94,7 +97,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
-    onVipCheckinStatusChange(false); // Reset VIP status by default
+    onVipCheckinStatusChange(false);
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
@@ -112,7 +115,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     let memberPlanName: string | undefined = "Sin Plan";
     let isVipMember = false;
 
-    // 1. Check if the member checking in has a VIP plan themselves
     if (member.subscriptionPlanId) {
       const ownPlan = getPlanById(member.subscriptionPlanId);
       if (ownPlan) {
@@ -138,7 +140,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
         isVip: true,
       };
     } else if (member.primaryMemberId) {
-      // 2. Member is a dependent, check primary member's family plan
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
@@ -152,7 +153,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
           const today = new Date(); today.setHours(0, 0, 0, 0);
 
           if (primaryMember.status === "Activo" && primaryPaidUntilDate && primaryPaidUntilDate >= today) {
-            // Primary's family plan is active
             if (member.status === "Activo") {
               displayInfo = {
                 name: member.name,
@@ -163,7 +163,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                 isDependent: true,
                 primaryMemberName: primaryMember.name,
               };
-            } else { // Dependent themselves is not active
+            } else { 
               displayInfo = {
                 name: member.name,
                 status: member.status,
@@ -174,7 +174,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                 primaryMemberName: primaryMember.name,
               };
             }
-          } else { // Primary's family plan is not active/paid
+          } else { 
             displayInfo = {
               name: member.name,
               status: member.status,
@@ -185,7 +185,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
               primaryMemberName: primaryMember.name,
             };
           }
-        } else { // Primary member doesn't have a family plan
+        } else { 
           displayInfo = {
             name: member.name,
             status: member.status,
@@ -196,7 +196,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
             primaryMemberName: primaryMember.name,
           };
         }
-      } else { // Primary member not found
+      } else { 
         displayInfo = {
           name: member.name,
           status: member.status,
@@ -207,7 +207,6 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
         };
       }
     } else {
-      // 3. Not VIP, Not Dependent -> Individual check
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -233,7 +232,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       } else if (member.status === "Suspendido") {
         message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
         messageType = "error";
-      } else { // Inactivo
+      } else { 
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
@@ -301,7 +300,9 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                     <FormItem>
                       <FormControl>
                         <Input
-                          type="password"
+                          type="password" 
+                          inputMode="numeric" 
+                          pattern="\d*"
                           placeholder="Ingresá tu DNI"
                           className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground focus:placeholder:text-transparent"
                           {...field}
@@ -343,7 +344,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
               memberDisplayInfo.messageType === 'success' && !memberDisplayInfo.isVip ? 'bg-green-500/10' :
               memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
               memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' :
-              memberDisplayInfo.isVip ? 'bg-transparent' : '' // For VIP, background is handled by parent page
+              memberDisplayInfo.isVip ? 'bg-transparent' : '' 
             )}>
               <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
                 {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent)}
@@ -398,3 +399,5 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     </div>
   );
 }
+
+    

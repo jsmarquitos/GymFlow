@@ -19,7 +19,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
-import { useGymSettings } from "@/hooks/useGymSettings"; // Import useGymSettings
+import { useGymSettings } from "@/hooks/useGymSettings";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__"; 
@@ -28,9 +28,8 @@ const memberFormSchema = z.object({
   hierarchyId: z.string().nullable().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   dni: z.string({ required_error: "El DNI es requerido." })
-        .min(1, "El DNI es requerido.")
         .regex(/^\d+$/, "El DNI solo debe contener números.")
-        .max(20, "El DNI no puede exceder los 20 caracteres."),
+        .length(8, "El DNI debe tener exactamente 8 dígitos."),
   email: z.string().email("Formato de email inválido."),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
@@ -72,7 +71,7 @@ interface MemberFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   member: AdminMember | null;
-  availablePlans: SubscriptionPlan[]; // Keep this prop, it's used
+  availablePlans: SubscriptionPlan[];
   availableHierarchies: HierarchyLevel[];
   onSubmit: (data: Omit<AdminMember, 'id'> | AdminMember) => void;
 }
@@ -81,14 +80,12 @@ export function MemberFormDialog({
   isOpen,
   onOpenChange,
   member,
-  availablePlans, // This prop is indeed used
+  availablePlans,
   availableHierarchies,
   onSubmit
 }: MemberFormDialogProps) {
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers, getDependentsOfMember } = useMembers();
-  // availablePlans is passed as a prop, no need for useSubscriptionPlans here.
-  // const { plans: availablePlansFromHook, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
   const [titularSearch, setTitularSearch] = useState('');
@@ -170,10 +167,10 @@ export function MemberFormDialog({
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
-    if (isLoadingGymSettings || !availablePlans || availablePlans.length === 0) {
+    if (isLoadingGymSettings || !settings || !availablePlans || availablePlans.length === 0) {
       return [];
     }
-    const maxDependentsAllowed = settings?.maxFamilyDependents ?? 2;
+    const maxDependentsAllowed = settings.maxFamilyDependents ?? 2;
 
     return allMembers
       .filter(pm => !member || pm.id !== member.id) 
@@ -249,9 +246,9 @@ export function MemberFormDialog({
                   name="dni"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>DNI</FormLabel>
+                      <FormLabel>DNI (8 dígitos)</FormLabel>
                       <FormControl>
-                        <Input placeholder="Ej: 12345678" {...field} type="text" />
+                        <Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -469,3 +466,5 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
+    
