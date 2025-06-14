@@ -4,6 +4,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { CheckinLogEntry } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
+import { GymOccupancyChart } from "./GymOccupancyChart"; // Import the new chart component
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -11,14 +12,17 @@ import { db } from '@/lib/firebaseConfig';
 import { collection, getDocs, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
-const LOGS_FETCH_LIMIT = 100; // Limit the number of logs fetched
+const LOGS_FETCH_LIMIT = 100; // Limit the number of logs fetched for the table
 
 export function AttendanceLogClient() {
   const [logs, setLogs] = useState<CheckinLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const fetchLogs = useCallback(async () => {
+  // For a more accurate occupancy chart, we might fetch more logs or all logs.
+  // For now, the chart will use the same LOGS_FETCH_LIMIT as the table.
+  // This can be extended later if needed.
+  const fetchLogs = useCallback(async (fetchLimit = LOGS_FETCH_LIMIT) => {
     setIsLoading(true);
     if (!db) {
       toast({
@@ -32,7 +36,9 @@ export function AttendanceLogClient() {
     }
     try {
       const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
-      const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+      // Consider fetching more for the chart, or even all, then slicing for the table.
+      // For simplicity, using the same limit for now.
+      const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(fetchLimit));
       const querySnapshot = await getDocs(q);
       const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
       setLogs(fetchedLogs);
@@ -53,20 +59,19 @@ export function AttendanceLogClient() {
   }, [fetchLogs]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <Button onClick={fetchLogs} variant="outline" size="sm" disabled={isLoading}>
-          <RotateCcw className="mr-2 h-4 w-4" />
-          Recargar Registros (Firestore)
-        </Button>
-        {/* 
-          La funcionalidad de "Limpiar Registros" se ha eliminado temporalmente.
-          Borrar datos de una colección centralizada como Firestore es una operación delicada
-          y requiere una implementación más cuidadosa (ej. soft delete, confirmaciones adicionales, permisos).
-          Si es necesario, se puede re-implementar considerando estos aspectos.
-        */}
+    <div className="space-y-8">
+      <GymOccupancyChart logs={logs} isLoading={isLoading} /> 
+      
+      <div className="space-y-4">
+        <div className="flex justify-between items-center">
+            <h3 className="text-xl font-semibold text-foreground">Detalle de Registros Recientes</h3>
+          <Button onClick={() => fetchLogs()} variant="outline" size="sm" disabled={isLoading}>
+            <RotateCcw className="mr-2 h-4 w-4" />
+            Recargar Registros (Firestore)
+          </Button>
+        </div>
+        <AttendanceLogTable logs={logs} isLoading={isLoading} />
       </div>
-      <AttendanceLogTable logs={logs} isLoading={isLoading} />
     </div>
   );
 }

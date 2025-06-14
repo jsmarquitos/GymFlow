@@ -4,10 +4,12 @@ import { AttendanceLogClient } from "@/components/admin/attendance/AttendanceLog
 export default function AdminAttendancePage() {
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-semibold text-foreground">Registro de Asistencias (Check-ins)</h2>
-      <p className="text-sm text-muted-foreground">
-        Aquí se muestran los últimos eventos de check-in registrados. Los datos se obtienen desde Firestore.
-      </p>
+      <div>
+        <h2 className="text-2xl font-semibold text-foreground">Registro de Asistencias (Check-ins)</h2>
+        <p className="text-sm text-muted-foreground">
+          Aquí se muestran los últimos eventos de check-in registrados y un análisis de ocupación. Los datos se obtienen desde Firestore.
+        </p>
+      </div>
       <AttendanceLogClient />
     </div>
   );
