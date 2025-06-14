@@ -1,13 +1,13 @@
 
 'use client';
 
-import { SidebarTrigger } from "@/components/ui/sidebar"; // Use the trigger from ui/sidebar
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { PanelLeft } from "lucide-react";
 
 export function AdminPageHeader() {
   return (
-    <header className="sticky top-0 z-30 flex h-auto items-center gap-4 border-b bg-background px-4 pt-2 pb-3 sm:px-6">
-      <SidebarTrigger className="md:hidden"> {/* Only show on mobile to toggle sidebar */}
+    <header className="sticky top-16 z-30 flex h-auto items-center gap-4 border-b bg-background px-4 pt-2 pb-3 sm:px-6">
+      <SidebarTrigger className="md:hidden">
         <PanelLeft className="h-5 w-5" />
         <span className="sr-only">Abrir/Cerrar Menú</span>
       </SidebarTrigger>
@@ -15,4 +15,3 @@ export function AdminPageHeader() {
     </header>
   );
 }
-
