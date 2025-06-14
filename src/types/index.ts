@@ -47,6 +47,7 @@ export interface AdminMember {
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
   dni?: string;
+  phone?: string; // Added phone field
   hierarchyId?: string | null;
   primaryMemberId?: string | null; // ID of the primary account holder if this is a dependent
 }
@@ -91,7 +92,7 @@ export interface Instructor {
   email: string;
   specialization: string; 
   bio?: string;
-  profilePictureUrl?: string; // Kept optional in type, but removed from usage
+  // profilePictureUrl?: string; // Kept optional in type, but removed from usage
   joinDate: string; 
 }
 

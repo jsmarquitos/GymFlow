@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home, Award, CalendarDays, Mail, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home, Award, CalendarDays, Mail, Phone, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
@@ -130,6 +130,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
             <TableHead>Jerarquía</TableHead>
             <TableHead>Apellido y Nombre</TableHead>
             <TableHead>DNI</TableHead>
+            <TableHead>Teléfono</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Plan Actual</TableHead>
             <TableHead>Relación Familiar</TableHead>
@@ -161,6 +162,12 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
                 <div className="flex items-center">
                   <IdCard className="mr-1 h-3 w-3 text-muted-foreground"/> 
                   {member.dni || "-"}
+                </div>
+              </TableCell>
+              <TableCell className="text-xs">
+                <div className="flex items-center">
+                  <Phone className="mr-1 h-3 w-3 text-muted-foreground"/> 
+                  {member.phone || "-"}
                 </div>
               </TableCell>
               <TableCell className="text-xs">

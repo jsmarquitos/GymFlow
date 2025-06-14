@@ -81,6 +81,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: FAMILY_PLAN_ID, 
     dni: "12345678",
+    phone: "111-222-3333",
     hierarchyId: "h_intermediate",
     primaryMemberId: null,
   },
@@ -92,6 +93,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: null, 
     dni: "87654321",
+    phone: "444-555-6666",
     hierarchyId: "h_beginner",
     primaryMemberId: "member_001", 
   },
@@ -103,6 +105,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: null,
     dni: "87654322",
+    phone: "777-888-9999",
     hierarchyId: "h_beginner",
     primaryMemberId: "member_001", 
   },
@@ -114,6 +117,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Inactivo",
     subscriptionPlanId: null,
     dni: "11223344",
+    phone: "123-456-7890",
     hierarchyId: "h_default",
     primaryMemberId: null,
   },
@@ -125,6 +129,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Suspendido",
     subscriptionPlanId: "plan_basic_mensual",
     dni: "44332211",
+    phone: "", // Empty phone
     hierarchyId: "h_advanced",
     primaryMemberId: null,
   },
@@ -136,6 +141,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_premium_mensual",
     dni: "10101010",
+    phone: "234-567-8901",
     hierarchyId: "h_intermediate",
     primaryMemberId: null,
   },
@@ -147,6 +153,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_basic_mensual",
     dni: "20202020",
+    phone: "345-678-9012",
     hierarchyId: "h_beginner",
     primaryMemberId: null,
   },
@@ -158,6 +165,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: "plan_basic_mensual",
     dni: "30303030",
+    phone: "456-789-0123",
     hierarchyId: "h_beginner",
     primaryMemberId: null,
   },
@@ -169,6 +177,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Activo",
     subscriptionPlanId: VIP_PLAN_ID,
     dni: "99999999",
+    phone: "567-890-1234",
     hierarchyId: "h_advanced",
     primaryMemberId: null,
   },
@@ -364,7 +373,6 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "ana.e@gymflow.com",
     specialization: "Yoga, Pilates, Funcional",
     bio: "Instructora certificada con más de 10 años de experiencia ayudando a personas a alcanzar sus metas de bienestar.",
-    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2020-03-10",
   },
   {
@@ -373,7 +381,6 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "luis.c@gymflow.com",
     specialization: "Entrenamiento de Fuerza, Halterofilia",
     bio: "Apasionado por el levantamiento de pesas y el desarrollo de la fuerza máxima. Programas personalizados.",
-    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2022-08-01",
   },
   {
@@ -381,7 +388,7 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     name: "Sofia Trainer",
     email: "sofia.t@gymflow.com",
     specialization: "HIIT, Cardio, Preparación Física General",
-    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2023-01-15",
   },
 ];
+

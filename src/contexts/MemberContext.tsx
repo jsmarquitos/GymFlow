@@ -45,15 +45,20 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         console.log('Colección de miembros vacía (MemberContext), poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_ADMIN_MEMBERS.forEach(member => {
-          const memberData = { ...member, primaryMemberId: member.primaryMemberId || null };
+          const memberData = { ...member, primaryMemberId: member.primaryMemberId || null, phone: member.phone || null };
           const docRef = doc(db, MEMBERS_COLLECTION, member.id || uuidv4());
           batch.set(docRef, memberData);
         });
         await batch.commit();
-        setMembers(MOCK_ADMIN_MEMBERS.map(m => ({...m, primaryMemberId: m.primaryMemberId || null})).sort((a,b) => a.name.localeCompare(b.name)));
+        setMembers(MOCK_ADMIN_MEMBERS.map(m => ({...m, primaryMemberId: m.primaryMemberId || null, phone: m.phone || null})).sort((a,b) => a.name.localeCompare(b.name)));
       } else {
         const allDocsSnapshot = await getDocs(membersCollectionRef);
-        const fetchedMembers = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), primaryMemberId: doc.data().primaryMemberId || null } as AdminMember));
+        const fetchedMembers = allDocsSnapshot.docs.map(doc => ({ 
+            id: doc.id, 
+            ...doc.data(), 
+            primaryMemberId: doc.data().primaryMemberId || null,
+            phone: doc.data().phone || null 
+        } as AdminMember));
         setMembers(fetchedMembers.sort((a,b) => a.name.localeCompare(b.name)));
       }
     } catch (error) {
@@ -82,7 +87,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>): Promise<AdminMember | undefined> => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return undefined; }
     try {
-      const memberToAdd = { ...newMemberData, primaryMemberId: newMemberData.primaryMemberId || null };
+      const memberToAdd = { 
+        ...newMemberData, 
+        primaryMemberId: newMemberData.primaryMemberId || null,
+        phone: newMemberData.phone || null 
+      };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
       const addedMember = { ...memberToAdd, id: docRef.id };
       setMembers(prevMembers => [...prevMembers, addedMember].sort((a,b) => a.name.localeCompare(b.name)));
@@ -96,7 +105,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const updateMember = useCallback(async (updatedMemberData: AdminMember) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
-      const memberToUpdate = { ...updatedMemberData, primaryMemberId: updatedMemberData.primaryMemberId || null };
+      const memberToUpdate = { 
+        ...updatedMemberData, 
+        primaryMemberId: updatedMemberData.primaryMemberId || null,
+        phone: updatedMemberData.phone || null
+      };
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberToUpdate.id);
       await updateDoc(memberDocRef, memberToUpdate);
       setMembers(prevMembers => prevMembers.map(m => m.id === memberToUpdate.id ? memberToUpdate : m).sort((a,b) => a.name.localeCompare(b.name)));
@@ -145,5 +158,3 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     </MemberContext.Provider>
   );
 }
-
-    

@@ -30,6 +30,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   dni: z.string({ required_error: "El DNI es requerido." })
         .regex(/^\d+$/, "El DNI solo debe contener números.")
         .length(8, "El DNI debe tener exactamente 8 dígitos."),
+  phone: z.string().max(30, "El teléfono no puede exceder los 30 caracteres.").optional().or(z.literal('')),
   email: z.string().email("Formato de email inválido."),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
@@ -126,6 +127,7 @@ export function MemberFormDialog({
       hierarchyId: null,
       name: "",
       dni: "",
+      phone: "",
       email: "",
       status: "Activo",
       subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE,
@@ -149,6 +151,7 @@ export function MemberFormDialog({
           hierarchyId: member.hierarchyId || null,
           name: member.name,
           dni: member.dni || "",
+          phone: member.phone || "",
           email: member.email,
           status: member.status,
           subscriptionPlanId: formSubscriptionPlanId,
@@ -160,6 +163,7 @@ export function MemberFormDialog({
           hierarchyId: null,
           name: "",
           dni: "",
+          phone: "",
           email: "",
           status: "Activo",
           subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE,
@@ -183,6 +187,7 @@ export function MemberFormDialog({
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
       hierarchyId: actualHierarchyId,
+      phone: data.phone || "",
     };
 
     if (member) {
@@ -278,6 +283,19 @@ export function MemberFormDialog({
                       <FormLabel>DNI (8 dígitos, único)</FormLabel>
                       <FormControl>
                         <Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="phone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Teléfono (Opcional)</FormLabel>
+                      <FormControl>
+                        <Input type="tel" placeholder="Ej: 1122334455" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
