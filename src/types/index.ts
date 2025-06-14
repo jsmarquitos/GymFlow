@@ -91,7 +91,7 @@ export interface Instructor {
   email: string;
   specialization: string; 
   bio?: string;
-  profilePictureUrl?: string;
+  profilePictureUrl?: string; // Kept optional in type, but removed from usage
   joinDate: string; 
 }
 

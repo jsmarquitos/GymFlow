@@ -26,8 +26,7 @@ const instructorFormSchema = z.object({
   specialization: z.string().min(3, "La especialización es requerida.").max(150),
   bio: z.string().max(500, "La biografía no puede exceder los 500 caracteres.").optional(),
   joinDate: z.date({ required_error: "La fecha de ingreso es requerida."}),
-  profilePictureUrl: z.string().url("Debe ser una URL válida.").optional().or(z.literal('')),
-  // profilePictureHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(), // Removed AI hint
+  // profilePictureUrl field removed from schema
 });
 
 type InstructorFormValues = z.infer<typeof instructorFormSchema>;
@@ -36,7 +35,7 @@ interface InstructorFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   instructor: Instructor | null;
-  onSubmit: (data: Instructor | Omit<Instructor, 'id'>) => void;
+  onSubmit: (data: Instructor | Omit<Instructor, 'id' | 'profilePictureUrl'>) => void; // Adjusted onSubmit type
 }
 
 export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmit }: InstructorFormDialogProps) {
@@ -51,8 +50,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
       specialization: "",
       bio: "",
       joinDate: defaultJoinDate,
-      profilePictureUrl: "",
-      // profilePictureHint: "persona retrato", // Removed AI hint
+      // profilePictureUrl: "", // Removed
     },
   });
 
@@ -65,8 +63,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           specialization: instructor.specialization,
           bio: instructor.bio || "",
           joinDate: instructor.joinDate ? parseISO(instructor.joinDate) : defaultJoinDate,
-          profilePictureUrl: instructor.profilePictureUrl || "",
-          // profilePictureHint: instructor.profilePictureHint || "persona retrato", // Removed AI hint
+          // profilePictureUrl: instructor.profilePictureUrl || "", // Removed
         });
       } else {
         form.reset({
@@ -75,8 +72,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           specialization: "",
           bio: "",
           joinDate: defaultJoinDate,
-          profilePictureUrl: "",
-          // profilePictureHint: "persona retrato", // Removed AI hint
+          // profilePictureUrl: "", // Removed
         });
       }
     }
@@ -86,11 +82,20 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
     const submissionData = {
       ...data,
       joinDate: format(data.joinDate, "yyyy-MM-dd"),
+      // profilePictureUrl is no longer part of 'data'
     };
+
+    // Ensure profilePictureUrl is explicitly handled or removed if present in 'instructor'
+    const finalSubmissionData: any = {...submissionData}; 
+    delete finalSubmissionData.profilePictureUrl;
+
+
     if (instructor) {
-      onSubmit({ ...instructor, ...submissionData });
+      const updatedInstructor = { ...instructor, ...finalSubmissionData };
+      delete updatedInstructor.profilePictureUrl; // Ensure it's removed from existing instructor object
+      onSubmit(updatedInstructor);
     } else {
-      onSubmit(submissionData);
+      onSubmit(finalSubmissionData);
     }
     onOpenChange(false);
   };
@@ -192,32 +197,7 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="profilePictureUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>URL Foto de Perfil (Opcional)</FormLabel>
-                      <FormControl><Input placeholder="https://placehold.co/100x100.png" {...field} /></FormControl>
-                      <FormDescription>URL de una imagen para el perfil del instructor.</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                {/* Removed profilePictureHint field
-                <FormField
-                  control={form.control}
-                  name="profilePictureHint"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Pista para IA de Foto (Opcional)</FormLabel>
-                      <FormControl><Input placeholder="Ej: entrenador sonriendo" {...field} /></FormControl>
-                      <FormDescription>Palabras clave para la imagen (máx. 2 palabras).</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                */}
+                {/* profilePictureUrl and profilePictureHint fields removed from form */}
               </div>
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">

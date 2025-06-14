@@ -364,7 +364,7 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "ana.e@gymflow.com",
     specialization: "Yoga, Pilates, Funcional",
     bio: "Instructora certificada con más de 10 años de experiencia ayudando a personas a alcanzar sus metas de bienestar.",
-    profilePictureUrl: "https://placehold.co/100x100.png",
+    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2020-03-10",
   },
   {
@@ -373,7 +373,7 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "luis.c@gymflow.com",
     specialization: "Entrenamiento de Fuerza, Halterofilia",
     bio: "Apasionado por el levantamiento de pesas y el desarrollo de la fuerza máxima. Programas personalizados.",
-    profilePictureUrl: "https://placehold.co/100x100.png",
+    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2022-08-01",
   },
   {
@@ -381,7 +381,7 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     name: "Sofia Trainer",
     email: "sofia.t@gymflow.com",
     specialization: "HIIT, Cardio, Preparación Física General",
-    profilePictureUrl: "https://placehold.co/100x100.png",
+    // profilePictureUrl: "https://placehold.co/100x100.png", // Removed
     joinDate: "2023-01-15",
   },
 ];

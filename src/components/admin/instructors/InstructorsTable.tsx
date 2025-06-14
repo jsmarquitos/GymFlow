@@ -1,12 +1,11 @@
 
 "use client";
 
-import Image from "next/image";
 import type { Instructor } from "@/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCaption } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, UserCircle, Mail, BrainCircuit, CalendarDays } from "lucide-react";
+import { Edit, Trash2, MoreHorizontal, Mail, BrainCircuit, CalendarDays } from "lucide-react";
 import { formatDate } from "@/lib/constants";
 
 interface InstructorsTableProps {
@@ -26,7 +25,7 @@ export function InstructorsTable({ instructors, onEdit, onDelete }: InstructorsT
         <TableCaption>Lista de instructores registrados en el sistema.</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[80px]">Avatar</TableHead>
+            {/* Avatar column removed */}
             <TableHead>Nombre</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Especialización</TableHead>
@@ -37,21 +36,7 @@ export function InstructorsTable({ instructors, onEdit, onDelete }: InstructorsT
         <TableBody>
           {instructors.map((instructor) => (
             <TableRow key={instructor.id}>
-              <TableCell>
-                <div className="relative w-10 h-10 rounded-full overflow-hidden border">
-                  {instructor.profilePictureUrl ? (
-                     <Image
-                        src={instructor.profilePictureUrl}
-                        alt={instructor.name}
-                        layout="fill"
-                        objectFit="cover"
-                        // data-ai-hint={instructor.profilePictureHint || "persona retrato"} // Removed AI hint
-                      />
-                  ) : (
-                    <UserCircle className="w-full h-full text-muted-foreground" />
-                  )}
-                </div>
-              </TableCell>
+              {/* Avatar cell removed */}
               <TableCell className="font-medium">{instructor.name}</TableCell>
               <TableCell>
                 <div className="flex items-center text-xs">
