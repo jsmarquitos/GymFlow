@@ -39,6 +39,8 @@ export default function RootLayout({
   if (!mounted) {
     // This block runs on the server and initial client render (before useEffect)
     // It renders a minimal structure to ensure server and client initial HTML match, avoiding hydration errors.
+    // Header and Footer are NOT rendered here.
+    // <main> tag uses a static, path-agnostic class.
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
@@ -61,8 +63,7 @@ export default function RootLayout({
                             disableTransitionOnChange
                           >
                             <div className="flex flex-col min-h-screen">
-                              {/* Header and Footer are NOT rendered here to match initial client render */}
-                              <main className="flex-grow"> {/* Static, path-agnostic class */}
+                              <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
                                 {children}
                               </main>
                             </div>
@@ -82,9 +83,6 @@ export default function RootLayout({
   }
 
   // This part runs ONLY ON THE CLIENT after 'mounted' is true
-  const defaultMainContainerClasses = "container mx-auto px-4 py-8";
-  const defaultMainAnimationClass = "animate-fadeInPage";
-
   const isAdminPathClient = pathname.startsWith('/admin');
   const isCheckinPathClient = pathname === '/checkin';
 
@@ -92,12 +90,15 @@ export default function RootLayout({
   const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
   // Client-side calculation for <main> tag classes
+  const defaultMainContainerClasses = "container mx-auto px-4 py-8";
+  const defaultMainAnimationClass = "animate-fadeInPage";
+
   const clientResolvedMainClasses = cn(
     "flex-grow", // Base class
     !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
-    isCheckinPathClient ? "px-0 py-0 max-w-full" :
-    isAdminPathClient ? "p-0" :
-    defaultMainContainerClasses
+    isCheckinPathClient ? "px-0 py-0 max-w-full" : // Specific classes for /checkin
+    isAdminPathClient ? "p-0" : // Specific classes for /admin/*
+    defaultMainContainerClasses // Default classes for other pages
   );
 
   return (
@@ -123,12 +124,12 @@ export default function RootLayout({
                         >
                           <div className="flex flex-col min-h-screen">
                             {/* Header is rendered client-side based on showHeaderFooterClient */}
-                            {showHeaderFooterClient && <Header />}
+                            {showHeaderFooterClient ? <Header /> : null}
                             <main className={clientResolvedMainClasses}>
                               {children}
                             </main>
                             {/* Footer is rendered client-side based on showHeaderFooterClient */}
-                            {showHeaderFooterClient && <Footer />}
+                            {showHeaderFooterClient ? <Footer /> : null}
                           </div>
                           <Toaster />
                         </ThemeProvider>
