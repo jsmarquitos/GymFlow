@@ -18,6 +18,7 @@ import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
+import { Loader2 } from 'lucide-react'; // Import Loader2
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -37,52 +38,54 @@ export default function RootLayout({
     setMounted(true);
   }, []);
 
-  let bodyContent;
-
   if (!mounted) {
-    // This bodyContent is rendered on the server and on the initial client render.
-    // It must be simple and not use pathname-dependent logic for its structure.
-    // Header and Footer are NOT rendered here to prevent hydration mismatches.
-    bodyContent = (
-      <div className="flex flex-col min-h-screen">
-        <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
-          {children}
-        </main>
-      </div>
-    );
-  } else {
-    // This block runs ONLY ON THE CLIENT, after 'mounted' is true.
-    // It's safe to use client-side hooks like usePathname here for conditional rendering.
-    const isAdminPathClient = pathname.startsWith('/admin');
-    const isCheckinPathClient = pathname === '/checkin';
-    
-    const showMainHeaderClient = !isCheckinPathClient; // Header is hidden ONLY on checkin page
-    const showFooterClient = !isCheckinPathClient && !isAdminPathClient; // Footer hidden on checkin and admin pages
-
-    // Define default classes for the main content area (used for non-admin/non-checkin pages)
-    const defaultMainContainerClasses = "container mx-auto px-4 pb-8"; 
-    const defaultMainAnimationClass = "animate-fadeInPage";
-
-    // Determine the classes for the <main> tag based on the current path on the client
-    const clientResolvedMainClasses = cn(
-      "flex-grow",
-      showMainHeaderClient && "pt-16", // Apply pt-16 only if the main header is shown
-      !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general public pages
-      isCheckinPathClient ? "px-0 pb-0 max-w-full" : // Specific classes for checkin page (no pt-16 as header is hidden)
-      isAdminPathClient ? "" : // Admin pages padding: AdminLayout applies its own, pt-16 is already applied globally if header shown
-      defaultMainContainerClasses // Default container classes for other general public pages
-    );
-
-    bodyContent = (
-      <div className="flex flex-col min-h-screen">
-        {showMainHeaderClient ? <Header /> : null} {/* Conditionally render Header */}
-        <main className={clientResolvedMainClasses}>
-          {children}
-        </main>
-        {showFooterClient ? <Footer /> : null}
-      </div>
+    // Preloader a pantalla completa para SSR y el primer render del cliente antes del useEffect
+    return (
+      <html lang="es" suppressHydrationWarning>
+        <head>
+          <title>GymFlow</title>
+          <meta name="description" content="Sistema Completo de Gestión de Gimnasios" />
+          {/* favicon.ico y otros metadatos se manejarían aquí o a través de metadata API si es necesario */}
+        </head>
+        <body className={cn("min-h-screen bg-background font-sans antialiased", poppins.variable)}>
+          <div className="fixed inset-0 flex flex-col justify-center items-center bg-background z-[9999]">
+            <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
+            <p className="text-xl text-primary font-semibold">Cargando GymFlow...</p>
+          </div>
+        </body>
+      </html>
     );
   }
+
+  // CUANDO mounted ES TRUE (solo en el cliente después del primer render)
+  // Se renderiza el layout completo con todos los providers y el contenido real.
+  const isAdminPathClient = pathname.startsWith('/admin');
+  const isCheckinPathClient = pathname === '/checkin';
+  
+  const showMainHeaderClient = !isCheckinPathClient; // Header oculto SOLO en checkin
+  const showFooterClient = !isCheckinPathClient && !isAdminPathClient; // Footer oculto en checkin y admin
+
+  const defaultMainContainerClasses = "container mx-auto px-4 pb-8"; 
+  const defaultMainAnimationClass = "animate-fadeInPage";
+
+  const clientResolvedMainClasses = cn(
+    "flex-grow",
+    showMainHeaderClient && "pt-16",
+    !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass,
+    isCheckinPathClient ? "px-0 pb-0 max-w-full" :
+    isAdminPathClient ? "" :
+    defaultMainContainerClasses
+  );
+
+  const bodyContent = (
+    <div className="flex flex-col min-h-screen">
+      {showMainHeaderClient ? <Header /> : null}
+      <main className={clientResolvedMainClasses}>
+        {children}
+      </main>
+      {showFooterClient ? <Footer /> : null}
+    </div>
+  );
 
   return (
     <html lang="es" suppressHydrationWarning>
