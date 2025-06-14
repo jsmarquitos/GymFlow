@@ -7,7 +7,7 @@ export default function AdminAttendancePage() {
       <div>
         <h2 className="text-2xl font-semibold text-foreground">Registro de Asistencias (Check-ins)</h2>
         <p className="text-sm text-muted-foreground">
-          Aquí se muestran los últimos eventos de check-in registrados en el sistema. Para el análisis de ocupación, visita la sección "Ocupación".
+          Aquí se muestran los últimos eventos de check-in registrados en el sistema. Utiliza el buscador para filtrar los registros.
         </p>
       </div>
       <AttendanceLogClient />
