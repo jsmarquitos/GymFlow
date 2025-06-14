@@ -24,7 +24,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
 
   const getPlanBadge = (planId: string | null, isPrimaryMemberWithFamilyPlan: boolean) => {
     if (!planId && isPrimaryMemberWithFamilyPlan) {
-       const familyPlan = availablePlans.find(p => p.isFamilyPlan === true); // Attempt to find any family plan
+       const familyPlan = availablePlans.find(p => p.isFamilyPlan === true); 
         if (familyPlan) {
             return <Badge variant="default" className="text-xs bg-blue-500/80 text-white hover:bg-blue-500/70">{familyPlan.name}</Badge>;
         }
@@ -40,7 +40,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     if (plan.id === VIP_PLAN_ID) {
       badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-yellow-500/80 text-black hover:bg-yellow-500/70");
-    } else if (plan.isFamilyPlan) { // Check if the plan itself is a family plan
+    } else if (plan.isFamilyPlan) { 
       badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-blue-500/80 text-white hover:bg-blue-500/70");
     }
@@ -76,7 +76,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
         classes = cn(classes, "bg-red-500/80 text-white hover:bg-red-500/70");
         break;
       default:
-        IconComponent = UserCircle; // Fallback icon
+        IconComponent = UserCircle; 
     }
 
     return (
@@ -127,10 +127,10 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
         <TableCaption>Lista de miembros registrados en el sistema.</TableCaption>
         <TableHeader>
           <TableRow>
+            <TableHead>Jerarquía</TableHead>
             <TableHead>Apellido y Nombre</TableHead>
             <TableHead>DNI</TableHead>
             <TableHead>Email</TableHead>
-            <TableHead>Jerarquía</TableHead>
             <TableHead>Plan Actual</TableHead>
             <TableHead>Relación Familiar</TableHead>
             <TableHead>Fecha de Ingreso</TableHead>
@@ -143,6 +143,12 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
             const isPrimaryMemberWithFamilyPlan = !!(availablePlans.find(p => p.id === member.subscriptionPlanId)?.isFamilyPlan);
             return (
             <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
+              <TableCell className="text-xs">
+                <div className="flex items-center">
+                  <Award className="mr-1 h-3 w-3 text-muted-foreground"/>
+                  {getHierarchyName(member.hierarchyId)}
+                </div>
+              </TableCell>
               <TableCell className="font-medium">
                 <div className="flex items-center">
                   {member.name}
@@ -162,12 +168,6 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
                   <Mail className="mr-1 h-3 w-3 text-muted-foreground"/>
                   {member.email}
                  </div>
-              </TableCell>
-              <TableCell className="text-xs">
-                <div className="flex items-center">
-                  <Award className="mr-1 h-3 w-3 text-muted-foreground"/>
-                  {getHierarchyName(member.hierarchyId)}
-                </div>
               </TableCell>
               <TableCell>{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
               <TableCell>{getRelationshipInfo(member)}</TableCell>
