@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react'; // Added useEffect
+import { useState, useEffect } from 'react';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,22 +22,21 @@ const loginFormSchema = z.object({
 type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export default function LoginPage() {
-  const { user, login, isLoading: authIsLoading } = useAuth(); // Added user from useAuth
+  const { user, login, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Redirect if user is already logged in
   useEffect(() => {
-    if (user) {
+    // Only attempt redirection if auth is not loading and user state is definitive
+    if (!authIsLoading && user) {
       if (user.role === 'admin') {
         router.replace('/admin/members');
       } else {
-        router.replace('/'); // Or to a member dashboard if you have one
+        router.replace('/');
       }
     }
-  }, [user, router]);
-
+  }, [user, authIsLoading, router]); // Added authIsLoading to dependency array
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
@@ -53,14 +52,14 @@ export default function LoginPage() {
     const result = await login(data.email, data.password);
     if (!result.success) {
       setFormError(result.message || 'Error al iniciar sesión. Verifica tus credenciales.');
-    } else {
-      // Redirection is handled by AuthContext or useEffect above
     }
+    // Redirection is handled by useEffect or AuthContext
     setIsSubmitting(false);
   };
 
-  // If user becomes available while on login page (e.g. due to rehydration or fast auth check), show loading
-  if (authIsLoading || user) {
+  // Step 1: If auth is still loading, always show the primary loader.
+  // This should be consistent between server and initial client render.
+  if (authIsLoading) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
@@ -69,6 +68,18 @@ export default function LoginPage() {
     );
   }
 
+  // Step 2: If auth is resolved and user exists, show a redirecting loader.
+  // The useEffect above will handle the actual redirection.
+  if (user) {
+    return (
+      <div className="flex flex-col justify-center items-center min-h-[calc(100vh-200px)]">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <p className="text-lg text-muted-foreground">Redirigiendo...</p>
+      </div>
+    );
+  }
+
+  // Step 3: If auth is resolved and no user, show the login form.
   return (
     <div className="flex justify-center items-center min-h-[calc(100vh-200px)] py-8">
       <Card className="w-full max-w-md shadow-xl">
@@ -91,7 +102,7 @@ export default function LoginPage() {
                 type="email"
                 placeholder="tu@correo.com"
                 {...form.register('email')}
-                disabled={isSubmitting || authIsLoading}
+                disabled={isSubmitting}
               />
               {form.formState.errors.email && (
                 <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
@@ -104,7 +115,7 @@ export default function LoginPage() {
                 type="password"
                 placeholder="••••••••"
                 {...form.register('password')}
-                disabled={isSubmitting || authIsLoading}
+                disabled={isSubmitting}
               />
               {form.formState.errors.password && (
                 <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
@@ -112,15 +123,10 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={isSubmitting || authIsLoading}>
-              {(isSubmitting || authIsLoading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Iniciar Sesión
             </Button>
-            {/* 
-            <p className="text-center text-xs text-muted-foreground">
-              (Sugerencia: admin@gymflow.com / contraseña_configurada_en_firebase)
-            </p> 
-            */}
           </CardFooter>
         </form>
       </Card>
