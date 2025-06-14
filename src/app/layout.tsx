@@ -31,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const [mounted, setMounted] = useState(false);
-  const pathname = usePathname(); // Moved usePathname to the top level
+  const pathname = usePathname(); // Called unconditionally at the top level
 
   useEffect(() => {
     setMounted(true);
@@ -40,11 +40,12 @@ export default function RootLayout({
   let bodyContent;
 
   if (!mounted) {
-    // This bodyContent is rendered on the server and on the initial client render
+    // This bodyContent is rendered on the server and on the initial client render.
     // It must be simple and not use pathname-dependent logic for its structure.
+    // Header and Footer are NOT rendered here to prevent hydration mismatches
+    // if their content or visibility depends on client-side state or path.
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        {/* Header and Footer are NOT rendered on server/initial client */}
         <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
           {children}
         </main>
@@ -52,33 +53,35 @@ export default function RootLayout({
     );
   } else {
     // This block runs ONLY ON THE CLIENT, after 'mounted' is true.
-    // `pathname` (from the unconditional usePathname() call) can be used here.
+    // It's safe to use client-side hooks like usePathname here for conditional rendering.
     const isAdminPathClient = pathname.startsWith('/admin');
     const isCheckinPathClient = pathname === '/checkin';
     
-    // Client-side calculation for showing Header and Footer
-    const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
+    // Footer visibility is conditional
+    const showFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
     // Define default classes for the main content area (used for non-admin/non-checkin pages)
-    const defaultMainContainerClasses = "container mx-auto px-4 py-8";
+    // Adjusted to pb-8 instead of py-8 because pt-16 will be applied globally for the sticky header.
+    const defaultMainContainerClasses = "container mx-auto px-4 pb-8"; 
     const defaultMainAnimationClass = "animate-fadeInPage";
 
     // Determine the classes for the <main> tag based on the current path on the client
+    // Always add pt-16 to account for the sticky Header.
     const clientResolvedMainClasses = cn(
-      "flex-grow", // Base class for main content area
+      "flex-grow pt-16", // Ensures content starts below the sticky Header
       !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general pages
-      isCheckinPathClient ? "px-0 py-0 max-w-full" : // Specific classes for checkin page
-      isAdminPathClient ? "p-0" : // Specific classes for admin pages
-      defaultMainContainerClasses // Default container classes for other general pages
+      isCheckinPathClient ? "px-0 pb-0 max-w-full" : // Specific classes for checkin page (pt-16 is already applied)
+      isAdminPathClient ? "" : // Admin pages get no additional padding/container classes from here (pt-16 is applied)
+      defaultMainContainerClasses // Default container classes for other general pages (pt-16 + container + px-4 + pb-8)
     );
 
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        {showHeaderFooterClient ? <Header /> : null}
+        <Header /> {/* Header is now always rendered when mounted */}
         <main className={clientResolvedMainClasses}>
           {children}
         </main>
-        {showHeaderFooterClient ? <Footer /> : null}
+        {showFooterClient ? <Footer /> : null}
       </div>
     );
   }
