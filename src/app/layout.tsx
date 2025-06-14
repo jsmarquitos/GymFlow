@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Poppins } from 'next/font/google';
@@ -87,6 +88,7 @@ export default function RootLayout({
   const isCheckinPathClient = pathname === '/checkin';
 
   // Client-side calculation for showing Header and Footer
+  // Header/Footer are shown if the path is NOT an admin path AND NOT the checkin path.
   const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
   // Client-side calculation for <main> tag classes
