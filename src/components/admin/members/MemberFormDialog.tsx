@@ -67,13 +67,27 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   // Validación de DNI único
   if (data.dni) {
     const dniExists = allMembers.some(
-      (m) => m.dni === data.dni && m.id !== currentMemberId // Excluir al miembro actual si se está editando
+      (m) => m.dni === data.dni && m.id !== currentMemberId 
     );
     if (dniExists) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Este DNI ya está registrado para otro miembro.",
         path: ["dni"],
+      });
+    }
+  }
+
+  // Validación de email único
+  if (data.email) {
+    const emailExists = allMembers.some(
+      (m) => m.email.toLowerCase() === data.email.toLowerCase() && m.id !== currentMemberId
+    );
+    if (emailExists) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Este correo electrónico ya está registrado para otro miembro.",
+        path: ["email"],
       });
     }
   }
@@ -200,14 +214,14 @@ export function MemberFormDialog({
           const canAcceptNewDependent = existingDependents.length < maxDependentsAllowed;
           if (canAcceptNewDependent) {
             itemIsDisabled = false;
-            itemLabelSuffix = `(${plan.name} - Familiar, ${existingDependents.length}/${maxDependentsAllowed} adher.)`;
+            itemLabelSuffix = `(Familiar, ${existingDependents.length}/${maxDependentsAllowed} adher.)`;
           } else {
             itemIsDisabled = true;
-            itemLabelSuffix = `(${plan.name} - Familiar, LÍMITE ALCANZADO ${existingDependents.length}/${maxDependentsAllowed})`;
+            itemLabelSuffix = `(Familiar, LÍMITE ALCANZADO ${existingDependents.length}/${maxDependentsAllowed})`;
           }
         } else if (plan && plan.isFamilyPlan === false) {
           itemIsDisabled = true;
-          itemLabelSuffix = `(${plan.name} - No es Familiar)`;
+          itemLabelSuffix = `(${plan.name} - No Familiar)`;
         } else { 
           itemIsDisabled = true;
           itemLabelSuffix = '(Sin Plan Familiar Asignado)';
@@ -274,7 +288,7 @@ export function MemberFormDialog({
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico</FormLabel>
+                      <FormLabel>Correo Electrónico (único)</FormLabel>
                       <FormControl>
                         <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
                       </FormControl>
@@ -481,7 +495,3 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
-
-    
-
-    
