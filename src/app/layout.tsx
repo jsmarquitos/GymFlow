@@ -30,7 +30,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const showHeaderFooter = pathname !== '/checkin';
+  const showHeaderFooter = pathname !== '/checkin' && !pathname.startsWith('/admin');
+  const isAdminPath = pathname.startsWith('/admin');
 
   return (
     <html lang="es" suppressHydrationWarning>
@@ -56,8 +57,10 @@ export default function RootLayout({
                           <div className="flex flex-col min-h-screen">
                             {showHeaderFooter && <Header />}
                             <main className={cn(
-                              "flex-grow container mx-auto px-4 py-8 animate-fadeInPage",
-                              !showHeaderFooter && "px-0 py-0 max-w-full"
+                              "flex-grow", // Base class
+                              !isAdminPath && "animate-fadeInPage", // Apply animation only if NOT admin path
+                              pathname === '/checkin' ? "px-0 py-0 max-w-full" : 
+                              isAdminPath ? "p-0" : "container mx-auto px-4 py-8" // Admin layout handles its own padding
                             )}>
                               {children}
                             </main>
