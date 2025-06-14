@@ -22,9 +22,9 @@ import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useGymSettings } from "@/hooks/useGymSettings";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
-const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__"; 
+const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
 
-const memberFormSchema = z.object({
+const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: string | null) => z.object({
   hierarchyId: z.string().nullable().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   dni: z.string({ required_error: "El DNI es requerido." })
@@ -63,9 +63,23 @@ const memberFormSchema = z.object({
       path: ["subscriptionPlanId"],
     });
   }
+
+  // Validación de DNI único
+  if (data.dni) {
+    const dniExists = allMembers.some(
+      (m) => m.dni === data.dni && m.id !== currentMemberId // Excluir al miembro actual si se está editando
+    );
+    if (dniExists) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Este DNI ya está registrado para otro miembro.",
+        path: ["dni"],
+      });
+    }
+  }
 });
 
-type MemberFormValues = z.infer<typeof memberFormSchema>;
+type MemberFormValues = z.infer<ReturnType<typeof createMemberFormSchema>>;
 
 interface MemberFormDialogProps {
   isOpen: boolean;
@@ -90,6 +104,7 @@ export function MemberFormDialog({
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
   const [titularSearch, setTitularSearch] = useState('');
 
+  const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
   const form = useForm<MemberFormValues>({
     resolver: zodResolver(memberFormSchema),
@@ -246,7 +261,7 @@ export function MemberFormDialog({
                   name="dni"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>DNI (8 dígitos)</FormLabel>
+                      <FormLabel>DNI (8 dígitos, único)</FormLabel>
                       <FormControl>
                         <Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} />
                       </FormControl>
@@ -466,5 +481,7 @@ export function MemberFormDialog({
     </Dialog>
   );
 }
+
+    
 
     
