@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
@@ -48,10 +48,13 @@ interface PaymentFormDialogProps {
   paymentItem: PaymentRecord | null;
   members: AdminMember[];
   onSubmit: (data: Omit<PaymentRecord, 'id' | 'memberName'> | PaymentRecord) => void;
+  initialMemberInfo?: { id: string; name: string } | null;
 }
 
-export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit }: PaymentFormDialogProps) {
+export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit, initialMemberInfo }: PaymentFormDialogProps) {
   
+  const [memberSearchTerm, setMemberSearchTerm] = useState('');
+
   const initialDefaultValues = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -74,6 +77,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   useEffect(() => {
     if (isOpen) {
+      setMemberSearchTerm(''); // Reset search on open
       if (paymentItem) {
         form.reset({
           memberId: paymentItem.memberId,
@@ -86,10 +90,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
           notes: paymentItem.notes || "",
         });
       } else {
-        form.reset(initialDefaultValues);
+        // New payment
+        const defaultVals = { ...initialDefaultValues };
+        if (initialMemberInfo) { 
+          defaultVals.memberId = initialMemberInfo.id;
+        }
+        form.reset(defaultVals);
       }
     }
-  }, [paymentItem, isOpen, form, initialDefaultValues]); // form.reset changed to form
+  }, [paymentItem, isOpen, form, initialDefaultValues, initialMemberInfo]);
 
   const handleSubmit: SubmitHandler<PaymentFormValues> = (data) => {
     const submissionData = {
@@ -106,6 +115,16 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     }
     onOpenChange(false);
   };
+  
+  const filteredMembers = useMemo(() => {
+    if (!memberSearchTerm) return members;
+    return members.filter(
+      (member) =>
+        member.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
+        (member.dni && member.dni.includes(memberSearchTerm))
+    );
+  }, [members, memberSearchTerm]);
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -122,9 +141,9 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
               control={form.control}
               name="memberId"
               render={({ field }) => (
-                <FormItem> {/* Removed flex flex-col */}
+                <FormItem> 
                   <FormLabel>Miembro</FormLabel>
-                  <Popover>
+                  <Popover onOpenChange={() => setMemberSearchTerm('')}>
                     <PopoverTrigger asChild>
                       <FormControl>
                         <Button
@@ -146,29 +165,43 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                     </PopoverTrigger>
                     <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                       <Command>
-                        <CommandInput placeholder="Buscar miembro..." />
-                        <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
-                        <CommandGroup>
-                          {members.map((member) => (
-                            <CommandItem
-                              value={member.id} 
-                              key={member.id}
-                              onSelect={(currentValue) => { 
-                                field.onChange(currentValue);
-                              }}
-                            >
-                              <Check
-                                className={cn(
-                                  "mr-2 h-4 w-4",
-                                  member.id === field.value
-                                    ? "opacity-100"
-                                    : "opacity-0"
-                                )}
-                              />
-                              {member.name} ({member.email})
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
+                        <CommandInput 
+                          placeholder="Buscar miembro por nombre o DNI..." 
+                          value={memberSearchTerm}
+                          onValueChange={setMemberSearchTerm}
+                        />
+                         <CommandList>
+                          {memberSearchTerm.trim() === '' ? (
+                             <div className="py-6 text-center text-sm text-muted-foreground">
+                                Escribe para buscar un miembro.
+                              </div>
+                          ) : (
+                            <>
+                              <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
+                              <CommandGroup>
+                                {filteredMembers.map((member) => (
+                                  <CommandItem
+                                    value={member.id} 
+                                    key={member.id}
+                                    onSelect={(currentValue) => { 
+                                      field.onChange(currentValue);
+                                    }}
+                                  >
+                                    <Check
+                                      className={cn(
+                                        "mr-2 h-4 w-4",
+                                        member.id === field.value
+                                          ? "opacity-100"
+                                          : "opacity-0"
+                                      )}
+                                    />
+                                    {member.name} (DNI: {member.dni || 'N/A'})
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </>
+                          )}
+                        </CommandList>
                       </Command>
                     </PopoverContent>
                   </Popover>
@@ -182,7 +215,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 control={form.control}
                 name="paymentDate"
                 render={({ field }) => (
-                  <FormItem> {/* Removed flex flex-col */}
+                  <FormItem> 
                     <FormLabel>Fecha de Pago</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
@@ -284,7 +317,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   control={form.control}
                   name="coveredPeriodStart"
                   render={({ field }) => (
-                    <FormItem> {/* Removed flex flex-col */}
+                    <FormItem> 
                       <FormLabel>Fecha de Inicio</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -307,7 +340,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   control={form.control}
                   name="coveredPeriodEnd"
                   render={({ field }) => (
-                    <FormItem> {/* Removed flex flex-col */}
+                    <FormItem> 
                       <FormLabel>Fecha de Fin</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>

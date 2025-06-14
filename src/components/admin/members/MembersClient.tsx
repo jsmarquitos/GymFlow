@@ -13,6 +13,17 @@ import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useMembers } from "@/hooks/useMembers"; 
 import { useToast } from "@/hooks/use-toast";
 import { useGymSettings } from "@/hooks/useGymSettings";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useRouter } from "next/navigation";
 
 
 export function MembersClient() {
@@ -21,14 +32,19 @@ export function MembersClient() {
   const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [paymentPromptMember, setPaymentPromptMember] = useState<AdminMember | null>(null);
   
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
-    await addMember(memberData);
+    const addedMember = await addMember(memberData);
     toast({ title: "Miembro Añadido", description: `El miembro "${memberData.name}" ha sido creado.` });
+    if (addedMember && !addedMember.primaryMemberId) {
+      setPaymentPromptMember(addedMember);
+    }
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
@@ -65,6 +81,17 @@ export function MembersClient() {
       (member.dni && member.dni.includes(lowercasedFilter))
     );
   }, [members, searchTerm]);
+
+  const handlePaymentPromptConfirm = () => {
+    if (paymentPromptMember) {
+      router.push(`/admin/payments?newPaymentForMemberId=${paymentPromptMember.id}&newPaymentForMemberName=${encodeURIComponent(paymentPromptMember.name)}`);
+    }
+    setPaymentPromptMember(null);
+  };
+
+  const handlePaymentPromptCancel = () => {
+    setPaymentPromptMember(null);
+  };
 
   if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
@@ -104,10 +131,29 @@ export function MembersClient() {
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
         member={editingMember}
-        availablePlans={availablePlans} // This prop is used by MemberFormDialog
+        availablePlans={availablePlans} 
         availableHierarchies={hierarchyLevels}
         onSubmit={editingMember ? handleUpdateMemberSubmit : handleAddMemberSubmit}
       />
+      {paymentPromptMember && (
+        <AlertDialog open={!!paymentPromptMember} onOpenChange={(isOpen) => !isOpen && setPaymentPromptMember(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Registrar Pago</AlertDialogTitle>
+              <AlertDialogDescription>
+                ¿Desea registrar un pago ahora para el miembro "{paymentPromptMember.name}"?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={handlePaymentPromptCancel}>No, Más Tarde</AlertDialogCancel>
+              <AlertDialogAction onClick={handlePaymentPromptConfirm}>
+                Sí, Registrar Pago
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
+

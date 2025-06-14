@@ -1,12 +1,12 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
-import type { PaymentRecord, PaymentMethod, PaymentStatus } from "@/types";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import type { PaymentRecord, PaymentMethod, PaymentStatus, AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Search, CalendarIcon, Download, FileText, FileSpreadsheet, Loader2 } from "lucide-react"; // Added Loader2
+import { PlusCircle, Search, CalendarIcon, Download, FileText, FileSpreadsheet, Loader2 } from "lucide-react"; 
 import { PaymentsTable } from "./PaymentsTable";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 import {
@@ -26,8 +26,9 @@ import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
-import { usePayments } from "@/hooks/usePayments"; // Import usePayments
-import { useMembers } from "@/hooks/useMembers";   // Import useMembers
+import { usePayments } from "@/hooks/usePayments"; 
+import { useMembers } from "@/hooks/useMembers";   
+import { useRouter, useSearchParams } from "next/navigation";
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -49,10 +50,13 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const { payments, addPayment, updatePayment, deletePayment: deletePaymentFromContext, isLoading: isLoadingPayments } = usePayments();
   const { members, isLoading: isLoadingMembers, getMemberById } = useMembers();
   const { toast } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRecord | null>(null);
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
+  const [initialMemberForForm, setInitialMemberForForm] = useState<{ id: string; name: string } | null>(null);
 
   const [filterMemberName, setFilterMemberName] = useState("");
   const [filterPaymentMethod, setFilterPaymentMethod] = useState<PaymentMethod | "all">("all");
@@ -60,6 +64,29 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
   const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
+
+  const openFormForAdd = useCallback((prefillMember?: { id: string; name: string }) => {
+    setEditingPayment(null);
+    setInitialMemberForForm(prefillMember || null);
+    setIsFormOpen(true);
+  }, []); // Dependencies: setEditingPayment, setInitialMemberForForm, setIsFormOpen (which are stable via useState)
+
+  useEffect(() => {
+    const memberIdQuery = searchParams.get('newPaymentForMemberId');
+    const memberNameQuery = searchParams.get('newPaymentForMemberName');
+    if (memberIdQuery && memberNameQuery) {
+      openFormForAdd({ id: memberIdQuery, name: decodeURIComponent(memberNameQuery) });
+      // Clean URL params after processing
+      const newPath = pathnameWithoutParams(window.location.pathname);
+      router.replace(newPath, undefined, { shallow: true });
+    }
+  }, [searchParams, router, openFormForAdd]);
+
+  // Helper function to get pathname without query params
+  const pathnameWithoutParams = (fullPath: string) => {
+    return fullPath.split('?')[0];
+  };
+
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
@@ -94,11 +121,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   const openFormForEdit = (paymentItem: PaymentRecord) => {
     setEditingPayment(paymentItem);
-    setIsFormOpen(true);
-  };
-
-  const openFormForAdd = () => {
-    setEditingPayment(null);
+    setInitialMemberForForm(null); // Clear prefill if editing
     setIsFormOpen(true);
   };
   
@@ -212,7 +235,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={openFormForAdd} className="w-full lg:w-auto mt-4 lg:mt-0">
+        <Button onClick={() => openFormForAdd()} className="w-full lg:w-auto mt-4 lg:mt-0">
           <PlusCircle className="mr-2 h-4 w-4" /> Añadir Pago
         </Button>
       </div>
@@ -251,7 +274,14 @@ export function PaymentsClient({}: PaymentsClientProps) {
       
       <PaymentsTable payments={filteredPayments} onEdit={openFormForEdit} onDelete={openDeleteConfirm} />
 
-      <PaymentFormDialog isOpen={isFormOpen} onOpenChange={setIsFormOpen} paymentItem={editingPayment} members={members} onSubmit={editingPayment ? handleUpdatePaymentSubmit : handleAddPaymentSubmit} />
+      <PaymentFormDialog 
+        isOpen={isFormOpen} 
+        onOpenChange={setIsFormOpen} 
+        paymentItem={editingPayment} 
+        members={members} 
+        onSubmit={editingPayment ? handleUpdatePaymentSubmit : handleAddPaymentSubmit}
+        initialMemberInfo={initialMemberForForm} 
+      />
 
       <AlertDialog open={!!deletingPaymentId} onOpenChange={(isOpen) => !isOpen && setDeletingPaymentId(null)}>
         <AlertDialogContent>
@@ -262,3 +292,4 @@ export function PaymentsClient({}: PaymentsClientProps) {
     </div>
   );
 }
+

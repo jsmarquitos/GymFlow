@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 
 interface MemberContextType {
   members: AdminMember[];
-  addMember: (newMember: Omit<AdminMember, 'id'>) => Promise<void>;
+  addMember: (newMember: Omit<AdminMember, 'id'>) => Promise<AdminMember | undefined>;
   updateMember: (updatedMember: AdminMember) => Promise<void>;
   deleteMember: (memberId: string) => Promise<void>;
   isLoading: boolean;
@@ -79,14 +79,17 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     }
   }, [user, authIsLoading, fetchMembers]); 
 
-  const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>) => {
-    if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
+  const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>): Promise<AdminMember | undefined> => {
+    if (!db) { console.error("Firestore no inicializado (MemberContext)."); return undefined; }
     try {
       const memberToAdd = { ...newMemberData, primaryMemberId: newMemberData.primaryMemberId || null };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
-      setMembers(prevMembers => [...prevMembers, { ...memberToAdd, id: docRef.id }].sort((a,b) => a.name.localeCompare(b.name)));
+      const addedMember = { ...memberToAdd, id: docRef.id };
+      setMembers(prevMembers => [...prevMembers, addedMember].sort((a,b) => a.name.localeCompare(b.name)));
+      return addedMember; 
     } catch (error) {
       console.error("Error al añadir miembro a Firestore (MemberContext):", error);
+      return undefined;
     }
   }, []);
 
