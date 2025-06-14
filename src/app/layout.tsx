@@ -18,7 +18,7 @@ import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { Loader2 } from 'lucide-react'; // Import Loader2
+import { Loader2 } from 'lucide-react'; 
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -32,20 +32,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const [mounted, setMounted] = useState(false);
-  const pathname = usePathname(); // Called unconditionally at the top level
+  const pathname = usePathname(); 
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   if (!mounted) {
-    // Preloader a pantalla completa para SSR y el primer render del cliente antes del useEffect
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
           <title>GymFlow</title>
           <meta name="description" content="Sistema Completo de Gestión de Gimnasios" />
-          {/* favicon.ico y otros metadatos se manejarían aquí o a través de metadata API si es necesario */}
+          <meta name="robots" content="noindex, nofollow" />
         </head>
         <body className={cn("min-h-screen bg-background font-sans antialiased", poppins.variable)}>
           <div className="fixed inset-0 flex flex-col justify-center items-center bg-background z-[9999]">
@@ -57,23 +56,21 @@ export default function RootLayout({
     );
   }
 
-  // CUANDO mounted ES TRUE (solo en el cliente después del primer render)
-  // Se renderiza el layout completo con todos los providers y el contenido real.
   const isAdminPathClient = pathname.startsWith('/admin');
   const isCheckinPathClient = pathname === '/checkin';
   
-  const showMainHeaderClient = !isCheckinPathClient; // Header oculto SOLO en checkin
-  const showFooterClient = !isCheckinPathClient && !isAdminPathClient; // Footer oculto en checkin y admin
+  const showMainHeaderClient = !isCheckinPathClient; 
+  const showFooterClient = !isCheckinPathClient && !isAdminPathClient; 
 
   const defaultMainContainerClasses = "container mx-auto px-4 pb-8"; 
   const defaultMainAnimationClass = "animate-fadeInPage";
 
   const clientResolvedMainClasses = cn(
     "flex-grow",
-    showMainHeaderClient && "pt-16",
+    showMainHeaderClient && "pt-16", // Padding for main header
     !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass,
-    isCheckinPathClient ? "px-0 pb-0 max-w-full" :
-    isAdminPathClient ? "" :
+    isCheckinPathClient ? "px-0 pb-0 max-w-full" : 
+    isAdminPathClient ? "" : 
     defaultMainContainerClasses
   );
 
@@ -92,6 +89,7 @@ export default function RootLayout({
       <head>
         <title>GymFlow</title>
         <meta name="description" content="Sistema Completo de Gestión de Gimnasios" />
+        <meta name="robots" content="noindex, nofollow" />
       </head>
       <body className={cn("min-h-screen bg-background font-sans antialiased", poppins.variable)}>
         <AuthProvider>
