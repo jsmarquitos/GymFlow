@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, Award, ClipboardList } from "lucide-react";
+import { Users, CreditCard, Activity, Receipt, Settings, UserCog, Award, ClipboardList, BarChart } from "lucide-react";
 import type { NavItemConfig } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -17,7 +17,7 @@ import {
   useSidebar
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { Button } from "@/components/ui/button"; // For potential mobile toggle if not using SidebarTrigger from header
+import { Button } from "@/components/ui/button"; 
 
 const adminNavItems: NavItemConfig[] = [
   { href: "/admin/members", label: "Miembros", icon: Users, adminOnly: true },
@@ -26,7 +26,7 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/classes", label: "Clases", icon: Activity, adminOnly: true },
   { href: "/admin/payments", label: "Pagos", icon: Receipt, adminOnly: true },
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, adminOnly: true },
-  // { href: "/admin/hierarchies", label: "Jerarquías", icon: Award, adminOnly: true }, // Removed from here
+  { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, adminOnly: true }, 
   { href: "/admin/settings", label: "Configuración", icon: Settings, adminOnly: true },
 ];
 
@@ -40,7 +40,6 @@ export function AdminSidebar() {
         <Link href="/admin/members" className="text-xl font-bold text-primary hover:text-primary/90 transition-colors">
           Menú
         </Link>
-        {/* The SidebarTrigger for mobile is in AdminPageHeader */}
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu className="gap-1.5">

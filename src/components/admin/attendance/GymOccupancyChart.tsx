@@ -20,16 +20,18 @@ import { es } from "date-fns/locale";
 interface GymOccupancyChartProps {
   logs: CheckinLogEntry[];
   isLoading: boolean;
+  chartHeight?: string; 
+  fetchLimit?: number; // To display in the info message
 }
 
 const daysOfWeek = [
-  "Domingo", // 0
-  "Lunes",   // 1
-  "Martes",  // 2
-  "Miércoles",// 3
-  "Jueves",  // 4
-  "Viernes", // 5
-  "Sábado",  // 6
+  "Domingo", 
+  "Lunes",   
+  "Martes",  
+  "Miércoles",
+  "Jueves",  
+  "Viernes", 
+  "Sábado",  
 ];
 
 const chartConfig = {
@@ -38,15 +40,14 @@ const chartConfig = {
   Miércoles: { label: "Miércoles", color: "hsl(var(--chart-3))" },
   Jueves: { label: "Jueves", color: "hsl(var(--chart-4))" },
   Viernes: { label: "Viernes", color: "hsl(var(--chart-5))" },
-  Sábado: { label: "Sábado", color: "hsl(var(--color-orange, 24 9.8% 70%))" }, // Fallback color for orange
-  Domingo: { label: "Domingo", color: "hsl(var(--color-purple, 262 83.3% 57.8%))" }, // Fallback color for purple
+  Sábado: { label: "Sábado", color: "hsl(var(--color-orange, 24 9.8% 70%))" }, 
+  Domingo: { label: "Domingo", color: "hsl(var(--color-purple, 262 83.3% 57.8%))" }, 
 } satisfies ChartConfig;
 
-export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
+export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetchLimit = 100 }: GymOccupancyChartProps) {
   const chartData = React.useMemo(() => {
     const hourlyData: { [hour: string]: { [day: string]: number } } = {};
 
-    // Initialize hourly data structure
     for (let i = 0; i < 24; i++) {
       const hourStr = i.toString().padStart(2, "0") + ":00";
       hourlyData[hourStr] = {};
@@ -58,7 +59,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
     logs.forEach(log => {
       try {
         const date = parseISO(log.timestamp);
-        const dayOfWeek = getDay(date); // 0 for Sunday, 1 for Monday, etc.
+        const dayOfWeek = getDay(date); 
         const hour = getHours(date);
         
         const dayName = daysOfWeek[dayOfWeek];
@@ -81,12 +82,11 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
 
   if (isLoading) {
     return (
-      <Card className="shadow-md mb-6">
+      <Card className="shadow-md">
         <CardHeader>
-          <CardTitle>Ocupación del Gimnasio por Hora y Día</CardTitle>
-          <CardDescription>Analizando registros de asistencia...</CardDescription>
+          {/* Title can be added by parent page if needed */}
         </CardHeader>
-        <CardContent className="flex justify-center items-center min-h-[100px]">
+        <CardContent className="flex justify-center items-center" style={{ minHeight: chartHeight }}>
           <Loader2 className="h-12 w-12 animate-spin text-primary" />
         </CardContent>
       </Card>
@@ -98,20 +98,13 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
   );
 
   return (
-    <Card className="shadow-md mb-6">
+    <Card className="shadow-md">
       <CardHeader>
-        <CardTitle>Ocupación del Gimnasio por Hora y Día</CardTitle>
-        <CardDescription>
-          Número de check-ins registrados, agrupados por hora y día de la semana. 
-          <div className="flex items-center text-xs text-muted-foreground mt-1">
-            <Info className="h-3 w-3 mr-1" />
-            Basado en los {logs.length} registros más recientes. Para patrones más precisos, se requiere un historial más amplio.
-          </div>
-        </CardDescription>
+        {/* Title and Description can be added by parent page */}
       </CardHeader>
       <CardContent>
         {hasData ? (
-          <ChartContainer config={chartConfig} className="min-h-[100px] w-full">
+          <ChartContainer config={chartConfig} className="w-full" style={{ minHeight: chartHeight }}>
             <BarChart accessibilityLayer data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
@@ -143,9 +136,13 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
             </BarChart>
           </ChartContainer>
         ) : (
-          <div className="flex flex-col justify-center items-center text-center min-h-[100px]">
+          <div className="flex flex-col justify-center items-center text-center" style={{ minHeight: chartHeight }}>
             <p className="text-xl text-muted-foreground">No hay suficientes datos de asistencia para generar el gráfico.</p>
             <p className="text-sm text-muted-foreground">Se necesitan más registros de check-in.</p>
+             <div className="flex items-center text-xs text-muted-foreground mt-2">
+                <Info className="h-3 w-3 mr-1" />
+                Basado en los {logs.length} registros más recientes (límite actual: {fetchLimit}).
+            </div>
           </div>
         )}
       </CardContent>
