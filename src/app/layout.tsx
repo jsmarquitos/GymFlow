@@ -30,61 +30,56 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
 
+  // This useEffect ensures that 'mounted' is true only on the client-side after initial render.
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // This structure is rendered by the server and the *initial* client render (before useEffect)
-  // It must be identical to prevent hydration errors.
-  // Header/Footer are only rendered client-side after mount.
-  // Main tag gets its full classes client-side after mount.
   let bodyContent;
 
   if (!mounted) {
+    // This block runs on the server and during the initial client render BEFORE useEffect.
+    // It must render a consistent structure to avoid hydration errors.
+    // Header and Footer are NOT rendered here.
+    // Main tag gets a minimal, path-agnostic class.
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        {/* Header and Footer are NOT rendered on server/initial client */}
-        <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
+        <main className="flex-grow"> {/* Minimal classes for server/initial client render */}
           {children}
         </main>
-        {/* Toaster is outside this conditional logic in the final return */}
       </div>
     );
   } else {
-    // CLIENT-SIDE ONLY after mount
+    // This block runs ONLY ON THE CLIENT, after 'mounted' is true.
+    // It's safe to use client-side hooks like usePathname here for conditional rendering.
+    const pathname = usePathname(); // Get current path on client
     const isAdminPathClient = pathname.startsWith('/admin');
     const isCheckinPathClient = pathname === '/checkin';
     
-    // Client-side calculation for showing Header and Footer
+    // Determine if the main Header and Footer should be shown
     const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
-    // Define these constants only on the client, after mount
+    // Define default classes for the main content area (used for non-admin/non-checkin pages)
     const defaultMainContainerClasses = "container mx-auto px-4 py-8";
     const defaultMainAnimationClass = "animate-fadeInPage";
 
+    // Determine the classes for the <main> tag based on the current path
     const clientResolvedMainClasses = cn(
-      "flex-grow", // Base class
-      // Apply animation and container styles only if NOT admin and NOT checkin, and client is mounted
-      !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass,
-      isCheckinPathClient ? "px-0 py-0 max-w-full" :
-      isAdminPathClient ? "p-0" :
-      defaultMainContainerClasses // Apply default container classes for other general pages
+      "flex-grow", // Base class for main content area
+      !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general pages
+      isCheckinPathClient ? "px-0 py-0 max-w-full" : // Specific classes for checkin page
+      isAdminPathClient ? "p-0" : // Specific classes for admin pages
+      defaultMainContainerClasses // Default container classes for other general pages
     );
 
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        {/* Render Header only on client after mount and if conditions are met */}
         {showHeaderFooterClient ? <Header /> : null}
-        
-        {/* Apply full classes to main only on client after mount */}
         <main className={clientResolvedMainClasses}>
           {children}
         </main>
-        
-        {/* Render Footer only on client after mount and if conditions are met */}
         {showHeaderFooterClient ? <Footer /> : null}
       </div>
     );
