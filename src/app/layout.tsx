@@ -37,19 +37,35 @@ export default function RootLayout({
     setMounted(true);
   }, []);
 
-  // Variables for client-side rendering after mount
-  let showHeaderFooterClient = false;
-  let clientResolvedMainClasses = "flex-grow"; // Default simplest class
+  // This structure is rendered by the server and the *initial* client render (before useEffect)
+  // It must be identical to prevent hydration errors.
+  // Header/Footer are only rendered client-side after mount.
+  // Main tag gets its full classes client-side after mount.
+  let bodyContent;
 
-  if (mounted) {
+  if (!mounted) {
+    bodyContent = (
+      <div className="flex flex-col min-h-screen">
+        {/* Header and Footer are NOT rendered on server/initial client */}
+        <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
+          {children}
+        </main>
+        {/* Toaster is outside this conditional logic in the final return */}
+      </div>
+    );
+  } else {
+    // CLIENT-SIDE ONLY after mount
     const isAdminPathClient = pathname.startsWith('/admin');
     const isCheckinPathClient = pathname === '/checkin';
-    showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
+    
+    // Client-side calculation for showing Header and Footer
+    const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
+    // Define these constants only on the client, after mount
     const defaultMainContainerClasses = "container mx-auto px-4 py-8";
     const defaultMainAnimationClass = "animate-fadeInPage";
 
-    clientResolvedMainClasses = cn(
+    const clientResolvedMainClasses = cn(
       "flex-grow", // Base class
       // Apply animation and container styles only if NOT admin and NOT checkin, and client is mounted
       !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass,
@@ -57,26 +73,22 @@ export default function RootLayout({
       isAdminPathClient ? "p-0" :
       defaultMainContainerClasses // Apply default container classes for other general pages
     );
-  }
 
-  // This structure is rendered by the server and the *initial* client render (before useEffect)
-  // It must be identical to prevent hydration errors.
-  // Header/Footer are only rendered client-side after mount.
-  // Main tag gets its full classes client-side after mount.
-  const bodyContent = (
-    <div className="flex flex-col min-h-screen">
-      {/* Render Header only on client after mount and if conditions are met */}
-      {mounted && showHeaderFooterClient ? <Header /> : null}
-      
-      {/* Apply full classes to main only on client after mount, otherwise use a simple base class */}
-      <main className={mounted ? clientResolvedMainClasses : "flex-grow"}>
-        {children}
-      </main>
-      
-      {/* Render Footer only on client after mount and if conditions are met */}
-      {mounted && showHeaderFooterClient ? <Footer /> : null}
-    </div>
-  );
+    bodyContent = (
+      <div className="flex flex-col min-h-screen">
+        {/* Render Header only on client after mount and if conditions are met */}
+        {showHeaderFooterClient ? <Header /> : null}
+        
+        {/* Apply full classes to main only on client after mount */}
+        <main className={clientResolvedMainClasses}>
+          {children}
+        </main>
+        
+        {/* Render Footer only on client after mount and if conditions are met */}
+        {showHeaderFooterClient ? <Footer /> : null}
+      </div>
+    );
+  }
 
   return (
     <html lang="es" suppressHydrationWarning>
