@@ -214,32 +214,6 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
-        <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto flex-wrap items-center">
-          <div className="relative w-full sm:w-auto flex-grow sm:flex-grow-0">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input type="text" placeholder="Buscar por miembro..." value={filterMemberName} onChange={(e) => setFilterMemberName(e.target.value)} className="pl-8 w-full sm:w-[200px] lg:w-[250px]" />
-          </div>
-          <Select value={filterPaymentMethod} onValueChange={(value) => setFilterPaymentMethod(value as PaymentMethod | "all")}>
-            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Método de pago" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los Métodos</SelectItem>
-              {PAYMENT_METHODS.map(method => (<SelectItem key={method} value={method}>{method}</SelectItem>))}
-            </SelectContent>
-          </Select>
-          <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as PaymentStatus | "all")}>
-            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Estado del pago" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los Estados</SelectItem>
-              {PAYMENT_STATUSES.map(status => (<SelectItem key={status} value={status}>{status}</SelectItem>))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button onClick={() => openFormForAdd()} className="w-full lg:w-auto mt-4 lg:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Añadir Pago
-        </Button>
-      </div>
-
       <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
         <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
         <div className="flex flex-col xl:flex-row gap-4 items-center flex-wrap">
@@ -270,6 +244,32 @@ export function PaymentsClient({}: PaymentsClientProps) {
             </Button>
           </div>
         </div>
+      </div>
+
+      <div className="flex flex-col lg:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
+        <div className="flex flex-col sm:flex-row gap-4 w-full lg:w-auto flex-wrap items-center">
+          <div className="relative w-full sm:w-auto flex-grow sm:flex-grow-0">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input type="text" placeholder="Buscar por miembro..." value={filterMemberName} onChange={(e) => setFilterMemberName(e.target.value)} className="pl-8 w-full sm:w-[200px] lg:w-[250px]" />
+          </div>
+          <Select value={filterPaymentMethod} onValueChange={(value) => setFilterPaymentMethod(value as PaymentMethod | "all")}>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Método de pago" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Métodos</SelectItem>
+              {PAYMENT_METHODS.map(method => (<SelectItem key={method} value={method}>{method}</SelectItem>))}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as PaymentStatus | "all")}>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[170px] lg:min-w-[180px]"><SelectValue placeholder="Estado del pago" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Estados</SelectItem>
+              {PAYMENT_STATUSES.map(status => (<SelectItem key={status} value={status}>{status}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button onClick={() => openFormForAdd()} className="w-full lg:w-auto mt-4 lg:mt-0">
+          <PlusCircle className="mr-2 h-4 w-4" /> Añadir Pago
+        </Button>
       </div>
       
       <PaymentsTable payments={filteredPayments} onEdit={openFormForEdit} onDelete={openDeleteConfirm} />
