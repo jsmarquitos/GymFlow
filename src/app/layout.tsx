@@ -17,7 +17,7 @@ import { SubscriptionPlanProvider } from '@/contexts/SubscriptionPlanContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react'; // Import useEffect and useState
+import { useEffect, useState } from 'react';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -37,26 +37,26 @@ export default function RootLayout({
     setMounted(true);
   }, []);
 
-  // Variables for conditional rendering, calculated after mount
-  const showHeaderFooter = mounted ? (pathname !== '/checkin' && !pathname.startsWith('/admin')) : false;
-  const isAdminPath = mounted ? pathname.startsWith('/admin') : false;
-  const isCheckinPath = mounted ? pathname === '/checkin' : false;
-
-  // Define default classes for server-render and initial client-render (before mount)
+  // Define classes that will be used post-mount for specific paths
   const defaultMainContainerClasses = "container mx-auto px-4 py-8";
   const defaultMainAnimationClass = "animate-fadeInPage";
-  
-  const mainClasses = cn(
-    "flex-grow",
-    mounted
-      ? (!isAdminPath && !isCheckinPath && defaultMainAnimationClass) // Apply animation only if mounted and not admin/checkin
-      : defaultMainAnimationClass, // Default animation for pre-mount/SSR
-    mounted
-      ? (isCheckinPath ? "px-0 py-0 max-w-full" : isAdminPath ? "p-0" : defaultMainContainerClasses)
-      : defaultMainContainerClasses // Default container classes for pre-mount/SSR
+
+  // Calculate path-dependent flags for client-side rendering (only after mount)
+  const showHeaderFooter = mounted ? (pathname !== '/checkin' && !pathname.startsWith('/admin')) : false;
+  const isAdminPathClient = mounted ? pathname.startsWith('/admin') : false;
+  const isCheckinPathClient = mounted ? pathname === '/checkin' : false;
+
+  // Calculate mainClasses based on client-side path, only effective after mount
+  // This variable is ONLY used in the 'mounted' return block
+  const clientResolvedMainClasses = cn(
+    "flex-grow", // Base class
+    !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
+    isCheckinPathClient ? "px-0 py-0 max-w-full" : // Checkin specific styling
+    isAdminPathClient ? "p-0" : // Admin specific styling (no padding)
+    defaultMainContainerClasses // Default container styling
   );
   
-  // If not mounted, render a minimal layout. This ensures server and initial client render match.
+  // If not mounted (server render or initial client render before useEffect), render a minimal, path-agnostic layout.
   if (!mounted) {
     return (
       <html lang="es" suppressHydrationWarning>
@@ -81,7 +81,7 @@ export default function RootLayout({
                           >
                             <div className="flex flex-col min-h-screen">
                               {/* Header and Footer are NOT rendered on server/initial client */}
-                              <main className={mainClasses}>
+                              <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
                                 {children}
                               </main>
                             </div>
@@ -101,6 +101,7 @@ export default function RootLayout({
   }
 
   // This part runs only on the client after 'mounted' is true
+  // Here we can safely use path-dependent logic for Header/Footer and main classes
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -124,7 +125,7 @@ export default function RootLayout({
                         >
                           <div className="flex flex-col min-h-screen">
                             {showHeaderFooter && <Header />}
-                            <main className={mainClasses}>
+                            <main className={clientResolvedMainClasses}> {/* Use client-resolved classes */}
                               {children}
                             </main>
                             {showHeaderFooter && <Footer />}
