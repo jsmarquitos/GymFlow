@@ -85,7 +85,7 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); 
+      }, 5000); // Timer ajustado a 5 segundos
     }
     return () => {
       clearResetTimer();
@@ -333,9 +333,11 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
               <XCircle className="h-16 w-16 mx-auto text-red-500" />
               <p className="text-2xl font-semibold text-red-500">Error en Check-in</p>
               <p className="text-base text-muted-foreground">{error}</p>
+              {/* Botón "Intentar de Nuevo" eliminado
               <Button onClick={handleClear} className="text-base py-3 px-5 mt-4" variant="outline">
                 <RefreshCw className="mr-2 h-5 w-5" /> Intentar de Nuevo
               </Button>
+              */}
             </div>
           )}
 
@@ -389,9 +391,11 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
                   )}
                 </CardContent>
               </Card>
+              {/* Botón "Nuevo Check-in" eliminado 
               <Button onClick={handleClear} className="text-base py-3 px-6 mt-4 w-full sm:w-auto" variant="outline">
                 <RefreshCw className="mr-2 h-5 w-5" /> Nuevo Check-in
               </Button>
+              */}
             </div>
           )}
         </CardContent>
@@ -399,5 +403,3 @@ export function CheckinClient({ onVipCheckinStatusChange }: CheckinClientProps) 
     </div>
   );
 }
-
-    
