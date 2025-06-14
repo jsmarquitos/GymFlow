@@ -17,8 +17,8 @@ import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { usePayments } from "@/hooks/usePayments";
-import { db } from '@/lib/firebaseConfig'; 
-import { collection, addDoc } from 'firebase/firestore'; 
+import { db } from '@/lib/firebaseConfig';
+import { collection, addDoc } from 'firebase/firestore';
 
 const checkinFormSchema = z.object({
   dni: z.string()
@@ -47,7 +47,7 @@ const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'l
 
 interface CheckinClientProps {
   onVipCheckinStatusChange: (isVipActive: boolean) => void;
-  onCheckinStatusChange: (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => void; // Added 'info' for DNI not found
+  onCheckinStatusChange: (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => void;
 }
 
 export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange }: CheckinClientProps) {
@@ -79,7 +79,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     setError(null);
     setIsSubmitting(false);
     onVipCheckinStatusChange(false);
-    onCheckinStatusChange('idle'); // Report idle status
+    onCheckinStatusChange('idle');
   }, [form, onVipCheckinStatusChange, onCheckinStatusChange]);
 
   useEffect(() => {
@@ -87,7 +87,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 5000); // Timer ajustado a 5 segundos
+      }, 5000);
     }
     return () => {
       clearResetTimer();
@@ -100,7 +100,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     setError(null);
     clearResetTimer();
     onVipCheckinStatusChange(false);
-    onCheckinStatusChange('idle'); // Start with idle
+    onCheckinStatusChange('idle');
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
@@ -110,7 +110,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
-      onCheckinStatusChange('info'); // Report 'info' for DNI not found
+      onCheckinStatusChange('info');
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
@@ -134,16 +134,16 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     }
 
     if (isVipMember) {
-      onVipCheckinStatusChange(true); // This will trigger VIP background from parent
+      onVipCheckinStatusChange(true);
       displayInfo = {
         name: member.name,
         status: member.status,
         planName: memberPlanName,
         message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`,
-        messageType: "success", // Even for VIP, messageType is 'success'
+        messageType: "success",
         isVip: true,
       };
-      onCheckinStatusChange('success'); // Report general success for VIP
+      onCheckinStatusChange('success');
     } else if (member.primaryMemberId) {
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
@@ -168,7 +168,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                 isDependent: true,
                 primaryMemberName: primaryMember.name,
               };
-            } else { 
+            } else {
               displayInfo = {
                 name: member.name,
                 status: member.status,
@@ -179,7 +179,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                 primaryMemberName: primaryMember.name,
               };
             }
-          } else { 
+          } else {
             displayInfo = {
               name: member.name,
               status: member.status,
@@ -190,7 +190,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
               primaryMemberName: primaryMember.name,
             };
           }
-        } else { 
+        } else {
           displayInfo = {
             name: member.name,
             status: member.status,
@@ -201,7 +201,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
             primaryMemberName: primaryMember.name,
           };
         }
-      } else { 
+      } else {
         displayInfo = {
           name: member.name,
           status: member.status,
@@ -212,7 +212,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         };
       }
       if (displayInfo) onCheckinStatusChange(displayInfo.messageType);
-    } else { // Individual member (not VIP, not dependent)
+    } else {
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -238,7 +238,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else if (member.status === "Suspendido") {
         message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
         messageType = "error";
-      } else { 
+      } else {
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
@@ -252,7 +252,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         memberId: member.id,
         memberName: member.name,
         dniSearched: data.dni,
-        statusShown: displayInfo.messageType, // Use the determined messageType for logging
+        statusShown: displayInfo.messageType,
         messageShown: displayInfo.message
       });
     }
@@ -261,18 +261,19 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
     if (isVip) return 'text-yellow-900 dark:text-yellow-100';
-    if (status === "success") return "text-green-700 dark:text-green-300"; // Adjusted for better contrast on colored bg
-    if (status === "warning") return "text-orange-700 dark:text-orange-300"; // Adjusted
-    if (status === "error") return "text-red-700 dark:text-red-300"; // Adjusted
+    if (status === "success") return "text-green-700 dark:text-green-300";
+    if (status === "warning") return "text-orange-700 dark:text-orange-300";
+    if (status === "error") return "text-red-700 dark:text-red-300";
     return "text-foreground";
   };
 
   const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean) => {
-    if (isVip) return <Star className="h-12 w-12 mx-auto" />;
-    if (isDependent && status === "success") return <Users2Icon className="h-12 w-12 mx-auto" />;
-    if (status === "success") return <CheckCircle className="h-12 w-12 mx-auto" />;
-    if (status === "warning") return <AlertTriangle className="h-12 w-12 mx-auto" />;
-    if (status === "error") return <XCircle className="h-12 w-12 mx-auto" />;
+    const iconSize = "h-20 w-20"; // Increased icon size
+    if (isVip) return <Star className={cn(iconSize, "mx-auto")} />;
+    if (isDependent && status === "success") return <Users2Icon className={cn(iconSize, "mx-auto")} />;
+    if (status === "success") return <CheckCircle className={cn(iconSize, "mx-auto")} />;
+    if (status === "warning") return <AlertTriangle className={cn(iconSize, "mx-auto")} />;
+    if (status === "error") return <XCircle className={cn(iconSize, "mx-auto")} />;
     return null;
   };
 
@@ -294,12 +295,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }
 
   return (
-    <div className="w-full max-w-md">
+    <div className="w-full"> {/* Removed max-w-md from here, parent div will control it */}
       <Card className="shadow-2xl bg-background/80 backdrop-blur-sm">
         <CardContent className="p-6">
           {!memberDisplayInfo && !error && (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8"> {/* Increased space-y */}
                 <FormField
                   control={form.control}
                   name="dni"
@@ -307,28 +308,28 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                     <FormItem>
                       <FormControl>
                         <Input
-                          type="password" 
-                          inputMode="numeric" 
+                          type="password"
+                          inputMode="numeric"
                           pattern="\d*"
                           placeholder="Ingresá tu DNI"
-                          className="text-3xl p-6 text-center h-auto rounded-lg shadow-inner placeholder:text-3xl text-foreground focus:placeholder:text-transparent"
+                          className="text-5xl p-8 text-center h-auto rounded-lg shadow-inner placeholder:text-5xl text-foreground focus:placeholder:text-transparent" /* Increased text, padding, placeholder size */
                           {...field}
                           onChange={handleDniChange}
                           maxLength={8}
                           autoFocus
                         />
                       </FormControl>
-                      <FormMessage className="text-center text-base mt-1" />
+                      <FormMessage className="text-center text-lg mt-2" /> {/* Increased font size and margin */}
                     </FormItem>
                   )}
                 />
                 <Button
                   type="submit"
-                  className="w-full text-lg py-5 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
+                  className="w-full text-2xl py-6 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90" /* Increased text size and py */
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? (
-                    <> <Loader2 className="mr-2 h-6 w-6 animate-spin" /> Verificando... </>
+                    <> <Loader2 className="mr-3 h-8 w-8 animate-spin" /> Verificando... </> /* Increased loader size */
                   ) : ( "Acceder" )}
                 </Button>
               </form>
@@ -336,44 +337,38 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
           )}
 
           {error && !memberDisplayInfo && (
-            <div className="text-center space-y-4 py-6">
-              <XCircle className="h-16 w-16 mx-auto text-red-700 dark:text-red-300" />
-              <p className="text-2xl font-semibold text-red-700 dark:text-red-300">Error en Check-in</p>
-              <p className="text-base text-muted-foreground">{error}</p>
+            <div className="text-center space-y-6 py-8"> {/* Increased space-y and py */}
+              <XCircle className="h-24 w-24 mx-auto text-red-700 dark:text-red-300" /> {/* Increased icon size */}
+              <p className="text-4xl font-semibold text-red-700 dark:text-red-300">Error en Check-in</p> {/* Increased text size */}
+              <p className="text-lg text-muted-foreground">{error}</p> {/* Increased text size */}
             </div>
           )}
 
           {memberDisplayInfo && (
-            <div className={cn("text-center space-y-3 p-4 rounded-lg transition-colors duration-300",
-              // Card background is driven by page background, so this inner card background can be more subtle or removed
-              // memberDisplayInfo.messageType === 'success' && !memberDisplayInfo.isVip ? 'bg-green-500/10' :
-              // memberDisplayInfo.messageType === 'warning' ? 'bg-yellow-500/10' :
-              // memberDisplayInfo.messageType === 'error' ? 'bg-red-500/10' :
-              // memberDisplayInfo.isVip ? 'bg-transparent' : '' 
-            )}>
-              <div className={cn("mb-4", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
+            <div className={cn("text-center space-y-4 p-4 rounded-lg transition-colors duration-300")}>
+              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}> {/* Increased mb */}
                 {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent)}
               </div>
-              <p className={cn("text-xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
-              <Card className={cn("text-left mt-4 shadow-md",
-                memberDisplayInfo.isVip ? 'bg-yellow-100/80 dark:bg-yellow-700/50 border-yellow-500' : 
+              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p> {/* Increased text size */}
+              <Card className={cn("text-left mt-6 shadow-md", /* Increased mt */
+                memberDisplayInfo.isVip ? 'bg-yellow-100/80 dark:bg-yellow-700/50 border-yellow-500' :
                 memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
                 memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
                 memberDisplayInfo.messageType === 'error' ? 'bg-red-100/70 dark:bg-red-700/40 border-red-500' :
                 'bg-background/70'
               )}>
-                <CardHeader className="pb-3 pt-4 px-4">
-                  <CardTitle className={cn("text-lg flex items-center",
+                <CardHeader className="pb-3 pt-4 px-5"> {/* Increased px */}
+                  <CardTitle className={cn("text-2xl flex items-center", /* Increased text size */
                     memberDisplayInfo.isVip ? 'text-yellow-800 dark:text-amber-200' :
                     memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
                     memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
                     memberDisplayInfo.messageType === 'error' ? 'text-red-800 dark:text-red-200' :
                     'text-primary'
                   )}>
-                     <User className="mr-2 h-5 w-5" /> {memberDisplayInfo.name}
+                     <User className="mr-2.5 h-6 w-6" /> {memberDisplayInfo.name} {/* Increased icon size and mr */}
                   </CardTitle>
                 </CardHeader>
-                <CardContent className={cn("space-y-1.5 text-sm px-4 pb-4",
+                <CardContent className={cn("space-y-2 text-lg px-5 pb-5", /* Increased text size, space-y, px, pb */
                    memberDisplayInfo.isVip ? 'text-yellow-900 dark:text-amber-100' :
                    memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
                    memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
@@ -381,15 +376,15 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                    ''
                 )}>
                   <div className="flex items-center">
-                    <FileText className="mr-2 h-4 w-4 text-muted-foreground" />
+                    <FileText className="mr-2.5 h-5 w-5 text-muted-foreground" /> {/* Increased icon size and mr */}
                     <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
                   </div>
                   <div className="flex items-center">
-                    <span className={cn("mr-2 p-1 rounded-full h-2.5 w-2.5 inline-block",
+                    <span className={cn("mr-2.5 p-1 rounded-full h-3 w-3 inline-block", /* Increased icon size and mr */
                       memberDisplayInfo.status === 'Activo' && (
-                        memberDisplayInfo.isVip ? 'bg-yellow-500' : 
-                        memberDisplayInfo.messageType === 'success' ? 'bg-green-500' : 
-                        memberDisplayInfo.messageType === 'warning' ? 'bg-orange-500' : 
+                        memberDisplayInfo.isVip ? 'bg-yellow-500' :
+                        memberDisplayInfo.messageType === 'success' ? 'bg-green-500' :
+                        memberDisplayInfo.messageType === 'warning' ? 'bg-orange-500' :
                         memberDisplayInfo.messageType === 'error' ? 'bg-red-500' : 'bg-gray-500'
                       ),
                       memberDisplayInfo.status === 'Inactivo' && 'bg-gray-500',
@@ -399,13 +394,13 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                   </div>
                   {!memberDisplayInfo.isVip && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
                     <div className="flex items-center">
-                        <CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />
+                        <CalendarClock className="mr-2.5 h-5 w-5 text-muted-foreground" /> {/* Increased icon size and mr */}
                         <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
                     </div>
                   )}
                    {memberDisplayInfo.isDependent && memberDisplayInfo.primaryMemberName && (
-                    <div className="flex items-center text-xs text-muted-foreground pt-1">
-                        <Users2Icon className="mr-1.5 h-3.5 w-3.5" />
+                    <div className="flex items-center text-base text-muted-foreground pt-1.5"> {/* Increased text size and pt */}
+                        <Users2Icon className="mr-2 h-4 w-4" /> {/* Increased icon size and mr */}
                         <span>Titular: {memberDisplayInfo.primaryMemberName}</span>
                     </div>
                   )}
