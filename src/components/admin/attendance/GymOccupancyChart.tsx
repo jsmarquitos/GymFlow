@@ -111,7 +111,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
       </CardHeader>
       <CardContent>
         {hasData ? (
-          <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
+          <ChartContainer config={chartConfig} className="min-h-[200px] w-full"> {/* Removed aspect-video */}
             <BarChart accessibilityLayer data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
@@ -143,7 +143,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
             </BarChart>
           </ChartContainer>
         ) : (
-          <div className="text-center py-10">
+          <div className="flex flex-col justify-center items-center text-center min-h-[200px]">
             <p className="text-xl text-muted-foreground">No hay suficientes datos de asistencia para generar el gráfico.</p>
             <p className="text-sm text-muted-foreground">Se necesitan más registros de check-in.</p>
           </div>
