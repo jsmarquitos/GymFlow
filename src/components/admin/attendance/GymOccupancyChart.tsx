@@ -111,7 +111,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
       </CardHeader>
       <CardContent>
         {hasData ? (
-          <ChartContainer config={chartConfig} className="min-h-[350px] w-full">
+          <ChartContainer config={chartConfig} className="min-h-[300px] w-full">
             <BarChart accessibilityLayer data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
