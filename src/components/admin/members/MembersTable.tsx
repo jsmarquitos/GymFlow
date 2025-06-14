@@ -6,9 +6,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home, Award, CalendarDays, Mail, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
 import { cn } from "@/lib/utils";
-import { formatDate, VIP_PLAN_ID, FAMILY_PLAN_ID } from "@/lib/constants"; 
+import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
 
 interface MembersTableProps {
@@ -22,10 +22,17 @@ interface MembersTableProps {
 export function MembersTable({ members, availablePlans, availableHierarchies, onEdit, onDelete }: MembersTableProps) {
   const { getMemberById, getDependentsOfMember } = useMembers();
 
-  const getPlanBadge = (planId: string | null) => {
+  const getPlanBadge = (planId: string | null, isPrimaryMemberWithFamilyPlan: boolean) => {
+    if (!planId && isPrimaryMemberWithFamilyPlan) {
+       const familyPlan = availablePlans.find(p => p.isFamilyPlan === true); // Attempt to find any family plan
+        if (familyPlan) {
+            return <Badge variant="default" className="text-xs bg-blue-500/80 text-white hover:bg-blue-500/70">{familyPlan.name}</Badge>;
+        }
+    }
     if (!planId) return <Badge variant="outline" className="text-xs">Sin Plan</Badge>;
+    
     const plan = availablePlans.find(p => p.id === planId);
-    if (!plan) return <Badge variant="outline" className="text-xs">Plan Desconocido</Badge>;
+    if (!plan) return <Badge variant="outline" className="text-xs">Plan Desc.</Badge>;
     
     let badgeVariant: "default" | "secondary" | "destructive" | "outline" = "secondary";
     let badgeClasses = "text-xs";
@@ -33,7 +40,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     if (plan.id === VIP_PLAN_ID) {
       badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-yellow-500/80 text-black hover:bg-yellow-500/70");
-    } else if (plan.id === FAMILY_PLAN_ID) {
+    } else if (plan.isFamilyPlan) { // Check if the plan itself is a family plan
       badgeVariant = "default";
       badgeClasses = cn(badgeClasses, "bg-blue-500/80 text-white hover:bg-blue-500/70");
     }
@@ -42,25 +49,39 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
   };
 
   const getHierarchyName = (hierarchyId: string | null | undefined): string => {
-    if (!hierarchyId) return "Sin Jerarquía";
+    if (!hierarchyId) return "N/A";
     const hierarchy = availableHierarchies.find(h => h.id === hierarchyId);
     return hierarchy ? hierarchy.name : "Desconocida";
   };
 
   const getStatusBadge = (status: AdminMember["status"]) => {
+    let IconComponent;
+    let variant: "default" | "outline" | "destructive" = "default";
+    let classes = "text-xs";
+
+    switch (status) {
+      case "Activo":
+        IconComponent = ShieldCheck;
+        variant = "default";
+        classes = cn(classes, "bg-green-500/80 text-white hover:bg-green-500/70");
+        break;
+      case "Inactivo":
+        IconComponent = ShieldOff;
+        variant = "outline";
+        classes = cn(classes, "border-yellow-500 text-yellow-600 hover:bg-yellow-500/10");
+        break;
+      case "Suspendido":
+        IconComponent = ShieldAlert;
+        variant = "destructive";
+        classes = cn(classes, "bg-red-500/80 text-white hover:bg-red-500/70");
+        break;
+      default:
+        IconComponent = UserCircle; // Fallback icon
+    }
+
     return (
-      <Badge
-        variant={
-          status === "Activo" ? "default" :
-          status === "Inactivo" ? "outline" :
-          "destructive"
-        }
-        className={cn("text-xs",
-          status === "Activo" && "bg-green-500/80 text-white hover:bg-green-500/70",
-          status === "Inactivo" && "border-yellow-500 text-yellow-600 hover:bg-yellow-500/10",
-          status === "Suspendido" && "bg-red-500/80 text-white hover:bg-red-500/70"
-        )}
-      >
+      <Badge variant={variant} className={classes}>
+        <IconComponent className="mr-1 h-3 w-3" />
         {status}
       </Badge>
     );
@@ -77,12 +98,20 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     }
     
     const dependents = typeof getDependentsOfMember === 'function' ? getDependentsOfMember(member.id) : [];
-    if (dependents.length > 0) {
+    const plan = availablePlans.find(p => p.id === member.subscriptionPlanId);
+
+    if (plan?.isFamilyPlan && dependents.length > 0) {
       return (
         <div className="flex items-center text-xs text-purple-600 dark:text-purple-400" title={`Titular con ${dependents.length} adherente(s)`}>
          <Home className="mr-1 h-3 w-3" /> Titular ({dependents.length} adher.)
         </div>
       );
+    } else if (plan?.isFamilyPlan && dependents.length === 0) {
+        return (
+         <div className="flex items-center text-xs text-purple-600 dark:text-purple-400" title={`Titular sin adherentes asignados`}>
+           <Home className="mr-1 h-3 w-3" /> Titular (0 adher.)
+         </div>
+        );
     }
     return <span className="text-xs text-muted-foreground">-</span>;
   };
@@ -110,7 +139,9 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
           </TableRow>
         </TableHeader>
         <TableBody>
-          {members.map((member) => (
+          {members.map((member) => {
+            const isPrimaryMemberWithFamilyPlan = !!(availablePlans.find(p => p.id === member.subscriptionPlanId)?.isFamilyPlan);
+            return (
             <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
               <TableCell className="font-medium">
                 <div className="flex items-center">
@@ -126,11 +157,26 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
                   {member.dni || "-"}
                 </div>
               </TableCell>
-              <TableCell className="text-xs">{member.email}</TableCell>
-              <TableCell className="text-xs">{getHierarchyName(member.hierarchyId)}</TableCell>
-              <TableCell>{getPlanBadge(member.subscriptionPlanId)}</TableCell>
+              <TableCell className="text-xs">
+                 <div className="flex items-center">
+                  <Mail className="mr-1 h-3 w-3 text-muted-foreground"/>
+                  {member.email}
+                 </div>
+              </TableCell>
+              <TableCell className="text-xs">
+                <div className="flex items-center">
+                  <Award className="mr-1 h-3 w-3 text-muted-foreground"/>
+                  {getHierarchyName(member.hierarchyId)}
+                </div>
+              </TableCell>
+              <TableCell>{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
               <TableCell>{getRelationshipInfo(member)}</TableCell>
-              <TableCell className="text-xs">{formatDate(member.joinDate)}</TableCell>
+              <TableCell className="text-xs">
+                <div className="flex items-center">
+                    <CalendarDays className="mr-1 h-3 w-3 text-muted-foreground"/>
+                    {formatDate(member.joinDate)}
+                </div>
+              </TableCell>
               <TableCell>{getStatusBadge(member.status)}</TableCell>
               <TableCell className="text-right">
                 <DropdownMenu>
@@ -151,11 +197,10 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
                 </DropdownMenu>
               </TableCell>
             </TableRow>
-          ))}
+          );
+        })}
         </TableBody>
       </Table>
     </div>
   );
 }
-
-    
