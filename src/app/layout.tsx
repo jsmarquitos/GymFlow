@@ -1,5 +1,4 @@
-
-'use client'; 
+'use client';
 
 import { Poppins } from 'next/font/google';
 import './globals.css';
@@ -10,9 +9,9 @@ import { cn } from '@/lib/utils';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { GymSettingsProvider } from '@/contexts/GymSettingsContext';
-import { SubscriptionPlanProvider } from '@/contexts/SubscriptionPlanContext'; // Re-affirm this import
+import { SubscriptionPlanProvider } from '@/contexts/SubscriptionPlanContext';
 import { ClassScheduleProvider } from '@/contexts/ClassScheduleContext';
-import { InstructorProvider } from '@/contexts/InstructorContext'; 
+import { InstructorProvider } from '@/contexts/InstructorContext';
 import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
@@ -36,8 +35,10 @@ export default function RootLayout({
   useEffect(() => {
     setMounted(true);
   }, []);
-  
+
   if (!mounted) {
+    // This block runs on the server and initial client render (before useEffect)
+    // It renders a minimal structure to ensure server and client initial HTML match, avoiding hydration errors.
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
@@ -50,7 +51,7 @@ export default function RootLayout({
               <SubscriptionPlanProvider>
                 <HierarchyLevelProvider>
                   <MemberProvider>
-                    <InstructorProvider> 
+                    <InstructorProvider>
                       <ClassScheduleProvider>
                         <PaymentProvider>
                           <ThemeProvider
@@ -60,6 +61,7 @@ export default function RootLayout({
                             disableTransitionOnChange
                           >
                             <div className="flex flex-col min-h-screen">
+                              {/* Header and Footer are NOT rendered here to match initial client render */}
                               <main className="flex-grow"> {/* Static, path-agnostic class */}
                                 {children}
                               </main>
@@ -79,21 +81,25 @@ export default function RootLayout({
     );
   }
 
+  // This part runs ONLY ON THE CLIENT after 'mounted' is true
   const defaultMainContainerClasses = "container mx-auto px-4 py-8";
   const defaultMainAnimationClass = "animate-fadeInPage";
 
   const isAdminPathClient = pathname.startsWith('/admin');
   const isCheckinPathClient = pathname === '/checkin';
+
+  // Client-side calculation for showing Header and Footer
   const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
 
+  // Client-side calculation for <main> tag classes
   const clientResolvedMainClasses = cn(
     "flex-grow", // Base class
     !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
-    isCheckinPathClient ? "px-0 py-0 max-w-full" : 
-    isAdminPathClient ? "p-0" : 
-    defaultMainContainerClasses 
+    isCheckinPathClient ? "px-0 py-0 max-w-full" :
+    isAdminPathClient ? "p-0" :
+    defaultMainContainerClasses
   );
-  
+
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -106,7 +112,7 @@ export default function RootLayout({
             <SubscriptionPlanProvider>
               <HierarchyLevelProvider>
                 <MemberProvider>
-                  <InstructorProvider> 
+                  <InstructorProvider>
                     <ClassScheduleProvider>
                       <PaymentProvider>
                         <ThemeProvider
@@ -116,10 +122,12 @@ export default function RootLayout({
                           disableTransitionOnChange
                         >
                           <div className="flex flex-col min-h-screen">
+                            {/* Header is rendered client-side based on showHeaderFooterClient */}
                             {showHeaderFooterClient && <Header />}
-                            <main className={clientResolvedMainClasses}> 
+                            <main className={clientResolvedMainClasses}>
                               {children}
                             </main>
+                            {/* Footer is rendered client-side based on showHeaderFooterClient */}
                             {showHeaderFooterClient && <Footer />}
                           </div>
                           <Toaster />
