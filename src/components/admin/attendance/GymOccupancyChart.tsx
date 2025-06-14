@@ -86,7 +86,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
           <CardTitle>Ocupación del Gimnasio por Hora y Día</CardTitle>
           <CardDescription>Analizando registros de asistencia...</CardDescription>
         </CardHeader>
-        <CardContent className="flex justify-center items-center min-h-[300px]">
+        <CardContent className="flex justify-center items-center min-h-[200px]">
           <Loader2 className="h-12 w-12 animate-spin text-primary" />
         </CardContent>
       </Card>
@@ -111,7 +111,7 @@ export function GymOccupancyChart({ logs, isLoading }: GymOccupancyChartProps) {
       </CardHeader>
       <CardContent>
         {hasData ? (
-          <ChartContainer config={chartConfig} className="min-h-[300px] w-full">
+          <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
             <BarChart accessibilityLayer data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis
