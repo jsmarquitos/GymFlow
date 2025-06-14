@@ -42,8 +42,7 @@ export default function RootLayout({
   if (!mounted) {
     // This bodyContent is rendered on the server and on the initial client render.
     // It must be simple and not use pathname-dependent logic for its structure.
-    // Header and Footer are NOT rendered here to prevent hydration mismatches
-    // if their content or visibility depends on client-side state or path.
+    // Header and Footer are NOT rendered here to prevent hydration mismatches.
     bodyContent = (
       <div className="flex flex-col min-h-screen">
         <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
@@ -57,27 +56,26 @@ export default function RootLayout({
     const isAdminPathClient = pathname.startsWith('/admin');
     const isCheckinPathClient = pathname === '/checkin';
     
-    // Footer visibility is conditional
-    const showFooterClient = !isCheckinPathClient && !isAdminPathClient;
+    const showMainHeaderClient = !isCheckinPathClient; // Header is hidden ONLY on checkin page
+    const showFooterClient = !isCheckinPathClient && !isAdminPathClient; // Footer hidden on checkin and admin pages
 
     // Define default classes for the main content area (used for non-admin/non-checkin pages)
-    // Adjusted to pb-8 instead of py-8 because pt-16 will be applied globally for the sticky header.
     const defaultMainContainerClasses = "container mx-auto px-4 pb-8"; 
     const defaultMainAnimationClass = "animate-fadeInPage";
 
     // Determine the classes for the <main> tag based on the current path on the client
-    // Always add pt-16 to account for the sticky Header.
     const clientResolvedMainClasses = cn(
-      "flex-grow pt-16", // Ensures content starts below the sticky Header
-      !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general pages
-      isCheckinPathClient ? "px-0 pb-0 max-w-full" : // Specific classes for checkin page (pt-16 is already applied)
-      isAdminPathClient ? "" : // Admin pages get no additional padding/container classes from here (pt-16 is applied)
-      defaultMainContainerClasses // Default container classes for other general pages (pt-16 + container + px-4 + pb-8)
+      "flex-grow",
+      showMainHeaderClient && "pt-16", // Apply pt-16 only if the main header is shown
+      !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for general public pages
+      isCheckinPathClient ? "px-0 pb-0 max-w-full" : // Specific classes for checkin page (no pt-16 as header is hidden)
+      isAdminPathClient ? "" : // Admin pages padding: AdminLayout applies its own, pt-16 is already applied globally if header shown
+      defaultMainContainerClasses // Default container classes for other general public pages
     );
 
     bodyContent = (
       <div className="flex flex-col min-h-screen">
-        <Header /> {/* Header is now always rendered when mounted */}
+        {showMainHeaderClient ? <Header /> : null} {/* Conditionally render Header */}
         <main className={clientResolvedMainClasses}>
           {children}
         </main>
