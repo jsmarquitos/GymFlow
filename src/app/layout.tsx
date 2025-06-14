@@ -37,27 +37,15 @@ export default function RootLayout({
     setMounted(true);
   }, []);
 
-  // Define classes that will be used post-mount for specific paths
+  // Common constants, can be defined outside the conditional blocks
   const defaultMainContainerClasses = "container mx-auto px-4 py-8";
   const defaultMainAnimationClass = "animate-fadeInPage";
-
-  // Calculate path-dependent flags for client-side rendering (only after mount)
-  const showHeaderFooter = mounted ? (pathname !== '/checkin' && !pathname.startsWith('/admin')) : false;
-  const isAdminPathClient = mounted ? pathname.startsWith('/admin') : false;
-  const isCheckinPathClient = mounted ? pathname === '/checkin' : false;
-
-  // Calculate mainClasses based on client-side path, only effective after mount
-  // This variable is ONLY used in the 'mounted' return block
-  const clientResolvedMainClasses = cn(
-    "flex-grow", // Base class
-    !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
-    isCheckinPathClient ? "px-0 py-0 max-w-full" : // Checkin specific styling
-    isAdminPathClient ? "p-0" : // Admin specific styling (no padding)
-    defaultMainContainerClasses // Default container styling
-  );
   
-  // If not mounted (server render or initial client render before useEffect), render a minimal, path-agnostic layout.
   if (!mounted) {
+    // This block runs on the SERVER and for the INITIAL CLIENT RENDER (before useEffect)
+    // All values here must be static or derived without client-specific hooks (except pathname if handled carefully)
+    // For maximum safety against hydration errors, keep this block's output strictly identical
+    // regardless of pathname.
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
@@ -80,8 +68,8 @@ export default function RootLayout({
                             disableTransitionOnChange
                           >
                             <div className="flex flex-col min-h-screen">
-                              {/* Header and Footer are NOT rendered on server/initial client */}
-                              <main className="flex-grow"> {/* Minimal, path-agnostic class for <main> */}
+                              {/* Header and Footer are NOT rendered on server/initial client render */}
+                              <main className="flex-grow"> {/* Static, path-agnostic class */}
                                 {children}
                               </main>
                             </div>
@@ -100,8 +88,22 @@ export default function RootLayout({
     );
   }
 
-  // This part runs only on the client after 'mounted' is true
+  // This part runs ONLY ON THE CLIENT after 'mounted' is true
   // Here we can safely use path-dependent logic for Header/Footer and main classes
+
+  const isAdminPathClient = pathname.startsWith('/admin');
+  const isCheckinPathClient = pathname === '/checkin';
+  const showHeaderFooterClient = !isCheckinPathClient && !isAdminPathClient;
+
+  // Define clientResolvedMainClasses *inside* this block to ensure it's only computed client-side post-mount
+  const clientResolvedMainClasses = cn(
+    "flex-grow", // Base class
+    !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass, // Animation for non-admin/non-checkin
+    isCheckinPathClient ? "px-0 py-0 max-w-full" : // Checkin specific styling
+    isAdminPathClient ? "p-0" : // Admin specific styling (no padding)
+    defaultMainContainerClasses // Default container styling
+  );
+  
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
@@ -124,11 +126,11 @@ export default function RootLayout({
                           disableTransitionOnChange
                         >
                           <div className="flex flex-col min-h-screen">
-                            {showHeaderFooter && <Header />}
+                            {showHeaderFooterClient && <Header />}
                             <main className={clientResolvedMainClasses}> {/* Use client-resolved classes */}
                               {children}
                             </main>
-                            {showHeaderFooter && <Footer />}
+                            {showHeaderFooterClient && <Footer />}
                           </div>
                           <Toaster />
                         </ThemeProvider>
