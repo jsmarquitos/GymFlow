@@ -9,64 +9,81 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // Gym Configuration: public read, admin write
+    // Default Deny All - Good practice to start with this
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Gym Configuration (e.g., gym_config/main_settings)
+    // Public can read gym settings, Admin can write.
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
+      allow list: if isAdmin(); // Admin might list if more configs are added
     }
 
-    // Members: admin full access, public read access for check-in
-    match /members/{memberId} {
-      allow read: if true; // Needed for check-in page and admin panel
-      allow create, update, delete: if isAdmin();
-    }
-
-    // Subscription Plans: public read, admin write
+    // Subscription Plans
+    // Public can read (needed for check-in, displaying plan info). Admin can CRUD.
     match /subscriptionPlans/{planId} {
-      allow read: if true; // Needed for check-in page and admin panel
-      allow create, update, delete: if isAdmin();
+      allow get: if true; // Specific plan lookup
+      allow list: if true; // Listing plans
+      allow write: if isAdmin(); // Create, update, delete
     }
 
-    // Payments: admin full access, public read access for check-in (member status)
-    match /payments/{paymentId} {
-      allow read: if true; // Needed for check-in page (member status) and admin panel
-      allow create, update, delete: if isAdmin();
-    }
-
-    // Classes: public read, admin write
+    // Classes
+    // Public can read (for schedule). Admin can CRUD.
     match /classes/{classId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
+      allow get: if true;
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
-    // Instructors: admin full access
+    // Instructors
+    // Public can read (for class details). Admin can CRUD.
     match /instructors/{instructorId} {
-      allow read: if isAdmin(); // Or true if instructor info is on public class schedule
-      allow create, update, delete: if isAdmin();
+      allow get: if true;
+      allow list: if true;
+      allow write: if isAdmin();
     }
 
-    // Hierarchy Levels: admin full access
+    // Hierarchy Levels
+    // Readable by authenticated users (e.g., for member forms if not admin), Writable by Admin.
     match /hierarchyLevels/{levelId} {
-      allow read: if isAdmin(); // Or true if hierarchy info is displayed publicly
-      allow create, update, delete: if isAdmin();
+      allow get: if request.auth != null || isAdmin(); // Allow authenticated read for forms
+      allow list: if request.auth != null || isAdmin();
+      allow write: if isAdmin();
     }
 
-    // Accounting Entries: admin full access
+    // Members
+    // Admin can CRUD.
+    // Check-in page needs to read specific members by DNI (requires list/query).
+    match /members/{memberId} {
+      allow get: if true; // Allows check-in to get specific member
+      allow list: if true; // Allows check-in to query by DNI and admin to list
+      allow write: if isAdmin();
+    }
+
+    // Payments
+    // Admin can CRUD.
+    // Check-in page needs to read payments for a specific member.
+    match /payments/{paymentId} {
+      allow get: if true; // Allows check-in to get specific payments
+      allow list: if true; // Allows check-in to query by memberId and admin to list
+      allow write: if isAdmin();
+    }
+
+    // Accounting Entries
+    // Admin can CRUD.
     match /accountingEntries/{entryId} {
-      allow read: if isAdmin();
-      allow create, update, delete: if isAdmin();
+      allow read, write: if isAdmin(); // Includes get, list, create, update, delete for admin
     }
 
-    // Check-in Logs: allow anyone to write (for check-in station), admin read
+    // Check-in Logs
+    // Check-in page (any user/unauthenticated) needs to create logs.
+    // Admin needs to read/list.
     match /checkinLogs/{logId} {
-      allow read: if isAdmin();
-      allow create: if true; // Check-in station needs to write these logs
-      allow update, delete: if isAdmin(); // Only admins can modify/delete past logs
-    }
-
-    // Default deny for any other paths not explicitly matched
-    match /{document=**} {
-      allow read, write: if false;
+      allow create: if true; // Allow anyone to create check-in logs
+      allow read, list, update, delete: if isAdmin(); // Admin can manage/view
     }
   }
 }
