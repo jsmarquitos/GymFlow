@@ -5,9 +5,10 @@ import { useState, useMemo } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Loader2, Search } from "lucide-react";
+import { PlusCircle, Loader2, Search, UploadCloud } from "lucide-react"; // Added UploadCloud
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
+import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog"; // Import new dialog
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useMembers } from "@/hooks/useMembers"; 
@@ -24,12 +25,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useRouter } from "next/navigation";
-
+import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 
 export function MembersClient() {
-  const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers } = useMembers();
-  const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
-  const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
+  const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
+  const { hierarchyLevels, isLoading: isLoadingHierarchies, getHierarchyLevelById } = useHierarchyLevels();
+  const { plans: availablePlans, isLoading: isLoadingPlans, getPlanById } = useSubscriptionPlans();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings();
   const { toast } = useToast();
   const router = useRouter();
@@ -38,12 +40,18 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [paymentPromptMember, setPaymentPromptMember] = useState<AdminMember | null>(null);
-  
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false); // State for import dialog
+
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
     const addedMember = await addMember(memberData);
-    toast({ title: "Miembro Añadido", description: `El miembro "${memberData.name}" ha sido creado.` });
-    if (addedMember && !addedMember.primaryMemberId) {
-      setPaymentPromptMember(addedMember);
+    if (addedMember) {
+      toast({ title: "Miembro Añadido", description: `El miembro "${memberData.name}" ha sido creado.` });
+      if (!addedMember.primaryMemberId) {
+        setPaymentPromptMember(addedMember);
+      }
+    } else {
+      // Error already handled by addMember and possibly toasted by it if specific
+      // toast({ title: "Error", description: "No se pudo añadir el miembro.", variant: "destructive" });
     }
   };
 
@@ -93,6 +101,138 @@ export function MembersClient() {
     setPaymentPromptMember(null);
   };
 
+  const validateMemberData = (data: any, rowIndex: number): { validData: Omit<AdminMember, 'id'> | null; error: string | null } => {
+    // Basic validation matching MemberFormDialog (could be more extensive)
+    if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido o demasiado corto.` };
+    if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { validData: null, error: `Fila ${rowIndex + 2}: Email inválido.` };
+    if (!data.dni || !/^\d{8}$/.test(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI inválido (debe tener 8 dígitos).` };
+    if (!data.joinDate || !/^\d{4}-\d{2}-\d{2}$/.test(data.joinDate)) return { validData: null, error: `Fila ${rowIndex + 2}: Fecha de Ingreso inválida (formato YYYY-MM-DD).` };
+    if (!data.status || !["Activo", "Inactivo", "Suspendido"].includes(data.status)) return { validData: null, error: `Fila ${rowIndex + 2}: Estado inválido.` };
+    
+    if (getMemberByDni(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI ${data.dni} ya existe en el sistema.` };
+    if (members.some(m => m.email.toLowerCase() === String(data.email).toLowerCase())) return { validData: null, error: `Fila ${rowIndex + 2}: Email ${data.email} ya existe en el sistema.`};
+
+    const subscriptionPlanId = data.subscriptionPlanId ? String(data.subscriptionPlanId).trim() : null;
+    const primaryMemberDni = data.primaryMemberId ? String(data.primaryMemberId).trim() : null;
+    let actualPrimaryMemberId: string | null = null;
+
+    if (primaryMemberDni) {
+        const primaryMember = getMemberByDni(primaryMemberDni);
+        if (!primaryMember) return { validData: null, error: `Fila ${rowIndex + 2}: DNI del titular (${primaryMemberDni}) no encontrado.` };
+        
+        const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
+        if (!primaryPlan || !primaryPlan.isFamilyPlan) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) no tiene un plan familiar activo.` };
+        
+        const maxDependents = settings?.maxFamilyDependents ?? 2;
+        const currentDependents = members.filter(m => m.primaryMemberId === primaryMember.id).length;
+        if (currentDependents >= maxDependents) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) ha alcanzado el límite de ${maxDependents} adherentes.` };
+        
+        actualPrimaryMemberId = primaryMember.id;
+    } else if (!subscriptionPlanId) {
+        return { validData: null, error: `Fila ${rowIndex + 2}: Debe proveer un ID de Plan de Suscripción o un DNI de titular.` };
+    }
+
+    if (subscriptionPlanId && !getPlanById(subscriptionPlanId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Plan de Suscripción '${subscriptionPlanId}' no encontrado.` };
+    
+    const hierarchyId = data.hierarchyId ? String(data.hierarchyId).trim() : null;
+    if (hierarchyId && !getHierarchyLevelById(hierarchyId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Jerarquía '${hierarchyId}' no encontrado.` };
+
+
+    return {
+      validData: {
+        name: String(data.name),
+        email: String(data.email),
+        dni: String(data.dni),
+        joinDate: String(data.joinDate),
+        status: data.status as "Activo" | "Inactivo" | "Suspendido",
+        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null), // Adherentes no tienen plan propio
+        phone: data.phone ? String(data.phone) : "",
+        hierarchyId: hierarchyId || null,
+        primaryMemberId: actualPrimaryMemberId,
+      },
+      error: null
+    };
+  };
+
+
+  const handleImportFile = async (file: File): Promise<ImportResult> => {
+    const results: ImportResult = { successCount: 0, errorCount: 0, errors: [] };
+    
+    return new Promise((resolve) => {
+      const fileReader = new FileReader();
+      fileReader.onload = async (event) => {
+        try {
+          const fileData = event.target?.result;
+          let parsedData: any[] = [];
+
+          if (file.name.endsWith('.csv')) {
+            const csvResult = Papa.parse(fileData as string, { header: true, skipEmptyLines: true });
+            parsedData = csvResult.data;
+          } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
+            const workbook = XLSX.read(fileData, { type: 'binary' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            parsedData = XLSX.utils.sheet_to_json(worksheet);
+             toast({
+                title: "Importación Excel (Aviso)",
+                description: "La importación de Excel es básica. Se recomienda CSV para mejor manejo de formatos y errores detallados.",
+                variant: "default",
+                duration: 7000,
+            });
+          } else {
+            results.errors.push({ row: 0, message: "Formato de archivo no soportado. Use CSV o Excel.", data: {fileName: file.name} });
+            results.errorCount = 1;
+            resolve(results);
+            return;
+          }
+          
+          if (parsedData.length === 0) {
+            results.errors.push({ row: 0, message: "El archivo está vacío o no contiene datos.", data: {} });
+            results.errorCount = 1;
+            resolve(results);
+            return;
+          }
+
+          for (let i = 0; i < parsedData.length; i++) {
+            const rowData = parsedData[i];
+            const { validData, error } = validateMemberData(rowData, i);
+
+            if (error) {
+              results.errors.push({ row: i, message: error, data: rowData });
+              results.errorCount++;
+              continue;
+            }
+
+            if (validData) {
+              const addedMember = await addMember(validData);
+              if (addedMember) {
+                results.successCount++;
+              } else {
+                // addMember might internally toast, or we can add a generic one here
+                results.errors.push({ row: i, message: "Error desconocido al guardar el miembro en la base de datos.", data: rowData });
+                results.errorCount++;
+              }
+            }
+          }
+          resolve(results);
+
+        } catch (e) {
+          console.error("Error parsing file:", e);
+          results.errors.push({ row: 0, message: "Error al leer o parsear el archivo.", data: {} });
+          results.errorCount = parsedData.length > 0 ? parsedData.length : 1; // Assume all failed if parsing error
+          resolve(results);
+        }
+      };
+
+      if (file.name.endsWith('.csv')) {
+        fileReader.readAsText(file);
+      } else {
+        fileReader.readAsBinaryString(file);
+      }
+    });
+  };
+
+
   if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
       <div className="flex justify-center items-center p-8">
@@ -115,10 +255,16 @@ export function MembersClient() {
             className="pl-10 w-full"
           />
         </div>
-        <Button onClick={openFormForAdd} className="w-full sm:w-auto">
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Añadir Miembro
-        </Button>
+        <div className="flex gap-2 w-full sm:w-auto">
+          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto">
+            <UploadCloud className="mr-2 h-4 w-4" />
+            Importar Miembros
+          </Button>
+          <Button onClick={openFormForAdd} className="w-full sm:w-auto">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Añadir Miembro
+          </Button>
+        </div>
       </div>
       <MembersTable
         members={filteredMembers}
@@ -134,6 +280,11 @@ export function MembersClient() {
         availablePlans={availablePlans} 
         availableHierarchies={hierarchyLevels}
         onSubmit={editingMember ? handleUpdateMemberSubmit : handleAddMemberSubmit}
+      />
+      <ImportMembersDialog
+        isOpen={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        onImportFile={handleImportFile}
       />
       {paymentPromptMember && (
         <AlertDialog open={!!paymentPromptMember} onOpenChange={(isOpen) => !isOpen && setPaymentPromptMember(null)}>
@@ -156,4 +307,3 @@ export function MembersClient() {
     </div>
   );
 }
-
