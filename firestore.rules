@@ -7,81 +7,66 @@ service cloud.firestore {
     // Helper function to check if the user is an admin
     function isAdmin() {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-      // For a more robust production setup, consider using custom claims:
-      // return request.auth != null && request.auth.token.admin == true;
     }
 
-    // Default: Deny all reads and writes
+    // Gym Configuration: public read, admin write
+    match /gym_config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Members: admin full access, public read access for check-in
+    match /members/{memberId} {
+      allow read: if true; // Needed for check-in page and admin panel
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Subscription Plans: public read, admin write
+    match /subscriptionPlans/{planId} {
+      allow read: if true; // Needed for check-in page and admin panel
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payments: admin full access, public read access for check-in (member status)
+    match /payments/{paymentId} {
+      allow read: if true; // Needed for check-in page (member status) and admin panel
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Classes: public read, admin write
+    match /classes/{classId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Instructors: admin full access
+    match /instructors/{instructorId} {
+      allow read: if isAdmin(); // Or true if instructor info is on public class schedule
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Hierarchy Levels: admin full access
+    match /hierarchyLevels/{levelId} {
+      allow read: if isAdmin(); // Or true if hierarchy info is displayed publicly
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Accounting Entries: admin full access
+    match /accountingEntries/{entryId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Check-in Logs: allow anyone to write (for check-in station), admin read
+    match /checkinLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if true; // Check-in station needs to write these logs
+      allow update, delete: if isAdmin(); // Only admins can modify/delete past logs
+    }
+
+    // Default deny for any other paths not explicitly matched
     match /{document=**} {
       allow read, write: if false;
-    }
-
-    // Gym Configuration (main_settings document)
-    // Public can read, Admin can update.
-    match /gym_config/main_settings {
-      allow get: if true;
-      allow update: if isAdmin();
-      // Explicitly deny create, delete, list for this specific document path
-      allow list, create, delete: if false;
-    }
-
-    // Members Collection
-    // WARNING: Allowing public 'get' and 'list' on the members collection is necessary
-    // for the current Check-in client implementation, which fetches member data
-    // client-side. For a more secure production environment, refactor the Check-in
-    // client to use a secure backend endpoint (e.g., a Firebase Function or Next.js API route)
-    // to look up members by DNI. This would allow you to restrict direct client-side
-    // read access to this collection.
-    match /members/{memberId} {
-      allow get, list: if true; // Allows public read/query for Check-in & potentially other public views
-      allow create, update, delete: if isAdmin(); // Admins have full write access
-      // Allow admins to read individual member documents too (covered by get)
-      allow read: if isAdmin(); // Redundant if get/list is true, but explicit for admin
-    }
-
-    // Subscription Plans Collection
-    // Public can read (e.g., for Check-in VIP status, displaying plans), Admin can manage.
-    match /subscriptionPlans/{planId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
-      allow read: if isAdmin(); // Explicit admin read
-    }
-
-    // Classes Collection
-    // Public can read (for schedule), Admin can manage.
-    match /classes/{classId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
-      allow read: if isAdmin(); // Explicit admin read
-    }
-
-    // Instructors Collection
-    // Public can read (if instructor info is displayed publicly), Admin can manage.
-    match /instructors/{instructorId} {
-      allow get, list: if true;
-      allow create, update, delete: if isAdmin();
-      allow read: if isAdmin(); // Explicit admin read
-    }
-
-    // Hierarchy Levels Collection
-    // Only Admins can read and manage.
-    match /hierarchyLevels/{levelId} {
-      allow read, list, create, update, delete: if isAdmin();
-    }
-
-    // Payments Collection
-    // Only Admins can read and manage. (Sensitive Data)
-    match /payments/{paymentId} {
-      allow read, list, create, update, delete: if isAdmin();
-    }
-
-    // Check-in Logs Collection
-    // Anyone can create (for the public check-in page). Only Admins can read.
-    // Logs should generally be immutable once created.
-    match /checkinLogs/{logId} {
-      allow create: if true;
-      allow read, list: if isAdmin();
-      allow update, delete: if false; // Prevent modification or deletion of logs
     }
   }
 }
