@@ -2,11 +2,12 @@
 "use client";
 
 import type { AdminMember } from "@/types";
-import { MOCK_ADMIN_MEMBERS } from "@/lib/constants";
+// MOCK_ADMIN_MEMBERS is no longer used for automatic seeding
+// import { MOCK_ADMIN_MEMBERS } from "@/lib/constants"; 
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit, where } from 'firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, query } from 'firebase/firestore'; // Removed writeBatch and limit as they were for seeding
+// import { v4 as uuidv4 } from 'uuid'; // No longer needed for seeding
 import { useAuth } from "@/hooks/useAuth"; 
 
 interface MemberContextType {
@@ -38,29 +39,17 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     }
     try {
       const membersCollectionRef = collection(db, MEMBERS_COLLECTION);
-      const q = query(membersCollectionRef, limit(1));
-      const querySnapshot = await getDocs(q);
-
-      if (querySnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) {
-        console.log('Colección de miembros vacía (MemberContext), poblando con datos mock...');
-        const batch = writeBatch(db);
-        MOCK_ADMIN_MEMBERS.forEach(member => {
-          const memberData = { ...member, primaryMemberId: member.primaryMemberId || null, phone: member.phone || null };
-          const docRef = doc(db, MEMBERS_COLLECTION, member.id || uuidv4());
-          batch.set(docRef, memberData);
-        });
-        await batch.commit();
-        setMembers(MOCK_ADMIN_MEMBERS.map(m => ({...m, primaryMemberId: m.primaryMemberId || null, phone: m.phone || null})).sort((a,b) => a.name.localeCompare(b.name)));
-      } else {
-        const allDocsSnapshot = await getDocs(membersCollectionRef);
-        const fetchedMembers = allDocsSnapshot.docs.map(doc => ({ 
-            id: doc.id, 
-            ...doc.data(), 
-            primaryMemberId: doc.data().primaryMemberId || null,
-            phone: doc.data().phone || null 
-        } as AdminMember));
-        setMembers(fetchedMembers.sort((a,b) => a.name.localeCompare(b.name)));
-      }
+      // Removed the logic that checks if the collection is empty and seeds MOCK_ADMIN_MEMBERS.
+      // Now it will only fetch existing members.
+      const allDocsSnapshot = await getDocs(membersCollectionRef);
+      const fetchedMembers = allDocsSnapshot.docs.map(doc => ({ 
+          id: doc.id, 
+          ...doc.data(), 
+          primaryMemberId: doc.data().primaryMemberId || null,
+          phone: doc.data().phone || null 
+      } as AdminMember));
+      setMembers(fetchedMembers.sort((a,b) => a.name.localeCompare(b.name)));
+      
     } catch (error) {
       console.error("Error al obtener miembros de Firestore (MemberContext):", error);
       setMembers([]); 
@@ -74,10 +63,10 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       if (user && user.role === 'admin') { 
         setIsLoading(true); 
         fetchMembers();
-      } else if (!user) {
+      } else if (!user) { // Also fetch for non-logged-in users for check-in page
         setIsLoading(true);
         fetchMembers();
-      } else {
+      } else { // For logged-in non-admin users, clear members if not needed, or handle appropriately
         setMembers([]);
         setIsLoading(false);
       }
