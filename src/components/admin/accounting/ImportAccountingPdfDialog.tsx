@@ -118,6 +118,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     let successCount = 0;
     let errorCount = 0;
     const updatedTransactions = [...extractedTransactions];
+    const pendingTransactionsToImport = updatedTransactions.filter(tx => tx.status === 'pending').length;
 
     for (let i = 0; i < updatedTransactions.length; i++) {
       const transaction = updatedTransactions[i];
@@ -176,18 +177,24 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     setExtractedTransactions(updatedTransactions);
     setIsImporting(false);
 
-    if (successCount > 0 && errorCount === 0) {
+    if (pendingTransactionsToImport === 0 && extractedTransactions.length > 0) {
+         toast({
+            title: "Nada para Importar",
+            description: "Todos los movimientos listados ya han sido procesados o marcados con error.",
+            variant: "default",
+        });
+    } else if (successCount > 0 && errorCount === 0) {
       toast({
         title: "Importación Exitosa",
         description: `${successCount} movimiento(s) importado(s) correctamente desde el PDF.`,
         variant: "default",
       });
-      onOpenChange(false); // Close dialog only if all are successful
+      onOpenChange(false); 
     } else if (successCount > 0 && errorCount > 0) {
       toast({
         title: "Importación Parcial",
         description: `${successCount} movimiento(s) importado(s). ${errorCount} tuvieron errores. Revisa los detalles en el diálogo.`,
-        variant: "default", // Use default for partial success
+        variant: "default", 
       });
     } else if (successCount === 0 && errorCount > 0) {
       toast({
@@ -195,19 +202,6 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         description: `No se pudo importar ningún movimiento. ${errorCount} tuvieron errores. Revisa los detalles.`,
         variant: "destructive",
       });
-    } else if (successCount === 0 && errorCount === 0 && updatedTransactions.length > 0 && updatedTransactions.every(tx => tx.status !== 'pending')) {
-        toast({
-            title: "Sin Cambios",
-            description: "No había movimientos nuevos pendientes para importar o ya fueron procesados.",
-            variant: "default",
-        });
-    } else if (successCount === 0 && errorCount === 0 && updatedTransactions.filter(tx => tx.status === 'pending').length === 0 && updatedTransactions.length > 0) {
-        // Case where all items were already 'imported' or 'error' before clicking import.
-         toast({
-            title: "Nada para Importar",
-            description: "Todos los movimientos listados ya han sido procesados o marcados con error.",
-            variant: "default",
-        });
     }
   };
 
@@ -342,4 +336,3 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     </Dialog>
   );
 }
-
