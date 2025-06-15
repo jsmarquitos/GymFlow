@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon } from "lucide-react";
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // VIP_PLAN_NAME added
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -134,20 +134,25 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     let memberPlanName: string | undefined = "Sin Plan";
     let isVipMember = false;
 
-    if (member.subscriptionPlanId) {
+    // Refined VIP Check
+    if (member.subscriptionPlanId === VIP_PLAN_ID) {
+        isVipMember = true;
+        const planFromContext = getPlanById(VIP_PLAN_ID);
+        memberPlanName = planFromContext ? planFromContext.name : VIP_PLAN_NAME;
+    } else if (member.subscriptionPlanId) {
         const plan = getPlanById(member.subscriptionPlanId);
         if (plan) {
             memberPlanName = plan.name;
-            if (plan.id === VIP_PLAN_ID || (VIP_PLAN_NAME && plan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase())) {
+            // Ensure VIP_PLAN_NAME is defined and not empty before comparing
+            if (VIP_PLAN_NAME && VIP_PLAN_NAME.trim() !== "" && plan.name && plan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
                 isVipMember = true;
             }
-        } else if (member.subscriptionPlanId === VIP_PLAN_ID) { 
-            isVipMember = true;
-            memberPlanName = VIP_PLAN_NAME; 
         } else {
+            // If plan not in context but ID was not VIP_PLAN_ID, this is an unknown plan
             memberPlanName = "Plan Desconocido";
         }
     }
+    // If member.subscriptionPlanId is null, isVipMember remains false, memberPlanName remains "Sin Plan"
 
     if (isVipMember) {
       onVipCheckinStatusChange(true); 
@@ -230,7 +235,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       if (displayInfo) {
         onCheckinStatusChange(displayInfo.messageType); 
       }
-    } else {
+    } else { // For non-VIP, non-dependent members
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -256,7 +261,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else if (member.status === "Suspendido") {
         message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
         messageType = "error";
-      } else {
+      } else { // Inactivo
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
