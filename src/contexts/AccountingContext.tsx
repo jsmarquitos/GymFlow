@@ -5,7 +5,7 @@ import type { AccountingEntry } from "@/types";
 import { MOCK_ACCOUNTING_ENTRIES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore'; // Added getDocs
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 
@@ -93,7 +93,20 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   const addAccountingEntry = async (newEntryData: Omit<AccountingEntry, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
     try {
-      await addDoc(collection(db, ACCOUNTING_COLLECTION), newEntryData);
+      const entryToSave: Omit<AccountingEntry, 'id'> = {
+        date: newEntryData.date,
+        type: newEntryData.type,
+        category: newEntryData.category,
+        description: newEntryData.description,
+        amount: newEntryData.amount,
+        memberId: newEntryData.memberId ?? null,
+        memberName: newEntryData.memberName ?? null,
+        relatedPaymentId: newEntryData.relatedPaymentId ?? null,
+        supplier: newEntryData.supplier ?? null,
+        invoiceNumber: newEntryData.invoiceNumber ?? null,
+        notes: newEntryData.notes ?? null,
+      };
+      await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
     } catch (error) {
       console.error("Error al añadir movimiento contable a Firestore (AccountingContext):", error);
     }
@@ -103,7 +116,22 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
-      await updateDoc(entryDocRef, updatedEntryData);
+      const { id, ...dataToUpdate } = updatedEntryData; // Exclude id from the data payload for update
+      
+      const updatePayload = {
+        date: dataToUpdate.date,
+        type: dataToUpdate.type,
+        category: dataToUpdate.category,
+        description: dataToUpdate.description,
+        amount: dataToUpdate.amount,
+        memberId: dataToUpdate.memberId ?? null,
+        memberName: dataToUpdate.memberName ?? null,
+        relatedPaymentId: dataToUpdate.relatedPaymentId ?? null,
+        supplier: dataToUpdate.supplier ?? null,
+        invoiceNumber: dataToUpdate.invoiceNumber ?? null,
+        notes: dataToUpdate.notes ?? null,
+      };
+      await updateDoc(entryDocRef, updatePayload);
     } catch (error) {
       console.error("Error al actualizar movimiento contable en Firestore (AccountingContext):", error);
     }
