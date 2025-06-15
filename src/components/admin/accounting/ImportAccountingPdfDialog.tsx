@@ -8,14 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, UploadCloud, FileText, AlertTriangle, CheckCircle, Info, ListChecks, CalendarDays, Edit3, Banknote } from 'lucide-react';
-import type { AccountingEntry, TransactionType } from '@/types';
-import { format, parse } from "date-fns"; // Keep parse for DD-MM-YYYY
+import type { AccountingEntry, TransactionType, IncomeCategory, ExpenseCategory } from '@/types';
+import { format, parse } from "date-fns"; 
 import { es } from "date-fns/locale";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHeader, TableHead, TableRow, TableCaption } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '@/lib/constants';
+import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
 
 // Represents a single extracted transaction before full validation/typing for AccountingEntry
 interface ExtractedTransaction {
@@ -31,7 +31,7 @@ interface ExtractedTransaction {
 interface ImportAccountingPdfDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSubmit: (data: Omit<AccountingEntry, 'id' | 'memberName' | 'relatedPaymentId'>) => Promise<void>; // onSubmit now expects a Promise
+  onSubmit: (data: Omit<AccountingEntry, 'id' | 'memberName' | 'relatedPaymentId'>) => Promise<void>; 
 }
 
 export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: ImportAccountingPdfDialogProps) {
@@ -61,8 +61,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
       if (file.type === "application/pdf") {
         setSelectedFile(file);
         setProcessingError(null);
-        setExtractedTransactions([]); // Clear previous extractions
-        // Automatically try to process if a file is selected
+        setExtractedTransactions([]); 
         processPdfForAccounting(file);
       } else {
         setSelectedFile(null);
@@ -76,7 +75,6 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
   };
 
   const parseAmount = (amountStr: string): number => {
-    // Example: "$ -50.280,00" -> -50280.00 or "$ 2.242,79" -> 2242.79
     const cleaned = amountStr.replace(/\$\s*/g, '').replace(/\./g, '').replace(/,/g, '.');
     return parseFloat(cleaned);
   };
@@ -88,11 +86,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     setProcessingError(null);
     setExtractedTransactions([]);
 
-    // ** SIMULATED PDF PROCESSING AND AI EXTRACTION for Mercado Pago format **
-    // In a real implementation:
-    // 1. Use a library like pdf.js to extract text.
-    // 2. Send text to a Genkit flow to parse 'DETALLE DE MOVIMIENTOS'.
-    await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate processing time
+    await new Promise(resolve => setTimeout(resolve, 1500)); 
 
     if (file.name.toLowerCase().includes("error")) {
       setProcessingError("Simulación: Error al procesar el PDF. No se pudo extraer información.");
@@ -100,7 +94,6 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
       return;
     }
 
-    // Simulate successful extraction based on the user-provided PDF structure
     const simulatedData: ExtractedTransaction[] = [
       { originalIndex: 0, date: "01-06-2025", description: "Transferencia enviada Jorge Alberto Saban", operationId: "113561202676", amount: parseAmount("$-50.280,00"), status: 'pending' },
       { originalIndex: 1, date: "02-06-2025", description: "Rendimientos", operationId: "1729741638922", amount: parseAmount("$2.242,79"), status: 'pending' },
@@ -121,28 +114,42 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
 
     for (let i = 0; i < updatedTransactions.length; i++) {
       const transaction = updatedTransactions[i];
-      if (transaction.status === 'imported' || transaction.status === 'error') continue; // Skip already processed
+      if (transaction.status === 'imported' || transaction.status === 'error') continue; 
 
       try {
-        // Parse DD-MM-YYYY to Date object, then format to YYYY-MM-DD
         const parsedDate = parse(transaction.date, "dd-MM-yyyy", new Date());
         const formattedDate = format(parsedDate, "yyyy-MM-dd");
 
         const type: TransactionType = transaction.amount >= 0 ? 'Ingreso' : 'Gasto';
-        const category = type === 'Ingreso' ? INCOME_CATEGORIES[4] : EXPENSE_CATEGORIES[7]; // 'Otro Ingreso' / 'Otro Gasto'
+        
+        let category: string;
+        let supplier: string | null = null;
 
+        if (type === 'Ingreso') {
+          if (transaction.description.toLowerCase().includes("transferencia recibida")) {
+            category = INCOME_CATEGORIES[0]; // "Cuota de Membresía"
+          } else {
+            category = INCOME_CATEGORIES[4]; // "Otro Ingreso"
+          }
+        } else { // Gasto
+          category = EXPENSE_CATEGORIES[7]; // "Otro Gasto"
+          if (transaction.description.toLowerCase().startsWith("transferencia enviada ")) {
+            supplier = transaction.description.substring("transferencia enviada ".length).trim();
+          }
+        }
+        
         const accountingEntryData: Omit<AccountingEntry, 'id' | 'memberName' | 'relatedPaymentId'> = {
           date: formattedDate,
           type: type,
           category: category,
           description: transaction.description,
-          amount: Math.abs(transaction.amount), // Amount is always positive in AccountingEntry
-          supplier: type === 'Gasto' ? (transaction.operationId || 'PDF Import') : null,
-          invoiceNumber: transaction.operationId,
+          amount: Math.abs(transaction.amount),
+          supplier: supplier,
+          invoiceNumber: transaction.operationId, // PDF "ID de la operacion" -> "invoiceNumber"
           notes: `Importado desde PDF: ${selectedFile?.name || 'Desconocido'}. Operación ID: ${transaction.operationId}`,
-          memberId: null, 
+          memberId: null, // Member ID/Name not extracted from PDF in this simulation
         };
-        await onSubmit(accountingEntryData); // onSubmit is now async
+        await onSubmit(accountingEntryData); 
         updatedTransactions[i] = { ...transaction, status: 'imported' };
         successCount++;
       } catch (e: any) {
@@ -150,23 +157,19 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         updatedTransactions[i] = { ...transaction, status: 'error', error: e.message || "Error desconocido durante la importación." };
         errorCount++;
       }
-      // Update state incrementally to show progress (optional)
-      // setExtractedTransactions([...updatedTransactions]); 
     }
-    setExtractedTransactions(updatedTransactions); // Final update of statuses
+    setExtractedTransactions(updatedTransactions);
     setIsImporting(false);
 
-    // Optionally, provide a summary toast
-    // toast({ title: "Importación Completada", description: `${successCount} importados, ${errorCount} errores.`});
     if (errorCount === 0 && successCount > 0) {
-        onOpenChange(false); // Close dialog if all successful
+        onOpenChange(false); 
     }
   };
 
   const getBadgeVariant = (status: ExtractedTransaction['status']) => {
-    if (status === 'imported') return 'default'; // Greenish
+    if (status === 'imported') return 'default'; 
     if (status === 'error') return 'destructive';
-    return 'secondary'; // Pending
+    return 'secondary'; 
   };
 
 
@@ -225,11 +228,11 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
                   <Info className="h-4 w-4 !text-sky-700 dark:!text-sky-300" />
                   <AlertTitle>Revisión Manual</AlertTitle>
                   <AlertDescription className="text-xs">
-                      Los movimientos se importarán con una categoría genérica ("Otro Ingreso" / "Otro Gasto"). Podrás editarlos luego si es necesario.
+                      Los movimientos se importarán con una categoría genérica si no es "Transferencia Recibida" (que se mapea a "Cuota de Membresía"). Podrás editarlos luego.
                       Las fechas deben estar en formato DD-MM-YYYY en el PDF.
                   </AlertDescription>
               </Alert>
-              <ScrollArea className="h-[calc(90vh - 400px)] border rounded-md"> {/* Adjusted height */}
+              <ScrollArea className="h-[calc(90vh - 400px)] border rounded-md"> 
                 <Table>
                   <TableHeader>
                     <TableRow>
