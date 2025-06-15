@@ -2,12 +2,9 @@
 "use client";
 
 import type { PaymentRecord } from "@/types";
-// MOCK_PAYMENT_RECORDS is no longer used for automatic seeding
-// import { MOCK_PAYMENT_RECORDS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, query, orderBy } from 'firebase/firestore';
-// import { v4 as uuidv4 } from 'uuid'; // No longer needed for seeding
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth";
 
 interface PaymentContextType {
@@ -28,53 +25,53 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: authIsLoading } = useAuth();
 
-  const fetchPayments = useCallback(async () => {
-    // setIsLoading(true); // Handled by the useEffect that calls this
-    if (!db) { 
-      console.error("Firestore no está inicializado (PaymentContext). No se pueden cargar los pagos."); 
-      setPayments([]); 
-      setIsLoading(false); // Ensure loading is false if db isn't there
-      return; 
-    }
-    try {
-      const paymentsCollectionRef = collection(db, PAYMENTS_COLLECTION);
-      // Removed the logic that checks if the collection is empty and seeds MOCK_PAYMENT_RECORDS.
-      // Now it will only fetch existing payments.
-      const allDocsQuery = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'));
-      const allDocsSnapshot = await getDocs(allDocsQuery);
-      const fetchedPayments = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PaymentRecord));
-      setPayments(fetchedPayments);
-      
-    } catch (error) {
-      console.error("Error al obtener pagos de Firestore (PaymentContext):", error);
-      setPayments([]); 
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (!authIsLoading) { // Wait for auth to resolve
-      if ((user && user.role === 'admin') || !user) { // Fetch if admin or if no user (for check-in)
-        setIsLoading(true); 
-        fetchPayments();
+    let unsubscribe = () => {};
+
+    const loadPayments = () => {
+      // setIsLoading(true); // isLoading is set to true initially
+      if (!db) { 
+        console.error("Firestore no está inicializado (PaymentContext)."); 
+        setPayments([]); 
+        setIsLoading(false);
+        return; 
+      }
+      
+      const q = query(collection(db, PAYMENTS_COLLECTION), orderBy('paymentDate', 'desc'));
+      unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const fetchedPayments = querySnapshot.docs.map(doc => ({ 
+          id: doc.id, 
+          ...doc.data() 
+        } as PaymentRecord));
+        setPayments(fetchedPayments);
+        setIsLoading(false); // Set loading false after first data or update
+      }, (error) => {
+        console.error("Error al obtener pagos de Firestore (PaymentContext):", error);
+        setPayments([]); 
+        setIsLoading(false);
+      });
+    };
+
+    if (!authIsLoading) {
+      if ((user && user.role === 'admin') || !user) {
+        setIsLoading(true); // Set loading true before starting listener
+        loadPayments();
       } else {
-        // For logged-in non-admin users, clear payments and stop loading,
-        // as they don't have a payments view and check-in logic relies on !user state.
         setPayments([]);
         setIsLoading(false);
       }
+    } else {
+      setIsLoading(true); // Reflect auth loading state
     }
-  }, [user, authIsLoading, fetchPayments]);
+
+    return () => unsubscribe();
+  }, [user, authIsLoading]);
 
   const addPayment = async (newPaymentData: Omit<PaymentRecord, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
     try {
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
-      const newFullPayment = { ...newPaymentData, id: docRef.id };
-      setPayments(prevPayments => 
-        [...prevPayments, newFullPayment].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())
-      );
+      await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
+      // No need to manually update state, onSnapshot will handle it.
     } catch (error) {
       console.error("Error al añadir pago a Firestore (PaymentContext):", error);
     }
@@ -85,10 +82,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     try {
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, updatedPaymentData.id);
       await updateDoc(paymentDocRef, updatedPaymentData);
-      setPayments(prevPayments => 
-        prevPayments.map(p => p.id === updatedPaymentData.id ? updatedPaymentData : p)
-                    .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime())
-      );
+      // No need to manually update state, onSnapshot will handle it.
     } catch (error) {
       console.error("Error al actualizar pago en Firestore (PaymentContext):", error);
     }
@@ -99,7 +93,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     try {
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, paymentId);
       await deleteDoc(paymentDocRef);
-      setPayments(prevPayments => prevPayments.filter(p => p.id !== paymentId));
+      // No need to manually update state, onSnapshot will handle it.
     } catch (error) {
       console.error("Error al eliminar pago de Firestore (PaymentContext):", error);
     }

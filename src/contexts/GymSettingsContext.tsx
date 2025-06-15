@@ -5,7 +5,7 @@ import type { GymSettings } from '@/types';
 import { MOCK_GYM_SETTINGS } from '@/lib/constants';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig'; 
-import { doc, getDoc, setDoc } from 'firebase/firestore'; 
+import { doc, setDoc, onSnapshot } from 'firebase/firestore'; 
 
 interface GymSettingsContextType {
   settings: GymSettings | null;
@@ -23,51 +23,59 @@ export function GymSettingsProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const fetchSettings = async () => {
-      setIsLoading(true);
+    let unsubscribe = () => {};
+
+    const setupSettingsListener = () => {
+      // setIsLoading(true); // isLoading is true by default
       if (!db) {
-        console.error("Firestore no está inicializado. Verifica firebaseConfig.ts y las variables de entorno.");
-        setSettings(null); // Establecer a null si no hay DB
+        console.error("Firestore no está inicializado. Verifica firebaseConfig.ts.");
+        setSettings(MOCK_GYM_SETTINGS); // Fallback to mock
         setIsLoading(false);
         return;
       }
-      try {
-        const settingsDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_ID);
-        const docSnap = await getDoc(settingsDocRef);
 
+      const settingsDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_ID);
+
+      unsubscribe = onSnapshot(settingsDocRef, async (docSnap) => { 
         if (docSnap.exists()) {
           setSettings(docSnap.data() as GymSettings);
         } else {
           console.log('No se encontró configuración en Firestore, inicializando con MOCK_GYM_SETTINGS.');
-          await setDoc(settingsDocRef, MOCK_GYM_SETTINGS);
-          setSettings(MOCK_GYM_SETTINGS); // Establecer con mocks después de sembrar
+          try {
+            await setDoc(settingsDocRef, MOCK_GYM_SETTINGS);
+            // setSettings(MOCK_GYM_SETTINGS); // Listener will pick this up
+          } catch (seedError) {
+            console.error("Error al sembrar configuración inicial:", seedError);
+            setSettings(MOCK_GYM_SETTINGS); // Fallback to mock on seed error
+          }
         }
-      } catch (error) {
-        console.error("Error al obtener la configuración del gimnasio de Firestore:", error);
-        setSettings(null); // Establecer a null en caso de error
-      } finally {
+        setIsLoading(false); // Set loading false after first snapshot or seeding attempt
+      }, (error) => {
+        console.error("Error al obtener/suscribir la configuración del gimnasio de Firestore:", error);
+        setSettings(MOCK_GYM_SETTINGS); // Fallback to mock on error
         setIsLoading(false);
-      }
+      });
     };
 
-    fetchSettings();
-  }, []);
+    setupSettingsListener();
+
+    return () => unsubscribe();
+  }, []); // Run once on mount
 
   const updateSettings = useCallback(async (newSettings: GymSettings) => {
     if (!db) {
       console.error("Firestore no está inicializado. No se pueden guardar los cambios.");
       return;
     }
-    setIsLoading(true); 
+    // isLoading state will be handled by the onSnapshot listener if it causes a state update.
+    // If you want immediate feedback, you could set isLoading true here and false in a .then/.catch
     try {
       const settingsDocRef = doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_ID);
       await setDoc(settingsDocRef, newSettings, { merge: true }); 
-      setSettings(newSettings);
+      // setSettings(newSettings); // Listener will update the state
       console.log("Configuración del gimnasio actualizada en Firestore.");
     } catch (error) {
       console.error("Error al actualizar la configuración del gimnasio en Firestore:", error);
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 
