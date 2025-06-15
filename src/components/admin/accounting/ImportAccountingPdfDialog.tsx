@@ -100,6 +100,11 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
       { originalIndex: 2, date: "02-06-2025", description: "Transferencia recibida Sergio Dain Molina", operationId: "113135603357", amount: parseAmount("$30.000,00"), status: 'pending' },
       { originalIndex: 3, date: "02-06-2025", description: "Transferencia recibida FERNANDO ALBERTO FERRARI BARTOLINI", operationId: "113608343944", amount: parseAmount("$15.000,00"), status: 'pending' },
       { originalIndex: 4, date: "02-06-2025", description: "Transferencia recibida ORTUNO ANDREA ANTONIA", operationId: "113610365836", amount: parseAmount("$30.000,00"), status: 'pending' },
+      { originalIndex: 5, date: "03-06-2025", description: "Pago de servicios DIGITAL HOUSE SA", operationId: "MP1234567890", amount: parseAmount("$-12.500,00"), status: 'pending' },
+      { originalIndex: 6, date: "03-06-2025", description: "Transferencia recibida MARIA LUISA GOMEZ", operationId: "113610365999", amount: parseAmount("$25.000,00"), status: 'pending' },
+      { originalIndex: 7, date: "04-06-2025", description: "Ingreso de dinero por QR", operationId: "QR778899001", amount: parseAmount("$5.000,00"), status: 'pending' },
+      { originalIndex: 8, date: "04-06-2025", description: "Débito automático Netflix.com", operationId: "DEBNETFLIX0625", amount: parseAmount("$-3.500,00"), status: 'pending' },
+      { originalIndex: 9, date: "05-06-2025", description: "Transferencia enviada Equipos Fitness SRL", operationId: "113561202999", amount: parseAmount("$-88.000,00"), status: 'pending' },
     ];
     
     setExtractedTransactions(simulatedData);
@@ -118,6 +123,9 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
 
       try {
         const parsedDate = parse(transaction.date, "dd-MM-yyyy", new Date());
+        if (!parsedDate || isNaN(parsedDate.getTime())) {
+          throw new Error(`Fecha inválida: ${transaction.date}`);
+        }
         const formattedDate = format(parsedDate, "yyyy-MM-dd");
 
         const type: TransactionType = transaction.amount >= 0 ? 'Ingreso' : 'Gasto';
@@ -135,6 +143,10 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
           category = EXPENSE_CATEGORIES[7]; // "Otro Gasto"
           if (transaction.description.toLowerCase().startsWith("transferencia enviada ")) {
             supplier = transaction.description.substring("transferencia enviada ".length).trim();
+          } else if (transaction.description.toLowerCase().startsWith("pago de servicios ")) {
+             supplier = transaction.description.substring("pago de servicios ".length).trim();
+          } else if (transaction.description.toLowerCase().startsWith("débito automático ")) {
+            supplier = transaction.description.substring("débito automático ".length).trim();
           }
         }
         
@@ -145,9 +157,9 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
           description: transaction.description,
           amount: Math.abs(transaction.amount),
           supplier: supplier,
-          invoiceNumber: transaction.operationId, // PDF "ID de la operacion" -> "invoiceNumber"
+          invoiceNumber: transaction.operationId, 
           notes: `Importado desde PDF: ${selectedFile?.name || 'Desconocido'}. Operación ID: ${transaction.operationId}`,
-          memberId: null, // Member ID/Name not extracted from PDF in this simulation
+          memberId: null, 
         };
         await onSubmit(accountingEntryData); 
         updatedTransactions[i] = { ...transaction, status: 'imported' };
