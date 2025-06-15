@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, LogIn, LogOut, CalendarDays, Menu } from 'lucide-react'; // Dumbbell, Users, ClipboardList, UserPlus removed
+import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint } from 'lucide-react'; // Dumbbell, Users, ClipboardList, UserPlus removed, Fingerprint added
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,6 +38,12 @@ export function Header() {
 
   const gymName = settingsIsLoading || !settings?.gymName ? "GymFlow" : settings.gymName;
 
+  const handleOpenCheckin = () => {
+    if (typeof window !== 'undefined') {
+      window.open('/checkin', '_blank');
+    }
+  };
+
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
@@ -53,6 +59,17 @@ export function Header() {
           </nav>
 
           <ThemeToggle />
+          {!authIsLoading && user && user.role === 'admin' && (
+            <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleOpenCheckin}
+                title="Abrir Check-in"
+            >
+                <Fingerprint className="h-5 w-5 text-primary" />
+                <span className="sr-only">Abrir Check-in</span>
+            </Button>
+          )}
           {!authIsLoading && user && (
             <Button variant="ghost" size="icon" onClick={logout} title="Cerrar Sesión">
               <LogOut className="h-5 w-5 text-destructive" />
@@ -63,6 +80,17 @@ export function Header() {
         
         <div className="flex items-center space-x-2 md:hidden">
           <ThemeToggle />
+          {!authIsLoading && user && user.role === 'admin' && (
+             <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleOpenCheckin}
+                title="Abrir Check-in"
+            >
+                <Fingerprint className="h-5 w-5 text-primary" />
+                <span className="sr-only">Abrir Check-in</span>
+            </Button>
+          )}
           <Button 
             variant="ghost" 
             size="icon" 
@@ -80,6 +108,20 @@ export function Header() {
             {navItems.map((item) => (
               <NavItem key={item.href} {...item} onClick={() => setMobileMenuOpen(false)} />
             ))}
+            {/* Admin-specific "Open Check-in" button in mobile menu */}
+            {!authIsLoading && user && user.role === 'admin' && (
+                 <Button
+                    variant="ghost"
+                    onClick={() => {
+                        handleOpenCheckin();
+                        setMobileMenuOpen(false);
+                    }}
+                    className="w-full justify-start"
+                >
+                    <Fingerprint className="mr-2 h-5 w-5 text-primary" />
+                    Abrir Check-in
+                </Button>
+            )}
             <div className="border-t pt-2 mt-2">
               {!authIsLoading && user && (
                 <Button variant="ghost" onClick={() => { logout(); setMobileMenuOpen(false); }} className="w-full justify-start text-destructive">
@@ -93,3 +135,4 @@ export function Header() {
     </header>
   );
 }
+
