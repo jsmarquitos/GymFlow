@@ -8,6 +8,7 @@ import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
+import { toast } from "@/hooks/use-toast"; // Import toast
 
 interface AccountingContextType {
   entries: AccountingEntry[];
@@ -40,7 +41,6 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       
       try {
         const accountingCollectionRef = collection(db, ACCOUNTING_COLLECTION);
-        // Check for emptiness and seed only if necessary, once.
         const initialCheckSnapshot = await getDocs(query(accountingCollectionRef, firestoreQueryLimit(1)));
         if (initialCheckSnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0) {
           console.log('[AccountingContext] Firestore collection empty, seeding mocks...');
@@ -91,7 +91,15 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   }, [user, authIsLoading]);
 
   const addAccountingEntry = useCallback(async (newEntryData: Omit<AccountingEntry, 'id'>) => {
-    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    if (!db) { 
+      console.error("Firestore no inicializado (AccountingContext)."); 
+      toast({
+        title: "Error de Base de Datos",
+        description: "No se pudo conectar con Firestore para añadir el movimiento contable.",
+        variant: "destructive",
+      });
+      return; 
+    }
     try {
       const entryToSave: Omit<AccountingEntry, 'id'> = {
         date: newEntryData.date,
@@ -107,16 +115,30 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         notes: newEntryData.notes ?? null,
       };
       await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
+      // Snapshot listener will update state, no toast needed for success here as it's an automatic process
     } catch (error) {
-      console.error("Error al añadir movimiento contable a Firestore (AccountingContext):", error);
+      console.error("[AccountingContext] Error al añadir movimiento contable a Firestore:", error);
+      toast({ // Add toast notification for failure
+        title: "Error Contable",
+        description: "No se pudo registrar el movimiento en la contabilidad. Revisa la consola para más detalles.",
+        variant: "destructive",
+      });
     }
-  }, []);
+  }, []); // Keep dependency array empty as toast is stable
 
   const updateAccountingEntry = useCallback(async (updatedEntryData: AccountingEntry) => {
-    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    if (!db) { 
+      console.error("Firestore no inicializado (AccountingContext)."); 
+      toast({
+        title: "Error de Base de Datos",
+        description: "No se pudo conectar con Firestore para actualizar el movimiento contable.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
-      const { id, ...dataToUpdate } = updatedEntryData; // Exclude id from the data payload for update
+      const { id, ...dataToUpdate } = updatedEntryData; 
       
       const updatePayload = {
         date: dataToUpdate.date,
@@ -134,16 +156,34 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       await updateDoc(entryDocRef, updatePayload);
     } catch (error) {
       console.error("Error al actualizar movimiento contable en Firestore (AccountingContext):", error);
+      toast({
+        title: "Error al Actualizar",
+        description: "No se pudo actualizar el movimiento contable.",
+        variant: "destructive",
+      });
     }
   }, []);
 
   const deleteAccountingEntry = useCallback(async (entryId: string) => {
-    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    if (!db) { 
+      console.error("Firestore no inicializado (AccountingContext)."); 
+      toast({
+        title: "Error de Base de Datos",
+        description: "No se pudo conectar con Firestore para eliminar el movimiento contable.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
       await deleteDoc(entryDocRef);
     } catch (error) {
       console.error("Error al eliminar movimiento contable de Firestore (AccountingContext):", error);
+      toast({
+        title: "Error al Eliminar",
+        description: "No se pudo eliminar el movimiento contable.",
+        variant: "destructive",
+      });
     }
   }, []);
 
