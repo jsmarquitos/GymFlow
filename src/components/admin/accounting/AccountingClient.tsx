@@ -6,9 +6,10 @@ import type { AccountingEntry, TransactionType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Search, CalendarIcon, Loader2, TrendingUp, TrendingDown, Landmark } from "lucide-react"; 
+import { PlusCircle, Search, CalendarIcon, Loader2, TrendingUp, TrendingDown, Landmark, UploadCloud } from "lucide-react"; 
 import { AccountingTable } from "./AccountingTable";
 import { AccountingFormDialog } from "./AccountingFormDialog";
+import { ImportAccountingPdfDialog } from "./ImportAccountingPdfDialog"; // Import new dialog
 import { AccountingSummaryCard } from "./AccountingSummaryCard";
 import {
   AlertDialog,
@@ -27,14 +28,15 @@ import { format, parseISO, isValid, startOfMonth, endOfMonth } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { useAccounting } from "@/hooks/useAccounting"; 
-import { useMembers } from "@/hooks/useMembers"; // Needed if form links members
+import { useMembers } from "@/hooks/useMembers"; 
 
 export function AccountingClient() {
   const { entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading: isLoadingAccounting } = useAccounting();
-  const { members, isLoading: isLoadingMembers } = useMembers(); // For member names if linked
+  const { members, isLoading: isLoadingMembers } = useMembers(); 
   const { toast } = useToast();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isPdfImportDialogOpen, setIsPdfImportDialogOpen] = useState(false); // State for PDF import dialog
   const [editingEntry, setEditingEntry] = useState<AccountingEntry | null>(null);
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
 
@@ -92,6 +94,16 @@ export function AccountingClient() {
   const openDeleteConfirm = (entryId: string) => {
     setDeletingEntryId(entryId);
   };
+
+  const handlePdfImportSubmit = async (importedEntryData: Omit<AccountingEntry, 'id' | 'memberName' | 'relatedPaymentId'>) => {
+    // Here, memberName and relatedPaymentId might not be relevant for PDF imports directly
+    // unless the AI can extract them or they are manually added.
+    // For now, we assume the PDF data is sufficient.
+    await addAccountingEntry(importedEntryData);
+    toast({ title: "Movimiento Importado desde PDF", description: `El movimiento "${importedEntryData.description}" ha sido registrado.` });
+    setIsPdfImportDialogOpen(false); // Close dialog after import
+  };
+
 
   const enrichedEntries = useMemo(() => {
     return entries.map(e => ({
@@ -203,9 +215,14 @@ export function AccountingClient() {
             <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
           </Popover>
         </div>
-        <Button onClick={openFormForAdd} className="w-full lg:w-auto mt-4 lg:mt-0">
-          <PlusCircle className="mr-2 h-4 w-4" /> Añadir Movimiento
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto mt-4 lg:mt-0">
+          <Button onClick={() => setIsPdfImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto">
+            <UploadCloud className="mr-2 h-4 w-4" /> Importar desde PDF
+          </Button>
+          <Button onClick={openFormForAdd} className="w-full sm:w-auto">
+            <PlusCircle className="mr-2 h-4 w-4" /> Añadir Movimiento
+          </Button>
+        </div>
       </div>
       
       <AccountingTable entries={filteredAndDateRangedEntries} onEdit={openFormForEdit} onDelete={openDeleteConfirm} isLoading={isLoadingAccounting} />
@@ -215,6 +232,12 @@ export function AccountingClient() {
         onOpenChange={setIsFormOpen} 
         entry={editingEntry} 
         onSubmit={editingEntry ? handleUpdateEntrySubmit : handleAddEntrySubmit}
+      />
+
+      <ImportAccountingPdfDialog
+        isOpen={isPdfImportDialogOpen}
+        onOpenChange={setIsPdfImportDialogOpen}
+        onSubmit={handlePdfImportSubmit}
       />
 
       <AlertDialog open={!!deletingEntryId} onOpenChange={(isOpen) => !isOpen && setDeletingEntryId(null)}>
