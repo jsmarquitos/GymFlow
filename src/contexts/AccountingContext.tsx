@@ -5,7 +5,7 @@ import type { AccountingEntry } from "@/types";
 import { MOCK_ACCOUNTING_ENTRIES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore'; // Added getDocs
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 
