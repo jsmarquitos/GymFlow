@@ -96,12 +96,12 @@ export function AccountingClient() {
   };
 
   const handlePdfImportSubmit = async (importedEntryData: Omit<AccountingEntry, 'id' | 'memberName' | 'relatedPaymentId'>) => {
-    // Here, memberName and relatedPaymentId might not be relevant for PDF imports directly
-    // unless the AI can extract them or they are manually added.
-    // For now, we assume the PDF data is sufficient.
+    // This function is called for each transaction from the PDF import dialog.
+    // The success/error of addAccountingEntry itself will be handled by its own internal toasts (if any)
+    // or by the summary toast in ImportAccountingPdfDialog.
     await addAccountingEntry(importedEntryData);
-    toast({ title: "Movimiento Importado desde PDF", description: `El movimiento "${importedEntryData.description}" ha sido registrado.` });
-    setIsPdfImportDialogOpen(false); // Close dialog after import
+    // Individual toast removed to prevent multiple toasts during batch import.
+    // A summary toast will be shown by ImportAccountingPdfDialog.
   };
 
 

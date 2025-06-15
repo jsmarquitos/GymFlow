@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHeader, TableHead, TableRow, TableCap
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
+import { useToast } from '@/hooks/use-toast'; // Import useToast
 
 // Represents a single extracted transaction before full validation/typing for AccountingEntry
 interface ExtractedTransaction {
@@ -40,6 +41,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
   const [processingError, setProcessingError] = useState<string | null>(null);
   const [extractedTransactions, setExtractedTransactions] = useState<ExtractedTransaction[]>([]);
   const [isImporting, setIsImporting] = useState(false);
+  const { toast } = useToast(); // Initialize useToast
 
   const resetDialog = useCallback(() => {
     setSelectedFile(null);
@@ -141,11 +143,12 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
           }
         } else { // Gasto
           category = EXPENSE_CATEGORIES[7]; // "Otro Gasto"
-          if (transaction.description.toLowerCase().startsWith("transferencia enviada ")) {
+          const lowerDesc = transaction.description.toLowerCase();
+          if (lowerDesc.startsWith("transferencia enviada ")) {
             supplier = transaction.description.substring("transferencia enviada ".length).trim();
-          } else if (transaction.description.toLowerCase().startsWith("pago de servicios ")) {
+          } else if (lowerDesc.startsWith("pago de servicios ")) {
              supplier = transaction.description.substring("pago de servicios ".length).trim();
-          } else if (transaction.description.toLowerCase().startsWith("débito automático ")) {
+          } else if (lowerDesc.startsWith("débito automático ")) {
             supplier = transaction.description.substring("débito automático ".length).trim();
           }
         }
@@ -173,8 +176,38 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     setExtractedTransactions(updatedTransactions);
     setIsImporting(false);
 
-    if (errorCount === 0 && successCount > 0) {
-        onOpenChange(false); 
+    if (successCount > 0 && errorCount === 0) {
+      toast({
+        title: "Importación Exitosa",
+        description: `${successCount} movimiento(s) importado(s) correctamente desde el PDF.`,
+        variant: "default",
+      });
+      onOpenChange(false); // Close dialog only if all are successful
+    } else if (successCount > 0 && errorCount > 0) {
+      toast({
+        title: "Importación Parcial",
+        description: `${successCount} movimiento(s) importado(s). ${errorCount} tuvieron errores. Revisa los detalles en el diálogo.`,
+        variant: "default", // Use default for partial success
+      });
+    } else if (successCount === 0 && errorCount > 0) {
+      toast({
+        title: "Error de Importación",
+        description: `No se pudo importar ningún movimiento. ${errorCount} tuvieron errores. Revisa los detalles.`,
+        variant: "destructive",
+      });
+    } else if (successCount === 0 && errorCount === 0 && updatedTransactions.length > 0 && updatedTransactions.every(tx => tx.status !== 'pending')) {
+        toast({
+            title: "Sin Cambios",
+            description: "No había movimientos nuevos pendientes para importar o ya fueron procesados.",
+            variant: "default",
+        });
+    } else if (successCount === 0 && errorCount === 0 && updatedTransactions.filter(tx => tx.status === 'pending').length === 0 && updatedTransactions.length > 0) {
+        // Case where all items were already 'imported' or 'error' before clicking import.
+         toast({
+            title: "Nada para Importar",
+            description: "Todos los movimientos listados ya han sido procesados o marcados con error.",
+            variant: "default",
+        });
     }
   };
 
@@ -286,7 +319,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
                 <Button type="button" variant="outline" onClick={resetDialog} disabled={isImporting}>
                     Cancelar / Cargar Otro PDF
                 </Button>
-                <Button onClick={handleImportAllVerified} disabled={isImporting || extractedTransactions.every(tx => tx.status === 'imported' || tx.status === 'error')}>
+                <Button onClick={handleImportAllVerified} disabled={isImporting || extractedTransactions.filter(tx=>tx.status === 'pending').length === 0}>
                   {isImporting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {isImporting ? "Importando..." : "Importar Movimientos Verificados"}
                   {!isImporting && ` (${extractedTransactions.filter(tx=>tx.status === 'pending').length})`}
