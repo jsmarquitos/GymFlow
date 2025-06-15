@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, UploadCloud, FileText, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Loader2, UploadCloud, FileText, AlertTriangle, CheckCircle, Download } from 'lucide-react'; // Added Download icon
 import type { AdminMember } from '@/types';
 
 interface ImportMembersDialogProps {
@@ -22,6 +22,9 @@ export interface ImportResult {
   errorCount: number;
   errors: { row: number; message: string; data: any }[];
 }
+
+const EXPECTED_CSV_COLUMNS = "name,email,dni,joinDate,status,subscriptionPlanId,phone,hierarchyId,primaryMemberId";
+const CSV_TEMPLATE_FILENAME = "plantilla_importacion_miembros.csv";
 
 export function ImportMembersDialog({ isOpen, onOpenChange, onImportFile }: ImportMembersDialogProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -57,8 +60,23 @@ export function ImportMembersDialog({ isOpen, onOpenChange, onImportFile }: Impo
     setIsProcessing(false);
     onOpenChange(false);
   };
+
+  const handleDownloadTemplate = () => {
+    const csvContent = EXPECTED_CSV_COLUMNS;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      link.setAttribute("href", url);
+      link.setAttribute("download", CSV_TEMPLATE_FILENAME);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+  };
   
-  const expectedCsvColumns = "name,email,dni,joinDate,status,subscriptionPlanId,phone,hierarchyId,primaryMemberId";
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) closeDialog(); else onOpenChange(true); }}>
@@ -76,14 +94,26 @@ export function ImportMembersDialog({ isOpen, onOpenChange, onImportFile }: Impo
         <div className="py-4 flex-grow overflow-y-auto space-y-6 pr-2">
           <div className="space-y-2">
             <Label htmlFor="member-import-file">Seleccionar Archivo</Label>
-            <Input
-              id="member-import-file"
-              type="file"
-              accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
-              onChange={handleFileChange}
-              disabled={isProcessing}
-              className="file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-            />
+            <div className="flex items-center gap-2">
+              <Input
+                id="member-import-file"
+                type="file"
+                accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                onChange={handleFileChange}
+                disabled={isProcessing}
+                className="flex-grow file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadTemplate}
+                title="Descargar plantilla CSV"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Plantilla
+              </Button>
+            </div>
             {selectedFile && <p className="text-xs text-muted-foreground">Archivo seleccionado: {selectedFile.name}</p>}
           </div>
 
@@ -92,7 +122,7 @@ export function ImportMembersDialog({ isOpen, onOpenChange, onImportFile }: Impo
             <AlertTitle className="font-semibold">Instrucciones para el Archivo</AlertTitle>
             <AlertDescription className="text-xs space-y-1 mt-1">
               <p>El archivo debe tener una fila de encabezado con los siguientes nombres de columna (en orden o no, pero los nombres deben coincidir):</p>
-              <code className="block bg-muted p-1.5 rounded text-xs font-mono">{expectedCsvColumns}</code>
+              <code className="block bg-muted p-1.5 rounded text-xs font-mono">{EXPECTED_CSV_COLUMNS}</code>
               <p><strong>Campos obligatorios:</strong> name, email, dni, joinDate, status. `subscriptionPlanId` es obligatorio si no es adherente.</p>
               <p><strong>Formato de fecha:</strong> YYYY-MM-DD para `joinDate`.</p>
               <p><strong>Valores para `status`:</strong> Activo, Inactivo, Suspendido.</p>
@@ -167,3 +197,4 @@ export function ImportMembersDialog({ isOpen, onOpenChange, onImportFile }: Impo
     </Dialog>
   );
 }
+
