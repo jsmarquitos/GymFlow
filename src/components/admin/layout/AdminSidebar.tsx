@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, Award, ClipboardList, BarChart } from "lucide-react";
+import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark } from "lucide-react"; // Added Landmark
 import type { NavItemConfig } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -25,6 +25,7 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, adminOnly: true },
   { href: "/admin/classes", label: "Clases", icon: Activity, adminOnly: true },
   { href: "/admin/payments", label: "Pagos", icon: Receipt, adminOnly: true },
+  { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, adminOnly: true }, // New Item
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, adminOnly: true },
   { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, adminOnly: true }, 
   { href: "/admin/settings", label: "Configuración", icon: Settings, adminOnly: true },

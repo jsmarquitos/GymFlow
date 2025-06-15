@@ -1,6 +1,6 @@
 
-import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel } from "@/types";
-import { format } from "date-fns";
+import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
+import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
 
 export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
@@ -64,17 +64,14 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
 ];
 
 const today = new Date();
-const oneMonthAgo = new Date(today);
-oneMonthAgo.setMonth(today.getMonth() - 1);
-const twoMonthsAgo = new Date(today);
-twoMonthsAgo.setMonth(today.getMonth() - 2);
-const oneMonthFromNow = new Date(today);
-oneMonthFromNow.setMonth(today.getMonth() + 1);
+const oneMonthAgo = subMonths(today, 1);
+const twoMonthsAgo = subMonths(today, 2);
+const oneMonthFromNow = addMonths(today, 1);
 
 
 export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
   {
-    id: "member_001", // Carlos Santana - Titular Plan Familiar
+    id: "member_001", 
     name: "Carlos Santana (Titular)",
     email: "carlos.s@example.com",
     joinDate: "2023-05-15",
@@ -86,7 +83,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     primaryMemberId: null,
   },
   {
-    id: "member_002", // Laura Vargas - Adherente de Carlos
+    id: "member_002", 
     name: "Laura Vargas (Adherente)",
     email: "laura.v@example.com",
     joinDate: "2024-01-20",
@@ -98,7 +95,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     primaryMemberId: "member_001", 
   },
   {
-    id: "member_008", // Otro adherente de Carlos
+    id: "member_008", 
     name: "Miguel Santana (Adherente)",
     email: "miguel.s@example.com",
     joinDate: "2024-01-20",
@@ -129,7 +126,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     status: "Suspendido",
     subscriptionPlanId: "plan_basic_mensual",
     dni: "44332211",
-    phone: "", // Empty phone
+    phone: "", 
     hierarchyId: "h_advanced",
     primaryMemberId: null,
   },
@@ -363,7 +360,7 @@ export const MOCK_GYM_SETTINGS: GymSettings = {
   instagramUrl: "https://instagram.com/gymflow",
   facebookUrl: "https://facebook.com/gymflow",
   twitterUrl: "https://twitter.com/gymflow",
-  maxFamilyDependents: 2, // Valor por defecto para el límite de adherentes
+  maxFamilyDependents: 2, 
 };
 
 export const MOCK_INSTRUCTORS: Instructor[] = [
@@ -389,6 +386,70 @@ export const MOCK_INSTRUCTORS: Instructor[] = [
     email: "sofia.t@gymflow.com",
     specialization: "HIIT, Cardio, Preparación Física General",
     joinDate: "2023-01-15",
+  },
+];
+
+export const INCOME_CATEGORIES: IncomeCategory[] = [
+  'Cuota de Membresía',
+  'Venta de Productos',
+  'Alquiler de Espacios',
+  'Servicios Adicionales',
+  'Otro Ingreso',
+];
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  'Alquiler de Local',
+  'Servicios Públicos (Luz, Agua, etc.)',
+  'Sueldos y Salarios',
+  'Equipamiento y Mantenimiento',
+  'Marketing y Publicidad',
+  'Limpieza y Suministros',
+  'Impuestos y Licencias',
+  'Otro Gasto',
+];
+
+export const MOCK_ACCOUNTING_ENTRIES: AccountingEntry[] = [
+  {
+    id: "acc_001",
+    date: format(today, "yyyy-MM-dd"),
+    type: "Ingreso",
+    category: "Cuota de Membresía",
+    description: "Cuota mensual Carlos Santana",
+    amount: 79.99,
+    memberId: "member_001",
+    memberName: "Carlos Santana (Titular)",
+    relatedPaymentId: "pay_001",
+    notes: "Pago Plan Familiar",
+  },
+  {
+    id: "acc_002",
+    date: format(subMonths(today,1), "yyyy-MM-dd"),
+    type: "Gasto",
+    category: "Alquiler de Local",
+    description: "Alquiler mes anterior",
+    amount: 1200,
+    supplier: "Inmobiliaria Central",
+    invoiceNumber: "INV-ALQ-052024",
+    notes: "Pago puntual",
+  },
+  {
+    id: "acc_003",
+    date: format(subMonths(today,1), "yyyy-MM-dd"),
+    type: "Ingreso",
+    category: "Venta de Productos",
+    description: "Venta de 2 batidos de proteína",
+    amount: 10,
+    notes: "Cliente: Ana Activa",
+  },
+   {
+    id: "acc_004",
+    date: format(today, "yyyy-MM-dd"),
+    type: "Gasto",
+    category: "Servicios Públicos (Luz, Agua, etc.)",
+    description: "Factura de Luz",
+    amount: 150.75,
+    supplier: "Compañía Eléctrica Local",
+    invoiceNumber: "LUZ-062024-789",
   },
 ];
 

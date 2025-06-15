@@ -1,0 +1,131 @@
+
+"use client";
+
+import type { AccountingEntry } from "@/types";
+import { MOCK_ACCOUNTING_ENTRIES } from "@/lib/constants";
+import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { db } from '@/lib/firebaseConfig';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
+import { useAuth } from "@/hooks/useAuth";
+
+interface AccountingContextType {
+  entries: AccountingEntry[];
+  addAccountingEntry: (newEntry: Omit<AccountingEntry, 'id'>) => Promise<void>;
+  updateAccountingEntry: (updatedEntry: AccountingEntry) => Promise<void>;
+  deleteAccountingEntry: (entryId: string) => Promise<void>;
+  isLoading: boolean;
+  getEntryById: (entryId: string) => AccountingEntry | undefined;
+}
+
+export const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
+
+const ACCOUNTING_COLLECTION = 'accountingEntries';
+
+export function AccountingProvider({ children }: { children: ReactNode }) {
+  const [entries, setEntries] = useState<AccountingEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const { user, isLoading: authIsLoading } = useAuth();
+
+  useEffect(() => {
+    let unsubscribe = () => {};
+
+    const loadAccountingEntries = async () => {
+      if (!db) { 
+        console.error("Firestore no está inicializado (AccountingContext)."); 
+        setEntries([]); 
+        setIsLoading(false);
+        return; 
+      }
+      
+      try {
+        const accountingCollectionRef = collection(db, ACCOUNTING_COLLECTION);
+        // Check for emptiness and seed only if necessary, once.
+        const initialCheckSnapshot = await getDocs(query(accountingCollectionRef, firestoreQueryLimit(1)));
+        if (initialCheckSnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0) {
+          console.log('[AccountingContext] Firestore collection empty, seeding mocks...');
+          const batch = writeBatch(db);
+          MOCK_ACCOUNTING_ENTRIES.forEach(entry => {
+            const entryId = entry.id || uuidv4();
+            const docRef = doc(db, ACCOUNTING_COLLECTION, entryId);
+            batch.set(docRef, { ...entry, id: entryId });
+          });
+          await batch.commit();
+          console.log('[AccountingContext] Mocks seeded.');
+        }
+
+        const q = query(accountingCollectionRef, orderBy('date', 'desc'));
+        unsubscribe = onSnapshot(q, (querySnapshot) => {
+          const fetchedEntries = querySnapshot.docs.map(doc => ({ 
+            id: doc.id, 
+            ...doc.data() 
+          } as AccountingEntry));
+          setEntries(fetchedEntries);
+          setIsLoading(false); 
+        }, (error) => {
+          console.error("Error al obtener movimientos contables de Firestore (AccountingContext):", error);
+          setEntries(MOCK_ACCOUNTING_ENTRIES); 
+          setIsLoading(false);
+        });
+
+      } catch (error) {
+        console.error("[AccountingContext] Error in loadAccountingEntries:", error);
+        setEntries(MOCK_ACCOUNTING_ENTRIES);
+        setIsLoading(false);
+      }
+    };
+
+    if (!authIsLoading) {
+      if (user && user.role === 'admin') {
+        setIsLoading(true);
+        loadAccountingEntries();
+      } else {
+        setEntries([]);
+        setIsLoading(false);
+      }
+    } else {
+      setIsLoading(true);
+    }
+
+    return () => unsubscribe();
+  }, [user, authIsLoading]);
+
+  const addAccountingEntry = async (newEntryData: Omit<AccountingEntry, 'id'>) => {
+    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    try {
+      await addDoc(collection(db, ACCOUNTING_COLLECTION), newEntryData);
+    } catch (error) {
+      console.error("Error al añadir movimiento contable a Firestore (AccountingContext):", error);
+    }
+  };
+
+  const updateAccountingEntry = async (updatedEntryData: AccountingEntry) => {
+    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    try {
+      const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
+      await updateDoc(entryDocRef, updatedEntryData);
+    } catch (error) {
+      console.error("Error al actualizar movimiento contable en Firestore (AccountingContext):", error);
+    }
+  };
+
+  const deleteAccountingEntry = async (entryId: string) => {
+    if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
+    try {
+      const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
+      await deleteDoc(entryDocRef);
+    } catch (error) {
+      console.error("Error al eliminar movimiento contable de Firestore (AccountingContext):", error);
+    }
+  };
+
+  const getEntryById = useCallback((entryId: string) => {
+    return entries.find(entry => entry.id === entryId);
+  }, [entries]);
+
+  return (
+    <AccountingContext.Provider value={{ entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading, getEntryById }}>
+      {children}
+    </AccountingContext.Provider>
+  );
+}

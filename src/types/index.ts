@@ -30,7 +30,7 @@ export interface SubscriptionPlan {
   duration: 'Mensual' | 'Trimestral' | 'Anual' | 'Otro';
   features: string[];
   description?: string;
-  isFamilyPlan?: boolean; // Optional: to explicitly mark a family plan
+  isFamilyPlan?: boolean; 
 }
 
 export interface HierarchyLevel {
@@ -47,9 +47,9 @@ export interface AdminMember {
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
   dni?: string;
-  phone?: string; // Added phone field
+  phone?: string;
   hierarchyId?: string | null;
-  primaryMemberId?: string | null; // ID of the primary account holder if this is a dependent
+  primaryMemberId?: string | null; 
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -69,10 +69,10 @@ export interface PaymentRecord {
 }
 
 export interface User {
-  id: string; // Firebase UID
+  id: string; 
   email: string; 
-  name?: string; // Firebase displayName or derived
-  role?: 'admin'; // Role will be set if email matches admin email
+  name?: string; 
+  role?: 'admin'; 
 }
 
 export interface GymSettings {
@@ -83,7 +83,7 @@ export interface GymSettings {
   instagramUrl?: string;
   facebookUrl?: string;
   twitterUrl?: string;
-  maxFamilyDependents?: number; // Nuevo campo para el límite de adherentes
+  maxFamilyDependents?: number; 
 }
 
 export interface Instructor {
@@ -92,11 +92,9 @@ export interface Instructor {
   email: string;
   specialization: string; 
   bio?: string;
-  // profilePictureUrl?: string; // Kept optional in type, but removed from usage
   joinDate: string; 
 }
 
-// Utilizado en CheckinClient.tsx
 export interface MemberDisplayInfo {
   name: string;
   status: AdminMember["status"];
@@ -106,8 +104,8 @@ export interface MemberDisplayInfo {
   message: string;
   messageType: "success" | "warning" | "error";
   isVip?: boolean; 
-  isDependent?: boolean; // To indicate if the person checking in is a dependent
-  primaryMemberName?: string; // Name of the primary member if dependent
+  isDependent?: boolean; 
+  primaryMemberName?: string; 
 }
 
 
@@ -119,5 +117,40 @@ export interface CheckinLogEntry {
   timestamp: string; 
   statusShown: 'success' | 'warning' | 'error' | 'info'; 
   messageShown: string;
+}
+
+// Accounting Types
+export type TransactionType = 'Ingreso' | 'Gasto';
+
+export type IncomeCategory = 
+  | 'Cuota de Membresía'
+  | 'Venta de Productos'
+  | 'Alquiler de Espacios'
+  | 'Servicios Adicionales'
+  | 'Otro Ingreso';
+
+export type ExpenseCategory =
+  | 'Alquiler de Local'
+  | 'Servicios Públicos (Luz, Agua, etc.)'
+  | 'Sueldos y Salarios'
+  | 'Equipamiento y Mantenimiento'
+  | 'Marketing y Publicidad'
+  | 'Limpieza y Suministros'
+  | 'Impuestos y Licencias'
+  | 'Otro Gasto';
+
+export interface AccountingEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: TransactionType;
+  category: string; // Could be IncomeCategory or ExpenseCategory, or custom
+  description: string; // More specific description of the transaction
+  amount: number; // Always positive. Type field determines if it's income or expense.
+  memberId?: string | null; // Link to member if it's a membership fee
+  memberName?: string | null; // For display convenience
+  relatedPaymentId?: string | null; // Link to PaymentRecord if applicable
+  supplier?: string | null; // For expenses
+  invoiceNumber?: string | null; // For expenses
+  notes?: string | null;
 }
 

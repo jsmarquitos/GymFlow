@@ -16,6 +16,7 @@ import { InstructorProvider } from '@/contexts/InstructorContext';
 import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
+import { AccountingProvider } from '@/contexts/AccountingContext'; // Import AccountingProvider
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react'; 
@@ -67,7 +68,7 @@ export default function RootLayout({
 
   const clientResolvedMainClasses = cn(
     "flex-grow",
-    showMainHeaderClient && "pt-16", // Padding for main header
+    showMainHeaderClient && "pt-16", 
     !isAdminPathClient && !isCheckinPathClient && defaultMainAnimationClass,
     isCheckinPathClient ? "px-0 pb-0 max-w-full" : 
     isAdminPathClient ? "" : 
@@ -100,15 +101,17 @@ export default function RootLayout({
                   <InstructorProvider>
                     <ClassScheduleProvider>
                       <PaymentProvider>
-                        <ThemeProvider
-                          attribute="class"
-                          defaultTheme="system"
-                          enableSystem
-                          disableTransitionOnChange
-                        >
-                          {bodyContent}
-                          <Toaster />
-                        </ThemeProvider>
+                        <AccountingProvider> {/* Added AccountingProvider */}
+                          <ThemeProvider
+                            attribute="class"
+                            defaultTheme="system"
+                            enableSystem
+                            disableTransitionOnChange
+                          >
+                            {bodyContent}
+                            <Toaster />
+                          </ThemeProvider>
+                        </AccountingProvider>
                       </PaymentProvider>
                     </ClassScheduleProvider>
                   </InstructorProvider>
