@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon } from "lucide-react";
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants"; // VIP_PLAN_NAME added
 import type { AdminMember, CheckinLogEntry, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
@@ -91,7 +91,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [form, onVipCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
-    // Enfocar el input DNI cuando el formulario está visible y listo
     if (!memberDisplayInfo && !error && !isSubmitting) {
       focusDniInput();
     }
@@ -103,7 +102,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 5000); // Reset after 5 seconds
+      }, 5000); 
     }
     return () => {
       clearResetTimer();
@@ -115,10 +114,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
-    onVipCheckinStatusChange(false);
-    onCheckinStatusChange('idle');
+    onVipCheckinStatusChange(false); 
+    onCheckinStatusChange('idle'); 
 
-    await new Promise(resolve => setTimeout(resolve, 700));
+    await new Promise(resolve => setTimeout(resolve, 700)); 
 
     const member = getMemberByDni(data.dni);
 
@@ -126,7 +125,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
-      onCheckinStatusChange('info');
+      onCheckinStatusChange('info'); 
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
       return;
     }
@@ -136,30 +135,31 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     let isVipMember = false;
 
     if (member.subscriptionPlanId) {
-      const ownPlan = getPlanById(member.subscriptionPlanId);
-      if (ownPlan) {
-        memberPlanName = ownPlan.name;
-        const isVipById = ownPlan.id === VIP_PLAN_ID;
-        const isVipByName = ownPlan.name && VIP_PLAN_NAME && ownPlan.name.trim() === VIP_PLAN_NAME.trim();
-        if (isVipById || isVipByName) {
-          isVipMember = true;
+        const plan = getPlanById(member.subscriptionPlanId);
+        if (plan) {
+            memberPlanName = plan.name;
+            if (plan.id === VIP_PLAN_ID || (VIP_PLAN_NAME && plan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase())) {
+                isVipMember = true;
+            }
+        } else if (member.subscriptionPlanId === VIP_PLAN_ID) { 
+            isVipMember = true;
+            memberPlanName = VIP_PLAN_NAME; 
+        } else {
+            memberPlanName = "Plan Desconocido";
         }
-      } else {
-        memberPlanName = "Plan Desconocido";
-      }
     }
 
     if (isVipMember) {
-      onVipCheckinStatusChange(true);
+      onVipCheckinStatusChange(true); 
       displayInfo = {
         name: member.name,
-        status: member.status,
+        status: member.status, 
         planName: memberPlanName,
         message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`,
         messageType: "success",
         isVip: true,
       };
-      onCheckinStatusChange('success');
+      // onCheckinStatusChange('success') is handled by onVipCheckinStatusChange in parent
     } else if (member.primaryMemberId) {
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
@@ -227,7 +227,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
           isDependent: true,
         };
       }
-      if (displayInfo) onCheckinStatusChange(displayInfo.messageType);
+      if (displayInfo) {
+        onCheckinStatusChange(displayInfo.messageType); 
+      }
     } else {
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
@@ -259,7 +261,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         messageType = "error";
       }
       displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType };
-      onCheckinStatusChange(displayInfo.messageType);
+      onCheckinStatusChange(displayInfo.messageType); 
     }
 
     if (displayInfo) {
@@ -429,3 +431,4 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     </div>
   );
 }
+
