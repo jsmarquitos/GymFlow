@@ -28,7 +28,7 @@ import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { usePayments } from "@/hooks/usePayments"; 
 import { useMembers } from "@/hooks/useMembers";   
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation"; // Added usePathname
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -52,6 +52,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const currentPathname = usePathname(); // Get current pathname
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRecord | null>(null);
@@ -69,43 +70,40 @@ export function PaymentsClient({}: PaymentsClientProps) {
     setEditingPayment(null);
     setInitialMemberForForm(prefillMember || null);
     setIsFormOpen(true);
-  }, []); // Dependencies: setEditingPayment, setInitialMemberForForm, setIsFormOpen (which are stable via useState)
+  }, []);
 
   useEffect(() => {
     const memberIdQuery = searchParams.get('newPaymentForMemberId');
     const memberNameQuery = searchParams.get('newPaymentForMemberName');
     if (memberIdQuery && memberNameQuery) {
       openFormForAdd({ id: memberIdQuery, name: decodeURIComponent(memberNameQuery) });
-      // Clean URL params after processing
-      const newPath = pathnameWithoutParams(window.location.pathname);
-      router.replace(newPath, undefined, { shallow: true });
+      router.replace(currentPathname, { scroll: false }); // Use currentPathname and shallow routing
     }
-  }, [searchParams, router, openFormForAdd]);
-
-  // Helper function to get pathname without query params
-  const pathnameWithoutParams = (fullPath: string) => {
-    return fullPath.split('?')[0];
-  };
+  }, [searchParams, router, openFormForAdd, currentPathname]);
 
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
-    const paymentWithDetails: Omit<PaymentRecord, 'id'> = {
-      ...newPaymentData,
-      memberName: member ? member.name : "Desconocido",
-    };
-    await addPayment(paymentWithDetails);
-    toast({ title: "Pago Añadido", description: `El pago para ${paymentWithDetails.memberName} ha sido registrado.` });
+    if (!member) {
+      toast({ title: "Error", description: "No se encontró el miembro seleccionado.", variant: "destructive" });
+      return;
+    }
+    await addPayment(newPaymentData, member.name); // Pass memberName to addPayment
+    toast({ title: "Pago Añadido", description: `El pago para ${member.name} ha sido registrado.` });
   };
   
   const handleUpdatePaymentSubmit = async (updatedPaymentData: PaymentRecord) => {
      const member = getMemberById(updatedPaymentData.memberId);
+     if (!member) {
+        toast({ title: "Error", description: "No se encontró el miembro original del pago.", variant: "destructive" });
+        return;
+     }
      const paymentWithDetails = {
       ...updatedPaymentData,
-      memberName: member ? member.name : updatedPaymentData.memberName, 
+      memberName: member.name, 
      };
     await updatePayment(paymentWithDetails);
-    toast({ title: "Pago Actualizado", description: `El pago para ${paymentWithDetails.memberName} ha sido actualizado.` });
+    toast({ title: "Pago Actualizado", description: `El pago para ${member.name} ha sido actualizado.` });
   };
 
   const handleDeletePayment = async () => {
@@ -121,7 +119,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   const openFormForEdit = (paymentItem: PaymentRecord) => {
     setEditingPayment(paymentItem);
-    setInitialMemberForForm(null); // Clear prefill if editing
+    setInitialMemberForForm(null);
     setIsFormOpen(true);
   };
   
@@ -292,4 +290,3 @@ export function PaymentsClient({}: PaymentsClientProps) {
     </div>
   );
 }
-

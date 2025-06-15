@@ -1,15 +1,16 @@
 
 "use client";
 
-import type { PaymentRecord } from "@/types";
+import type { PaymentRecord, TransactionType, IncomeCategory } from "@/types";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth";
+import { useAccounting } from "@/hooks/useAccounting"; // Import useAccounting
 
 interface PaymentContextType {
   payments: PaymentRecord[];
-  addPayment: (newPayment: Omit<PaymentRecord, 'id'>) => Promise<void>;
+  addPayment: (newPayment: Omit<PaymentRecord, 'id' | 'memberName'>, memberName: string) => Promise<void>; // Added memberName
   updatePayment: (updatedPayment: PaymentRecord) => Promise<void>;
   deletePayment: (paymentId: string) => Promise<void>;
   isLoading: boolean;
@@ -24,12 +25,12 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: authIsLoading } = useAuth();
+  const { addAccountingEntry } = useAccounting(); // Get addAccountingEntry
 
   useEffect(() => {
     let unsubscribe = () => {};
 
     const loadPayments = () => {
-      // setIsLoading(true); // isLoading is set to true initially
       if (!db) { 
         console.error("Firestore no está inicializado (PaymentContext)."); 
         setPayments([]); 
@@ -44,7 +45,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
           ...doc.data() 
         } as PaymentRecord));
         setPayments(fetchedPayments);
-        setIsLoading(false); // Set loading false after first data or update
+        setIsLoading(false);
       }, (error) => {
         console.error("Error al obtener pagos de Firestore (PaymentContext):", error);
         setPayments([]); 
@@ -54,26 +55,46 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
     if (!authIsLoading) {
       if ((user && user.role === 'admin') || !user) {
-        setIsLoading(true); // Set loading true before starting listener
+        setIsLoading(true);
         loadPayments();
       } else {
         setPayments([]);
         setIsLoading(false);
       }
     } else {
-      setIsLoading(true); // Reflect auth loading state
+      setIsLoading(true);
     }
 
     return () => unsubscribe();
   }, [user, authIsLoading]);
 
-  const addPayment = async (newPaymentData: Omit<PaymentRecord, 'id'>) => {
+  const addPayment = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>, memberName: string) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
+    
+    const paymentToSave: Omit<PaymentRecord, 'id'> = {
+      ...newPaymentData,
+      memberName: memberName, // Ensure memberName is part of the data saved
+    };
+
     try {
-      await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
-      // No need to manually update state, onSnapshot will handle it.
+      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentToSave);
+      // Payment successfully added, now create accounting entry
+      const accountingEntryData = {
+        date: paymentToSave.paymentDate, // Already in YYYY-MM-DD
+        type: 'Ingreso' as TransactionType,
+        category: 'Cuota de Membresía' as IncomeCategory,
+        description: `Pago cuota de ${paymentToSave.memberName}`,
+        amount: paymentToSave.amount,
+        memberId: paymentToSave.memberId,
+        memberName: paymentToSave.memberName,
+        relatedPaymentId: docRef.id,
+        notes: `Registro automático por pago de cuota. ${paymentToSave.notes || ''}`.trim(),
+      };
+      await addAccountingEntry(accountingEntryData);
+      console.log(`Accounting entry created for payment ${docRef.id}`);
+      // onSnapshot will update local state for payments
     } catch (error) {
-      console.error("Error al añadir pago a Firestore (PaymentContext):", error);
+      console.error("Error al añadir pago y/o entrada contable a Firestore (PaymentContext):", error);
     }
   };
 
@@ -82,7 +103,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     try {
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, updatedPaymentData.id);
       await updateDoc(paymentDocRef, updatedPaymentData);
-      // No need to manually update state, onSnapshot will handle it.
+      // onSnapshot will update local state
     } catch (error) {
       console.error("Error al actualizar pago en Firestore (PaymentContext):", error);
     }
@@ -91,9 +112,11 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const deletePayment = async (paymentId: string) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
     try {
+      // Consider also deleting or voiding the related accounting entry if business logic requires.
+      // For now, just deleting the payment.
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, paymentId);
       await deleteDoc(paymentDocRef);
-      // No need to manually update state, onSnapshot will handle it.
+      // onSnapshot will update local state
     } catch (error) {
       console.error("Error al eliminar pago de Firestore (PaymentContext):", error);
     }

@@ -16,7 +16,7 @@ import { InstructorProvider } from '@/contexts/InstructorContext';
 import { HierarchyLevelProvider } from '@/contexts/HierarchyLevelContext';
 import { MemberProvider } from '@/contexts/MemberContext';
 import { PaymentProvider } from '@/contexts/PaymentContext';
-import { AccountingProvider } from '@/contexts/AccountingContext'; // Import AccountingProvider
+import { AccountingProvider } from '@/contexts/AccountingContext';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react'; 
@@ -100,8 +100,8 @@ export default function RootLayout({
                 <MemberProvider>
                   <InstructorProvider>
                     <ClassScheduleProvider>
-                      <PaymentProvider>
-                        <AccountingProvider> {/* Added AccountingProvider */}
+                      <AccountingProvider> {/* AccountingProvider now wraps PaymentProvider */}
+                        <PaymentProvider>
                           <ThemeProvider
                             attribute="class"
                             defaultTheme="system"
@@ -111,8 +111,8 @@ export default function RootLayout({
                             {bodyContent}
                             <Toaster />
                           </ThemeProvider>
-                        </AccountingProvider>
-                      </PaymentProvider>
+                        </PaymentProvider>
+                      </AccountingProvider>
                     </ClassScheduleProvider>
                   </InstructorProvider>
                 </MemberProvider>
