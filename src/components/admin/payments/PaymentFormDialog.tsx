@@ -164,7 +164,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       </FormControl>
                     </PopoverTrigger>
                     <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                      <Command>
+                      <Command filter={() => 1}> {/* Disable CMDK internal filtering */}
                         <CommandInput 
                           placeholder="Buscar miembro por nombre o DNI..." 
                           value={memberSearchTerm}
@@ -392,3 +392,4 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     
 
     
+
