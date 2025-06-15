@@ -90,7 +90,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [user, authIsLoading]);
 
-  const addAccountingEntry = async (newEntryData: Omit<AccountingEntry, 'id'>) => {
+  const addAccountingEntry = useCallback(async (newEntryData: Omit<AccountingEntry, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
     try {
       const entryToSave: Omit<AccountingEntry, 'id'> = {
@@ -110,9 +110,9 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al añadir movimiento contable a Firestore (AccountingContext):", error);
     }
-  };
+  }, []);
 
-  const updateAccountingEntry = async (updatedEntryData: AccountingEntry) => {
+  const updateAccountingEntry = useCallback(async (updatedEntryData: AccountingEntry) => {
     if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
@@ -135,9 +135,9 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al actualizar movimiento contable en Firestore (AccountingContext):", error);
     }
-  };
+  }, []);
 
-  const deleteAccountingEntry = async (entryId: string) => {
+  const deleteAccountingEntry = useCallback(async (entryId: string) => {
     if (!db) { console.error("Firestore no inicializado (AccountingContext)."); return; }
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
@@ -145,7 +145,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al eliminar movimiento contable de Firestore (AccountingContext):", error);
     }
-  };
+  }, []);
 
   const getEntryById = useCallback((entryId: string) => {
     return entries.find(entry => entry.id === entryId);

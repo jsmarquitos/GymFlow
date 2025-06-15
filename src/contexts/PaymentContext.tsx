@@ -68,7 +68,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, [user, authIsLoading]);
 
-  const addPayment = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>, memberName: string) => {
+  const addPayment = useCallback(async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>, memberName: string) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
     
     const paymentToSave: Omit<PaymentRecord, 'id'> = {
@@ -89,6 +89,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         memberName: paymentToSave.memberName,
         relatedPaymentId: docRef.id,
         notes: `Registro automático por pago de cuota. ${paymentToSave.notes || ''}`.trim(),
+        supplier: null, // Ensure all optional fields are explicitly set
+        invoiceNumber: null,
       };
       await addAccountingEntry(accountingEntryData);
       console.log(`Accounting entry created for payment ${docRef.id}`);
@@ -96,9 +98,9 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al añadir pago y/o entrada contable a Firestore (PaymentContext):", error);
     }
-  };
+  }, [addAccountingEntry]); // Added addAccountingEntry to dependency array
 
-  const updatePayment = async (updatedPaymentData: PaymentRecord) => {
+  const updatePayment = useCallback(async (updatedPaymentData: PaymentRecord) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
     try {
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, updatedPaymentData.id);
@@ -107,9 +109,9 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al actualizar pago en Firestore (PaymentContext):", error);
     }
-  };
+  }, []);
 
-  const deletePayment = async (paymentId: string) => {
+  const deletePayment = useCallback(async (paymentId: string) => {
     if (!db) { console.error("Firestore no inicializado (PaymentContext)."); return; }
     try {
       // Consider also deleting or voiding the related accounting entry if business logic requires.
@@ -120,7 +122,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error al eliminar pago de Firestore (PaymentContext):", error);
     }
-  };
+  }, []);
 
   const getPaymentsByMemberId = useCallback((memberId: string) => {
     return payments.filter(payment => payment.memberId === memberId);
