@@ -4,16 +4,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CheckinClient } from '@/components/checkin/CheckinClient';
 import { useGymSettings } from '@/hooks/useGymSettings';
-import { Loader2, ShieldCheckIcon, Expand, Minimize } from 'lucide-react';
+import { Loader2, ShieldCheckIcon } from 'lucide-react'; // Removed Expand, Minimize
 import { cn } from '@/lib/utils';
 import type { MemberDisplayInfo } from '@/types';
-import { Button } from '@/components/ui/button';
+// Button import removed as it's no longer used for fullscreen toggle
 
 export default function CheckinPage() {
   const { settings, isLoading: isLoadingSettings } = useGymSettings();
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
-  const [isFullScreen, setIsFullScreen] = useState(false);
+  // isFullScreen state and toggleFullscreen function are removed
 
   const attemptFullscreen = useCallback(async () => {
     try {
@@ -37,27 +37,12 @@ export default function CheckinPage() {
     if (typeof document !== 'undefined') {
       attemptFullscreen(); 
 
-      const handleFullscreenChange = () => {
-        setIsFullScreen(!!document.fullscreenElement);
-      };
-
-      document.addEventListener('fullscreenchange', handleFullscreenChange);
-      return () => {
-        document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      };
+      // Fullscreen change listener for isFullScreen state removed
+      // as the button and state are gone.
     }
   }, [attemptFullscreen]);
 
-  const toggleFullscreen = async () => {
-    if (typeof document === 'undefined') return;
-    if (!document.fullscreenElement) {
-      await attemptFullscreen();
-    } else {
-      if (document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-    }
-  };
+  // toggleFullscreen function removed
 
   const gymName = isLoadingSettings || !settings?.gymName ? "Gimnasio" : settings.gymName;
 
@@ -127,19 +112,7 @@ export default function CheckinPage() {
       "flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4 transition-colors duration-500 relative",
       backgroundClass
     )}>
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={toggleFullscreen}
-        className={cn(
-          "absolute top-4 right-4 z-50", 
-          mutedTextColor, 
-          "opacity-30 hover:opacity-60 focus:opacity-100 hover:bg-transparent"
-        )}
-        title={isFullScreen ? "Salir de pantalla completa" : "Entrar en pantalla completa"}
-      >
-        {isFullScreen ? <Minimize className="h-6 w-6" /> : <Expand className="h-6 w-6" />}
-      </Button>
+      {/* Fullscreen toggle button removed */}
 
       <header className="mb-12 text-center">
         <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
