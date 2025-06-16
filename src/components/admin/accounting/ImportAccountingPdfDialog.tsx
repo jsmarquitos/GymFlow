@@ -48,39 +48,30 @@ const parseAmount = (amountStr: string): number => {
 
 const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => {
   const transactions: ExtractedTransaction[] = [];
-  // Each element in pageContents is the text of one full PDF page
   const pageContents = rawText.split('\n').filter(pc => pc.trim() !== '');
   let processingMovements = false;
   let originalIndexCounter = 0;
 
-  // Regex to capture: Date, Full Description Text (until amount), Amount.
-  // No ^ at start, and use 'g' for global search within page text.
   const transactionRegexGlobal = /(\d{2}-\d{2}-\d{4})\s+(.+?)\s+\$?([-+]?\s*\d{1,3}(?:\.\d{3})*,\d{2})/g;
-  // Case-insensitive for "Operacion Nro:"
-  const operationIdRegex = /Operacion Nro:\s*([\w.-]+)/i;
+  const opIdExplicitRegex = /Operacion Nro:\s*([\w.-]+)/i;
 
   for (const pageContent of pageContents) {
     let textToSearchOnPage = pageContent;
 
     if (!processingMovements) {
-      // Case-insensitive search for "DETALLE DE MOVIMIENTOS"
       const detailIndex = pageContent.toUpperCase().indexOf("DETALLE DE MOVIMIENTOS");
       if (detailIndex !== -1) {
         processingMovements = true;
-        // Start searching for transactions *after* "DETALLE DE MOVIMIENTOS" on this page
         textToSearchOnPage = pageContent.substring(detailIndex + "DETALLE DE MOVIMIENTOS".length);
       } else {
-        // If not processing movements and "DETALLE..." not found on this page, skip to next page
         continue;
       }
     }
 
-    // If we are processing movements (either started on this page or a previous one)
     if (!textToSearchOnPage.trim()) {
-      continue; // Nothing to search on this page or remaining part
+      continue;
     }
 
-    // Find all matches in the current textToSearchOnPage
     let match;
     while ((match = transactionRegexGlobal.exec(textToSearchOnPage)) !== null) {
       const [, dateStr, fullDescriptionText, amountStr] = match;
@@ -89,14 +80,35 @@ const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => 
         let operationId: string | null = null;
         let netDescription = fullDescriptionText.trim();
 
-        const opIdMatch = fullDescriptionText.match(operationIdRegex);
-        if (opIdMatch && opIdMatch[1]) {
-          operationId = opIdMatch[1].trim();
-          // Remove the "Operacion Nro: XXX" part from the description
-          netDescription = fullDescriptionText.replace(operationIdRegex, '').trim();
+        const opIdExplicitMatch = netDescription.match(opIdExplicitRegex);
+        if (opIdExplicitMatch && opIdExplicitMatch[1]) {
+          operationId = opIdExplicitMatch[1].trim();
+          netDescription = netDescription.replace(opIdExplicitRegex, '').trim();
+        } else {
+          // Try to find an ID-like pattern at the end of the description
+          // Captures a sequence of digits (possibly with letters/hyphens) at the end of the string,
+          // which might be preceded by a space and followed by an optional space and dollar sign.
+          const idPatternAtEndRegex = /(?:\s|^)(\b[\w-]*\d[\w-]*\b)\s*\$?$/;
+          const idAtEndMatch = netDescription.match(idPatternAtEndRegex);
+
+          if (idAtEndMatch && idAtEndMatch[1]) {
+            operationId = idAtEndMatch[1].trim();
+            // Remove the matched ID (and optional $) from the netDescription
+            // Find the starting index of the whole match (including potential space before ID)
+            const matchStartIndex = netDescription.lastIndexOf(idAtEndMatch[0]);
+            if (matchStartIndex !== -1) {
+                netDescription = netDescription.substring(0, matchStartIndex).trim();
+            }
+          }
+        }
+        
+        // Clean the extracted operationId if it exists
+        if (operationId) {
+          operationId = operationId.replace(/\s*\$?$/, '').trim(); // Remove trailing space and/or $
         }
         // Clean up multiple spaces that might result from removal
         netDescription = netDescription.replace(/\s{2,}/g, ' ').trim();
+
 
         transactions.push({
           originalIndex: originalIndexCounter++,
@@ -178,11 +190,9 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         for (let i = 1; i <= pdfDoc.numPages; i++) {
           const page = await pdfDoc.getPage(i);
           const textContent = await page.getTextContent();
-          // Join all text items on a page with a space. Add a newline for each page.
           const pageText = textContent.items.map((item: any) => (item as { str: string }).str).join(' ');
-          fullText += pageText + "\n";
+          fullText += pageText + "\n"; // Add newline between pages
         }
-        // Normalize multiple spaces and trim
         fullText = fullText.replace(/\s{2,}/g, ' ').trim();
 
         const parsedTransactions = parseRawTextToTransactions(fullText);
@@ -228,25 +238,38 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
 
         let category: string;
         let supplier: string | null = null;
-        let description = transaction.description;
-        const lowerDesc = description.toLowerCase();
+        // transaction.description is now cleaner, without the ID if it was at the end.
+        let baseDescription = transaction.description; 
+        const lowerBaseDesc = baseDescription.toLowerCase();
 
         if (type === 'Ingreso') {
-          if (lowerDesc.includes("transferencia recibida")) {
-            category = INCOME_CATEGORIES[0]; // Cuota de Membresía
+          // Default category for income, can be adjusted based on keywords
+          if (lowerBaseDesc.includes("transferencia recibida")) {
+            category = INCOME_CATEGORIES[0]; // Cuota de Membresía or specific transfer income
+            // Try to extract supplier from description if "transferencia recibida de [Supplier Name]"
+            const fromKeyword = " de ";
+            const fromIndex = lowerBaseDesc.indexOf(fromKeyword);
+            if(lowerBaseDesc.startsWith("transferencia recibida") && fromIndex > -1) {
+                supplier = baseDescription.substring(fromIndex + fromKeyword.length).trim();
+                // Optional: Shorten baseDescription if supplier is extracted
+                // baseDescription = baseDescription.substring(0, fromIndex).trim();
+            }
           } else {
             category = INCOME_CATEGORIES[4]; // Otro Ingreso
           }
         } else { // Gasto
-          if (lowerDesc.startsWith("transferencia enviada ")) {
-            supplier = description.substring("transferencia enviada ".length).split(/Operacion Nro:|Comprobante Nro:/i)[0].trim();
+          if (lowerBaseDesc.startsWith("transferencia enviada ")) {
+            supplier = baseDescription.substring("transferencia enviada ".length).trim();
             category = EXPENSE_CATEGORIES[7]; // Otro Gasto
-          } else if (lowerDesc.startsWith("pago de servicios ")) {
-             supplier = description.substring("pago de servicios ".length).split(/Operacion Nro:|Comprobante Nro:/i)[0].trim();
+            baseDescription = "Transferencia enviada"; // Make base description more generic
+          } else if (lowerBaseDesc.startsWith("pago de servicios ")) {
+             supplier = baseDescription.substring("pago de servicios ".length).trim();
              category = EXPENSE_CATEGORIES[1]; // Servicios Públicos
-          } else if (lowerDesc.startsWith("débito automático ")) {
-            supplier = description.substring("débito automático ".length).split(/Operacion Nro:|Comprobante Nro:/i)[0].trim();
+             baseDescription = "Pago de servicios";
+          } else if (lowerBaseDesc.startsWith("débito automático ")) {
+            supplier = baseDescription.substring("débito automático ".length).trim();
             category = EXPENSE_CATEGORIES[7]; // Otro Gasto
+            baseDescription = "Débito automático";
           } else {
             category = EXPENSE_CATEGORIES[7]; // Default to Otro Gasto
           }
@@ -256,12 +279,12 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
           date: formattedDate,
           type: type,
           category: category,
-          description: description,
+          description: baseDescription, // Use the potentially cleaner baseDescription
           amount: Math.abs(transaction.amount),
           supplier: supplier,
-          invoiceNumber: transaction.operationId,
+          invoiceNumber: transaction.operationId, // This now correctly holds the ID
           notes: `Importado desde PDF: ${selectedFile?.name || 'Desconocido'}${transaction.operationId ? `. Operación ID original: ${transaction.operationId}` : ''}`,
-          memberId: null,
+          memberId: null, // Member ID needs manual assignment or further logic
         };
         await onSubmit(accountingEntryData);
         updatedTransactions[i] = { ...transaction, status: 'imported' };
@@ -287,9 +310,8 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         description: `${successCount} movimiento(s) importado(s) correctamente desde el PDF.`,
         variant: "default",
       });
-      // Only close if all pending were successful
       if (successCount === pendingTransactionsToImport) {
-         onOpenChange(false); // Close dialog on full success
+         onOpenChange(false);
       }
     } else if (successCount > 0 && errorCount > 0) {
       toast({
@@ -374,7 +396,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
                   <Info className="h-4 w-4 !text-sky-700 dark:!text-sky-300" />
                   <AlertTitle>Revisión Manual</AlertTitle>
                   <AlertDescription className="text-xs">
-                      La asignación de categoría es automática pero genérica. Los ingresos por "Transferencia recibida" se marcan como "Cuota de Membresía". Podrás editarlos individualmente luego si es necesario.
+                      La asignación de categoría y proveedor es automática pero genérica. Podrás editarlos individualmente luego si es necesario.
                       El ID de miembro no se asigna automáticamente en esta importación.
                   </AlertDescription>
               </Alert>
@@ -443,3 +465,4 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     </Dialog>
   );
 }
+
