@@ -35,7 +35,7 @@ export default function CheckinPage() {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      attemptFullscreen(); // Attempt on initial load if document is available
+      attemptFullscreen(); 
 
       const handleFullscreenChange = () => {
         setIsFullScreen(!!document.fullscreenElement);
@@ -131,7 +131,11 @@ export default function CheckinPage() {
         variant="ghost"
         size="icon"
         onClick={toggleFullscreen}
-        className={cn("absolute top-4 right-4 z-50", mutedTextColor, "hover:bg-white/20")}
+        className={cn(
+          "absolute top-4 right-4 z-50", 
+          mutedTextColor, 
+          "opacity-30 hover:opacity-60 focus:opacity-100 hover:bg-transparent"
+        )}
         title={isFullScreen ? "Salir de pantalla completa" : "Entrar en pantalla completa"}
       >
         {isFullScreen ? <Minimize className="h-6 w-6" /> : <Expand className="h-6 w-6" />}
