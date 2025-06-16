@@ -8,7 +8,7 @@ import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
-import { toast } from "@/hooks/use-toast"; // Import toast
+import { toast } from "@/hooks/use-toast"; 
 
 interface AccountingContextType {
   entries: AccountingEntry[];
@@ -17,6 +17,7 @@ interface AccountingContextType {
   deleteAccountingEntry: (entryId: string) => Promise<void>;
   isLoading: boolean;
   getEntryById: (entryId: string) => AccountingEntry | undefined;
+  getEntryByInvoiceNumber: (invoiceNumber: string) => AccountingEntry | undefined; // Nueva función
 }
 
 export const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
@@ -115,16 +116,15 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         notes: newEntryData.notes ?? null,
       };
       await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
-      // Snapshot listener will update state, no toast needed for success here as it's an automatic process
     } catch (error) {
       console.error("[AccountingContext] Error al añadir movimiento contable a Firestore:", error);
-      toast({ // Add toast notification for failure
+      toast({ 
         title: "Error Contable",
         description: "No se pudo registrar el movimiento en la contabilidad. Revisa la consola para más detalles.",
         variant: "destructive",
       });
     }
-  }, []); // Keep dependency array empty as toast is stable
+  }, []); 
 
   const updateAccountingEntry = useCallback(async (updatedEntryData: AccountingEntry) => {
     if (!db) { 
@@ -191,8 +191,13 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     return entries.find(entry => entry.id === entryId);
   }, [entries]);
 
+  const getEntryByInvoiceNumber = useCallback((invoiceNumber: string) => {
+    if (!invoiceNumber) return undefined;
+    return entries.find(entry => entry.invoiceNumber === invoiceNumber);
+  }, [entries]);
+
   return (
-    <AccountingContext.Provider value={{ entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading, getEntryById }}>
+    <AccountingContext.Provider value={{ entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading, getEntryById, getEntryByInvoiceNumber }}>
       {children}
     </AccountingContext.Provider>
   );

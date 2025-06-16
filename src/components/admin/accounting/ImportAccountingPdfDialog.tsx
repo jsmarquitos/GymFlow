@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/build/pdf.mjs';
+import { useAccounting } from '@/hooks/useAccounting'; // Import useAccounting
 
 
 // Represents a single extracted transaction before full validation/typing for AccountingEntry
@@ -27,7 +28,7 @@ interface ExtractedTransaction {
   description: string;
   operationId: string | null; // Can be null if not found
   amount: number; // Raw numeric amount, positive for income, negative for expense
-  status: 'pending' | 'imported' | 'error';
+  status: 'pending' | 'imported' | 'error' | 'skipped_duplicate';
   error?: string;
 }
 
@@ -48,13 +49,15 @@ const parseAmount = (amountStr: string): number => {
 
 const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => {
   const transactions: ExtractedTransaction[] = [];
-  const pageContents = rawText.split('\n').filter(pc => pc.trim() !== ''); // Split by newline for each page's text
+  const pageContents = rawText.split('\n').filter(pc => pc.trim() !== ''); 
   let processingMovements = false;
   let originalIndexCounter = 0;
 
-  // Regex to capture date, the full text between date and amount, and the amount
   const transactionRegexGlobal = /(\d{2}-\d{2}-\d{4})\s+(.+?)\s+\$?([-+]?\s*\d{1,3}(?:\.\d{3})*,\d{2})/g;
   const opIdExplicitRegex = /Operacion Nro:\s*([\w.-]+)/i;
+  const generalIdPattern = /^(.*?)\s*(\b[A-Za-z0-9-]*\d{4,}[A-Za-z0-9-]*\b)\s*\$?$/;
+  const splitNameFromIdRegex = /^([A-Za-z\s.'-]+?)(\d{6,}[A-Za-z0-9-]*)$/;
+
 
   for (const pageContent of pageContents) {
     let textToSearchOnPage = pageContent;
@@ -87,39 +90,23 @@ const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => 
           finalOperationId = opIdExplicitMatch[1].trim().replace(/\$$/, "").trim();
           finalDescription = finalDescription.replace(opIdExplicitRegex, '').trim();
         } else {
-          // Fallback logic for IDs not prefixed by "Operacion Nro:"
-          // Attempt to find an ID at the end of the description block
-          // Regex: (Description Part) (optional space) (ID Part) (optional space and $)
-          const generalIdPattern = /^(.*?)\s*(\b[A-Za-z0-9-]*\d{4,}[A-Za-z0-9-]*\b)\s*\$?$/;
           const generalIdMatch = finalDescription.match(generalIdPattern);
-
           if (generalIdMatch && generalIdMatch[2]) {
             let potentialId = generalIdMatch[2].trim().replace(/\$$/, "").trim();
             let potentialDesc = (generalIdMatch[1] || '').trim();
 
-            if (potentialId.length >= 6) { // Only consider IDs of reasonable length
-              // Now, check if potentialId is of the form "NamePartNumericIDPart"
-              // e.g., "Calvo113158265257"
-              const splitNameFromIdRegex = /^([A-Za-z\s.'-]+?)(\d{6,}[A-Za-z0-9-]*)$/;
+            if (potentialId.length >= 6) { 
               const splitMatch = potentialId.match(splitNameFromIdRegex);
-
               if (splitMatch && splitMatch[1] && splitMatch[2]) {
-                // Example: potentialId="Calvo123", splitMatch[1]="Calvo", splitMatch[2]="123"
                 const namePart = splitMatch[1].trim();
                 finalOperationId = splitMatch[2].trim();
-                // Append namePart to potentialDesc
                 finalDescription = potentialDesc ? `${potentialDesc} ${namePart}`.trim() : namePart;
               } else {
-                // potentialId does not fit "NameNumericID" pattern (e.g., it's purely numeric or alphanumeric ID)
                 finalOperationId = potentialId;
                 finalDescription = potentialDesc;
               }
-            } else {
-              // potentialId is too short, assume it's part of the description
-              // finalDescription remains as is, finalOperationId remains null from this branch
             }
           }
-          // If no pattern matched, finalDescription is the full captured text, finalOperationId is null
         }
         
         finalDescription = finalDescription.replace(/\s{2,}/g, ' ').trim();
@@ -148,6 +135,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
   const [extractedTransactions, setExtractedTransactions] = useState<ExtractedTransaction[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const { toast } = useToast();
+  const { getEntryByInvoiceNumber } = useAccounting(); // Use accounting context
 
   const resetDialog = useCallback(() => {
     setSelectedFile(null);
@@ -199,16 +187,14 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         const typedArray = new Uint8Array(e.target.result as ArrayBuffer);
         const loadingTask = getDocument({ data: typedArray });
         const pdfDoc = await loadingTask.promise;
-        let fullTextContentAggregated = ""; // To hold text from all pages, separated by newlines
+        let fullTextContentAggregated = ""; 
 
         for (let i = 1; i <= pdfDoc.numPages; i++) {
           const page = await pdfDoc.getPage(i);
           const textContent = await page.getTextContent();
-          // Join items with spaces, then add a newline for the page break.
           const pageText = textContent.items.map((item: any) => (item as { str: string }).str).join(' ');
           fullTextContentAggregated += pageText + "\n"; 
         }
-        // Replace multiple spaces/newlines with single ones for cleaner parsing
         fullTextContentAggregated = fullTextContentAggregated.replace(/\s\s+/g, ' ').trim();
 
         const parsedTransactions = parseRawTextToTransactions(fullTextContentAggregated);
@@ -236,14 +222,24 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     setIsImporting(true);
     let successCount = 0;
     let errorCount = 0;
+    let skippedCount = 0;
     const updatedTransactions = [...extractedTransactions];
     const pendingTransactionsToImport = updatedTransactions.filter(tx => tx.status === 'pending').length;
 
     for (let i = 0; i < updatedTransactions.length; i++) {
       const transaction = updatedTransactions[i];
-      if (transaction.status === 'imported' || transaction.status === 'error') continue;
+      if (transaction.status === 'imported' || transaction.status === 'error' || transaction.status === 'skipped_duplicate') continue;
 
       try {
+        if (transaction.operationId) {
+          const existingEntry = getEntryByInvoiceNumber(transaction.operationId);
+          if (existingEntry) {
+            updatedTransactions[i] = { ...transaction, status: 'skipped_duplicate', error: 'ID de operación ya existe.' };
+            skippedCount++;
+            continue;
+          }
+        }
+
         const parsedDate = parse(transaction.date, "dd-MM-yyyy", new Date());
         if (!parsedDate || isNaN(parsedDate.getTime())) {
           throw new Error(`Fecha inválida en PDF: ${transaction.date}`);
@@ -265,19 +261,17 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
              if(lowerBaseDesc.startsWith("transferencia recibida") && fromIndex > -1 && (fromIndex + fromKeyword.length < baseDescription.length)) {
                 supplier = baseDescription.substring(fromIndex + fromKeyword.length).trim();
             } else if (!lowerBaseDesc.startsWith("transferencia recibida") && baseDescription.trim() !== "") {
-                // If "transferencia recibida" is not at the start, the whole description might be the supplier
                 supplier = baseDescription.trim();
             }
           } else if (lowerBaseDesc.includes("ingresaste dinero")) {
-            category = INCOME_CATEGORIES[4]; // Otro Ingreso or specific type
-            // Potentially extract source if available in description
-            supplier = "Ingreso Propio"; // Example
+            category = INCOME_CATEGORIES[4]; 
+            supplier = "Ingreso Propio"; 
           }
            else {
             category = INCOME_CATEGORIES[4]; 
-            supplier = baseDescription.trim() || null; // Use full description as supplier if no specific pattern
+            supplier = baseDescription.trim() || null; 
           }
-        } else { // Gasto
+        } else { 
           if (lowerBaseDesc.startsWith("transferencia enviada ")) {
             supplier = baseDescription.substring("transferencia enviada ".length).trim();
             category = EXPENSE_CATEGORIES[7]; 
@@ -319,45 +313,32 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     setExtractedTransactions(updatedTransactions);
     setIsImporting(false);
 
-    if (pendingTransactionsToImport === 0 && extractedTransactions.length > 0) {
-         toast({
-            title: "Nada Nuevo para Importar",
-            description: "Todos los movimientos listados ya han sido procesados o marcados con error.",
-            variant: "default",
-        });
-    } else if (successCount > 0 && errorCount === 0) {
-      toast({
-        title: "Importación Exitosa",
-        description: `${successCount} movimiento(s) importado(s) correctamente desde el PDF.`,
-        variant: "default",
-      });
-      if (successCount === pendingTransactionsToImport) {
-         onOpenChange(false);
-      }
-    } else if (successCount > 0 && errorCount > 0) {
-      toast({
-        title: "Importación Parcial",
-        description: `${successCount} movimiento(s) importado(s). ${errorCount} tuvieron errores. Revisa los detalles en el diálogo.`,
-        variant: "default",
-      });
-    } else if (successCount === 0 && errorCount > 0) {
-      toast({
-        title: "Error de Importación",
-        description: `No se pudo importar ningún movimiento. ${errorCount} tuvieron errores. Revisa los detalles.`,
-        variant: "destructive",
-      });
-    } else if (pendingTransactionsToImport === 0 && extractedTransactions.length === 0 && !processingError) {
-        toast({
-            title: "Sin Movimientos",
-            description: "No se encontraron movimientos para importar en el PDF procesado.",
-            variant: "default",
-        });
+    let toastTitle = "Proceso de Importación Completado";
+    let toastDescription = "";
+    if (successCount > 0) toastDescription += `${successCount} movimiento(s) importado(s) correctamente. `;
+    if (errorCount > 0) toastDescription += `${errorCount} tuvieron errores. `;
+    if (skippedCount > 0) toastDescription += `${skippedCount} omitido(s) por duplicado. `;
+    
+    if (toastDescription === "") {
+      toastDescription = "No habían nuevos movimientos pendientes para importar o todos ya fueron procesados.";
+      toastTitle = "Nada Nuevo para Importar";
+    }
+
+    toast({
+        title: toastTitle,
+        description: toastDescription.trim(),
+        variant: errorCount > 0 || (skippedCount > 0 && successCount === 0) ? "default" : "default", // Destructive only if all new were errors
+    });
+
+    if (successCount > 0 && errorCount === 0 && skippedCount === 0 && successCount === pendingTransactionsToImport) {
+        onOpenChange(false); // Close dialog only if all pending were imported successfully
     }
   };
 
   const getBadgeVariant = (status: ExtractedTransaction['status']) => {
     if (status === 'imported') return 'default';
     if (status === 'error') return 'destructive';
+    if (status === 'skipped_duplicate') return 'secondary';
     return 'secondary';
   };
 
@@ -418,7 +399,7 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
                   <AlertTitle>Revisión Manual</AlertTitle>
                   <AlertDescription className="text-xs">
                       La asignación de categoría y proveedor es automática pero genérica. Podrás editarlos individualmente luego si es necesario.
-                      El ID de miembro no se asigna automáticamente en esta importación.
+                      El ID de miembro no se asigna automáticamente en esta importación. Los IDs de operación duplicados serán omitidos.
                   </AlertDescription>
               </Alert>
               <ScrollArea className="h-[calc(90vh - 400px)] border rounded-md">
@@ -446,9 +427,9 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
                         </TableCell>
                         <TableCell className="text-center">
                            <Badge variant={getBadgeVariant(tx.status)} className="text-xs capitalize">
-                            {tx.status}
+                            {tx.status === 'skipped_duplicate' ? 'Duplicado' : tx.status}
                            </Badge>
-                           {tx.status === 'error' && tx.error && (
+                           {(tx.status === 'error' || tx.status === 'skipped_duplicate') && tx.error && (
                             <p className="text-xxs text-destructive mt-0.5 truncate" title={tx.error}>{tx.error}</p>
                            )}
                         </TableCell>
