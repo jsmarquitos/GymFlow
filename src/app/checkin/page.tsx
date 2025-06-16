@@ -1,17 +1,63 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { CheckinClient } from '@/components/checkin/CheckinClient';
 import { useGymSettings } from '@/hooks/useGymSettings';
-import { Loader2, ShieldCheckIcon } from 'lucide-react';
+import { Loader2, ShieldCheckIcon, Expand, Minimize } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { MemberDisplayInfo } from '@/types';
+import { Button } from '@/components/ui/button';
 
 export default function CheckinPage() {
   const { settings, isLoading: isLoadingSettings } = useGymSettings();
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
+  const [isFullScreen, setIsFullScreen] = useState(false);
+
+  const attemptFullscreen = useCallback(async () => {
+    try {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        } else if ((document.documentElement as any).mozRequestFullScreen) { /* Firefox */
+          await (document.documentElement as any).mozRequestFullScreen();
+        } else if ((document.documentElement as any).webkitRequestFullscreen) { /* Chrome, Safari & Opera */
+          await (document.documentElement as any).webkitRequestFullscreen();
+        } else if ((document.documentElement as any).msRequestFullscreen) { /* IE/Edge */
+          await (document.documentElement as any).msRequestFullscreen();
+        }
+      }
+    } catch (err) {
+      console.warn("Fullscreen request was denied or failed:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      attemptFullscreen(); // Attempt on initial load if document is available
+
+      const handleFullscreenChange = () => {
+        setIsFullScreen(!!document.fullscreenElement);
+      };
+
+      document.addEventListener('fullscreenchange', handleFullscreenChange);
+      return () => {
+        document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      };
+    }
+  }, [attemptFullscreen]);
+
+  const toggleFullscreen = async () => {
+    if (typeof document === 'undefined') return;
+    if (!document.fullscreenElement) {
+      await attemptFullscreen();
+    } else {
+      if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    }
+  };
 
   const gymName = isLoadingSettings || !settings?.gymName ? "Gimnasio" : settings.gymName;
 
@@ -78,35 +124,45 @@ export default function CheckinPage() {
 
   return (
     <div className={cn(
-      "flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4 transition-colors duration-500",
+      "flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4 transition-colors duration-500 relative",
       backgroundClass
     )}>
-      <header className="mb-12 text-center"> {/* Increased mb from 8 to 12 */}
-        <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} /> {/* Increased size from 12 to 20, mb from 3 to 6 */}
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={toggleFullscreen}
+        className={cn("absolute top-4 right-4 z-50", mutedTextColor, "hover:bg-white/20")}
+        title={isFullScreen ? "Salir de pantalla completa" : "Entrar en pantalla completa"}
+      >
+        {isFullScreen ? <Minimize className="h-6 w-6" /> : <Expand className="h-6 w-6" />}
+      </Button>
+
+      <header className="mb-12 text-center">
+        <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
         {isLoadingSettings ? (
-          <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} /> /* Increased size from 7 to 10, mb from 1 to 2 */
+          <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} />
         ) : (
           <h1 className={cn(
-            "text-5xl font-extrabold mb-2 tracking-tight", /* Increased size from 3xl to 5xl, mb from 1 to 2 */
+            "text-5xl font-extrabold mb-2 tracking-tight",
             primaryTextColor
           )}>
             {gymName}
           </h1>
         )}
         <h2 className={cn(
-          "text-4xl font-bold", /* Increased size from 2xl to 4xl */
+          "text-4xl font-bold",
           secondaryTextColor
         )}>
           Ingresá tu DNI
         </h2>
         <p className={cn(
-          "text-lg mt-3", /* Increased size from base to lg, mt from 2 to 3 */
+          "text-lg mt-3",
           mutedTextColor
         )}>
           Registra tu asistencia y verifica tu estado.
         </p>
       </header>
-      <div className="w-full max-w-xl"> {/* Increased max-width from md to xl */}
+      <div className="w-full max-w-xl">
         <CheckinClient
           onVipCheckinStatusChange={handleVipCheckinStatus}
           onCheckinStatusChange={handleOverallCheckinStatus}

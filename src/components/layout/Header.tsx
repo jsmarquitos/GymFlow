@@ -40,7 +40,7 @@ export function Header() {
 
   const handleOpenCheckin = () => {
     if (typeof window !== 'undefined') {
-      window.open('/checkin', '_blank');
+      window.open('/checkin', '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -135,4 +135,3 @@ export function Header() {
     </header>
   );
 }
-
