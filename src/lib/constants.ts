@@ -12,7 +12,7 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
 ];
 
 export const VIP_PLAN_ID = "plan_vip_gymflow";
-export const VIP_PLAN_NAME = "Plan V.I.P.";
+export const VIP_PLAN_NAME = "Plan V.I.P"; // Removed trailing period
 export const FAMILY_PLAN_ID = "plan_family_monthly"; 
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
