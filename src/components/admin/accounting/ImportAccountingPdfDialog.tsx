@@ -48,10 +48,11 @@ const parseAmount = (amountStr: string): number => {
 
 const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => {
   const transactions: ExtractedTransaction[] = [];
-  const pageContents = rawText.split('\n').filter(pc => pc.trim() !== '');
+  const pageContents = rawText.split('\n').filter(pc => pc.trim() !== ''); // Split by newline for each page's text
   let processingMovements = false;
   let originalIndexCounter = 0;
 
+  // Regex to capture date, the full text between date and amount, and the amount
   const transactionRegexGlobal = /(\d{2}-\d{2}-\d{4})\s+(.+?)\s+\$?([-+]?\s*\d{1,3}(?:\.\d{3})*,\d{2})/g;
   const opIdExplicitRegex = /Operacion Nro:\s*([\w.-]+)/i;
 
@@ -64,57 +65,70 @@ const parseRawTextToTransactions = (rawText: string): ExtractedTransaction[] => 
         processingMovements = true;
         textToSearchOnPage = pageContent.substring(detailIndex + "DETALLE DE MOVIMIENTOS".length);
       } else {
-        continue;
+        continue; 
       }
     }
-
+    
     if (!textToSearchOnPage.trim()) {
-      continue;
+        continue;
     }
 
     let match;
     while ((match = transactionRegexGlobal.exec(textToSearchOnPage)) !== null) {
-      const [, dateStr, fullDescriptionText, amountStr] = match;
+      const [, dateStr, capturedDescriptionWithPossibleId, amountStr] = match;
       try {
         const amount = parseAmount(amountStr);
-        let operationId: string | null = null;
-        let netDescription = fullDescriptionText.trim();
+        
+        let finalDescription = capturedDescriptionWithPossibleId.trim();
+        let finalOperationId = null;
 
-        const opIdExplicitMatch = netDescription.match(opIdExplicitRegex);
+        const opIdExplicitMatch = finalDescription.match(opIdExplicitRegex);
         if (opIdExplicitMatch && opIdExplicitMatch[1]) {
-          operationId = opIdExplicitMatch[1].trim();
-          netDescription = netDescription.replace(opIdExplicitRegex, '').trim();
+          finalOperationId = opIdExplicitMatch[1].trim().replace(/\$$/, "").trim();
+          finalDescription = finalDescription.replace(opIdExplicitRegex, '').trim();
         } else {
-          // Try to find an ID-like pattern at the end of the description
-          // Captures a sequence of digits (possibly with letters/hyphens) at the end of the string,
-          // which might be preceded by a space and followed by an optional space and dollar sign.
-          const idPatternAtEndRegex = /(?:\s|^)(\b[\w-]*\d[\w-]*\b)\s*\$?$/;
-          const idAtEndMatch = netDescription.match(idPatternAtEndRegex);
+          // Fallback logic for IDs not prefixed by "Operacion Nro:"
+          // Attempt to find an ID at the end of the description block
+          // Regex: (Description Part) (optional space) (ID Part) (optional space and $)
+          const generalIdPattern = /^(.*?)\s*(\b[A-Za-z0-9-]*\d{4,}[A-Za-z0-9-]*\b)\s*\$?$/;
+          const generalIdMatch = finalDescription.match(generalIdPattern);
 
-          if (idAtEndMatch && idAtEndMatch[1]) {
-            operationId = idAtEndMatch[1].trim();
-            // Remove the matched ID (and optional $) from the netDescription
-            // Find the starting index of the whole match (including potential space before ID)
-            const matchStartIndex = netDescription.lastIndexOf(idAtEndMatch[0]);
-            if (matchStartIndex !== -1) {
-                netDescription = netDescription.substring(0, matchStartIndex).trim();
+          if (generalIdMatch && generalIdMatch[2]) {
+            let potentialId = generalIdMatch[2].trim().replace(/\$$/, "").trim();
+            let potentialDesc = (generalIdMatch[1] || '').trim();
+
+            if (potentialId.length >= 6) { // Only consider IDs of reasonable length
+              // Now, check if potentialId is of the form "NamePartNumericIDPart"
+              // e.g., "Calvo113158265257"
+              const splitNameFromIdRegex = /^([A-Za-z\s.'-]+?)(\d{6,}[A-Za-z0-9-]*)$/;
+              const splitMatch = potentialId.match(splitNameFromIdRegex);
+
+              if (splitMatch && splitMatch[1] && splitMatch[2]) {
+                // Example: potentialId="Calvo123", splitMatch[1]="Calvo", splitMatch[2]="123"
+                const namePart = splitMatch[1].trim();
+                finalOperationId = splitMatch[2].trim();
+                // Append namePart to potentialDesc
+                finalDescription = potentialDesc ? `${potentialDesc} ${namePart}`.trim() : namePart;
+              } else {
+                // potentialId does not fit "NameNumericID" pattern (e.g., it's purely numeric or alphanumeric ID)
+                finalOperationId = potentialId;
+                finalDescription = potentialDesc;
+              }
+            } else {
+              // potentialId is too short, assume it's part of the description
+              // finalDescription remains as is, finalOperationId remains null from this branch
             }
           }
+          // If no pattern matched, finalDescription is the full captured text, finalOperationId is null
         }
         
-        // Clean the extracted operationId if it exists
-        if (operationId) {
-          operationId = operationId.replace(/\s*\$?$/, '').trim(); // Remove trailing space and/or $
-        }
-        // Clean up multiple spaces that might result from removal
-        netDescription = netDescription.replace(/\s{2,}/g, ' ').trim();
-
+        finalDescription = finalDescription.replace(/\s{2,}/g, ' ').trim();
 
         transactions.push({
           originalIndex: originalIndexCounter++,
           date: dateStr.trim(),
-          description: netDescription,
-          operationId: operationId,
+          description: finalDescription,
+          operationId: finalOperationId,
           amount: amount,
           status: 'pending',
         });
@@ -185,18 +199,20 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         const typedArray = new Uint8Array(e.target.result as ArrayBuffer);
         const loadingTask = getDocument({ data: typedArray });
         const pdfDoc = await loadingTask.promise;
-        let fullText = "";
+        let fullTextContentAggregated = ""; // To hold text from all pages, separated by newlines
 
         for (let i = 1; i <= pdfDoc.numPages; i++) {
           const page = await pdfDoc.getPage(i);
           const textContent = await page.getTextContent();
+          // Join items with spaces, then add a newline for the page break.
           const pageText = textContent.items.map((item: any) => (item as { str: string }).str).join(' ');
-          fullText += pageText + "\n"; // Add newline between pages
+          fullTextContentAggregated += pageText + "\n"; 
         }
-        fullText = fullText.replace(/\s{2,}/g, ' ').trim();
+        // Replace multiple spaces/newlines with single ones for cleaner parsing
+        fullTextContentAggregated = fullTextContentAggregated.replace(/\s\s+/g, ' ').trim();
 
-        const parsedTransactions = parseRawTextToTransactions(fullText);
-
+        const parsedTransactions = parseRawTextToTransactions(fullTextContentAggregated);
+        
         if (parsedTransactions.length === 0) {
            setProcessingError("No se encontraron movimientos válidos en el PDF o el formato no es reconocido. Asegúrate de que el PDF contenga 'DETALLE DE MOVIMIENTOS'.");
         }
@@ -235,43 +251,48 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
         const formattedDate = format(parsedDate, "yyyy-MM-dd");
 
         const type: TransactionType = transaction.amount >= 0 ? 'Ingreso' : 'Gasto';
-
+        
         let category: string;
         let supplier: string | null = null;
-        // transaction.description is now cleaner, without the ID if it was at the end.
         let baseDescription = transaction.description; 
         const lowerBaseDesc = baseDescription.toLowerCase();
 
         if (type === 'Ingreso') {
-          // Default category for income, can be adjusted based on keywords
           if (lowerBaseDesc.includes("transferencia recibida")) {
-            category = INCOME_CATEGORIES[0]; // Cuota de Membresía or specific transfer income
-            // Try to extract supplier from description if "transferencia recibida de [Supplier Name]"
+            category = INCOME_CATEGORIES[0]; 
             const fromKeyword = " de ";
             const fromIndex = lowerBaseDesc.indexOf(fromKeyword);
-            if(lowerBaseDesc.startsWith("transferencia recibida") && fromIndex > -1) {
+             if(lowerBaseDesc.startsWith("transferencia recibida") && fromIndex > -1 && (fromIndex + fromKeyword.length < baseDescription.length)) {
                 supplier = baseDescription.substring(fromIndex + fromKeyword.length).trim();
-                // Optional: Shorten baseDescription if supplier is extracted
-                // baseDescription = baseDescription.substring(0, fromIndex).trim();
+            } else if (!lowerBaseDesc.startsWith("transferencia recibida") && baseDescription.trim() !== "") {
+                // If "transferencia recibida" is not at the start, the whole description might be the supplier
+                supplier = baseDescription.trim();
             }
-          } else {
-            category = INCOME_CATEGORIES[4]; // Otro Ingreso
+          } else if (lowerBaseDesc.includes("ingresaste dinero")) {
+            category = INCOME_CATEGORIES[4]; // Otro Ingreso or specific type
+            // Potentially extract source if available in description
+            supplier = "Ingreso Propio"; // Example
+          }
+           else {
+            category = INCOME_CATEGORIES[4]; 
+            supplier = baseDescription.trim() || null; // Use full description as supplier if no specific pattern
           }
         } else { // Gasto
           if (lowerBaseDesc.startsWith("transferencia enviada ")) {
             supplier = baseDescription.substring("transferencia enviada ".length).trim();
-            category = EXPENSE_CATEGORIES[7]; // Otro Gasto
-            baseDescription = "Transferencia enviada"; // Make base description more generic
+            category = EXPENSE_CATEGORIES[7]; 
+            baseDescription = "Transferencia enviada"; 
           } else if (lowerBaseDesc.startsWith("pago de servicios ")) {
              supplier = baseDescription.substring("pago de servicios ".length).trim();
-             category = EXPENSE_CATEGORIES[1]; // Servicios Públicos
+             category = EXPENSE_CATEGORIES[1]; 
              baseDescription = "Pago de servicios";
           } else if (lowerBaseDesc.startsWith("débito automático ")) {
             supplier = baseDescription.substring("débito automático ".length).trim();
-            category = EXPENSE_CATEGORIES[7]; // Otro Gasto
+            category = EXPENSE_CATEGORIES[7]; 
             baseDescription = "Débito automático";
           } else {
-            category = EXPENSE_CATEGORIES[7]; // Default to Otro Gasto
+            category = EXPENSE_CATEGORIES[7]; 
+            supplier = baseDescription.trim() || null;
           }
         }
 
@@ -279,12 +300,12 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
           date: formattedDate,
           type: type,
           category: category,
-          description: baseDescription, // Use the potentially cleaner baseDescription
+          description: baseDescription, 
           amount: Math.abs(transaction.amount),
           supplier: supplier,
-          invoiceNumber: transaction.operationId, // This now correctly holds the ID
-          notes: `Importado desde PDF: ${selectedFile?.name || 'Desconocido'}${transaction.operationId ? `. Operación ID original: ${transaction.operationId}` : ''}`,
-          memberId: null, // Member ID needs manual assignment or further logic
+          invoiceNumber: transaction.operationId, 
+          notes: `Importado desde PDF: ${selectedFile?.name || 'Desconocido'}${transaction.operationId ? `. ID Op PDF: ${transaction.operationId}` : ''}`,
+          memberId: null, 
         };
         await onSubmit(accountingEntryData);
         updatedTransactions[i] = { ...transaction, status: 'imported' };
@@ -465,4 +486,3 @@ export function ImportAccountingPdfDialog({ isOpen, onOpenChange, onSubmit }: Im
     </Dialog>
   );
 }
-
