@@ -365,6 +365,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                           {...field}
                           onChange={handleDniChange}
                           maxLength={8}
+                          autoFocus
                         />
                       </FormControl>
                       <FormMessage className="text-center text-lg mt-2" />
