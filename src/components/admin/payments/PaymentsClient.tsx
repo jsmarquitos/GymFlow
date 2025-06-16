@@ -28,7 +28,7 @@ import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { usePayments } from "@/hooks/usePayments"; 
 import { useMembers } from "@/hooks/useMembers";   
-import { useRouter, useSearchParams, usePathname } from "next/navigation"; // Added usePathname
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -52,7 +52,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentPathname = usePathname(); // Get current pathname
+  const currentPathname = usePathname();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRecord | null>(null);
@@ -72,14 +72,17 @@ export function PaymentsClient({}: PaymentsClientProps) {
     setIsFormOpen(true);
   }, []);
 
+  // Extract values from searchParams outside useEffect
+  const memberIdQuery = searchParams.get('newPaymentForMemberId');
+  const memberNameQuery = searchParams.get('newPaymentForMemberName');
+
   useEffect(() => {
-    const memberIdQuery = searchParams.get('newPaymentForMemberId');
-    const memberNameQuery = searchParams.get('newPaymentForMemberName');
     if (memberIdQuery && memberNameQuery) {
       openFormForAdd({ id: memberIdQuery, name: decodeURIComponent(memberNameQuery) });
-      router.replace(currentPathname, { scroll: false }); // Use currentPathname and shallow routing
+      router.replace(currentPathname, { scroll: false }); 
     }
-  }, [searchParams, router, openFormForAdd, currentPathname]);
+  // Use extracted values in dependency array
+  }, [memberIdQuery, memberNameQuery, router, openFormForAdd, currentPathname]);
 
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
@@ -88,7 +91,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
       toast({ title: "Error", description: "No se encontró el miembro seleccionado.", variant: "destructive" });
       return;
     }
-    await addPayment(newPaymentData, member.name); // Pass memberName to addPayment
+    await addPayment(newPaymentData, member.name); 
     toast({ title: "Pago Añadido", description: `El pago para ${member.name} ha sido registrado.` });
   };
   
