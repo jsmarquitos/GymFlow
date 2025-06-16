@@ -76,6 +76,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   const focusDniInput = useCallback(() => {
     requestAnimationFrame(() => {
       dniInputRef.current?.focus();
+      dniInputRef.current?.select(); // Selecciona el texto para fácil reemplazo
     });
   }, []);
 
@@ -91,23 +92,40 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [form, onVipCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
+    // Efecto para enfocar el input cuando el componente está listo o se limpia el estado
     if (!memberDisplayInfo && !error && !isSubmitting) {
       focusDniInput();
     }
   }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
 
-
   useEffect(() => {
+    // Efecto para el temporizador de reseteo automático
     if (memberDisplayInfo || error) {
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 5000); 
+      }, 7000); // Aumentado a 7 segundos
     }
     return () => {
       clearResetTimer();
     };
   }, [memberDisplayInfo, error, handleClear]);
+
+  useEffect(() => {
+    // Efecto para re-enfocar cuando la pestaña/ventana se vuelve visible
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (!memberDisplayInfo && !error && !isSubmitting) {
+          focusDniInput();
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
+
 
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
     setIsSubmitting(true);
@@ -136,7 +154,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     let isVipDependent = false;
     let primaryMemberNameForVipDependent: string | undefined = undefined;
 
-    // Check if current member is directly VIP
+    // Check if current member is directly VIP by ID or Name
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
         isVipMember = true;
         const planFromContext = getPlanById(VIP_PLAN_ID);
@@ -153,19 +171,20 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         }
     }
 
+
     // If not directly VIP, check if they are a dependent of a VIP
     if (!isVipMember && member.primaryMemberId) {
         const primaryMember = getMemberById(member.primaryMemberId);
         if (primaryMember) {
-            primaryMemberNameForVipDependent = primaryMember.name; // Store for message
+            primaryMemberNameForVipDependent = primaryMember.name; 
             if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
-                isVipMember = true;
+                isVipMember = true; // Grant VIP status to dependent
                 isVipDependent = true;
                 memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
             } else if (primaryMember.subscriptionPlanId) {
                 const primaryPlan = getPlanById(primaryMember.subscriptionPlanId);
                 if (primaryPlan && VIP_PLAN_NAME && primaryPlan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
-                    isVipMember = true;
+                    isVipMember = true; // Grant VIP status to dependent
                     isVipDependent = true;
                     memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
                 }
@@ -175,9 +194,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
 
     if (isVipMember) {
-      onVipCheckinStatusChange(true);
+      onVipCheckinStatusChange(true); // This triggers gold background via parent
       const vipMessage = isVipDependent 
-        ? `¡Acceso V.I.P. (Adherente) Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios a través de ${primaryMemberNameForVipDependent}.`
+        ? `¡Acceso V.I.P. (Adherente) Concedido, ${member.name.split(" ")[0]}! Beneficios a través de ${primaryMemberNameForVipDependent}.`
         : `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
       
       displayInfo = {
@@ -185,11 +204,15 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         status: member.status, 
         planName: memberPlanName,
         message: vipMessage,
-        messageType: "success",
+        messageType: "success", // This will be passed to onCheckinStatusChange if not VIP flow
         isVip: true,
-        isDependent: isVipDependent, // True if VIP access is through primary
+        isDependent: isVipDependent, 
         primaryMemberName: isVipDependent ? primaryMemberNameForVipDependent : undefined,
       };
+      // For VIPs, the parent page (CheckinPage) already sets overall status to 'success' via onVipCheckinStatusChange.
+      // So, direct call to onCheckinStatusChange might be redundant here if onVip... already handles it.
+      // However, if onVip... only changes a boolean, then we DO need to call onCheckinStatusChange.
+      // Let's assume onVipCheckinStatusChange in parent also calls onCheckinStatusChange('success')
     } else if (member.primaryMemberId) { // Standard dependent (not VIP via primary)
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
@@ -226,11 +249,16 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
               };
             }
           } else {
+             let reason = "";
+             if (primaryMember.status !== "Activo") reason = `El titular (${primaryMember.name}) no está activo.`;
+             else if (!primaryPaidUntilDate) reason = `El titular (${primaryMember.name}) no tiene pagos registrados.`;
+             else reason = `El pago del titular (${primaryMember.name}) expiró el ${formatDate(primaryPaidUntilDate.toISOString())}.`;
+
             displayInfo = {
               name: member.name,
-              status: member.status,
+              status: member.status, // Show dependent's status
               planName: `Adherente (Plan Familiar de ${primaryMember.name})`,
-              message: `El Plan Familiar de ${primaryMember.name} (titular) no está activo o al día. Por favor, consulta en recepción.`,
+              message: `El Plan Familiar del titular no está al día. ${reason} Por favor, consulta en recepción.`,
               messageType: "warning",
               isDependent: true,
               primaryMemberName: primaryMember.name,
@@ -300,7 +328,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         memberId: member.id,
         memberName: member.name,
         dniSearched: data.dni,
-        statusShown: displayInfo.messageType,
+        statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType, // Log VIP as success
         messageShown: displayInfo.message
       });
     }
@@ -462,4 +490,3 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     </div>
   );
 }
-
