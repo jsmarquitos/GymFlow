@@ -133,8 +133,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     let displayInfo: MemberDisplayInfo | null = null;
     let memberPlanName: string | undefined = "Sin Plan";
     let isVipMember = false;
+    let isVipDependent = false;
+    let primaryMemberNameForVipDependent: string | undefined = undefined;
 
-    // Refined VIP Check
+    // Check if current member is directly VIP
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
         isVipMember = true;
         const planFromContext = getPlanById(VIP_PLAN_ID);
@@ -143,29 +145,52 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         const plan = getPlanById(member.subscriptionPlanId);
         if (plan) {
             memberPlanName = plan.name;
-            // Ensure VIP_PLAN_NAME is defined and not empty before comparing
             if (VIP_PLAN_NAME && VIP_PLAN_NAME.trim() !== "" && plan.name && plan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
                 isVipMember = true;
             }
         } else {
-            // If plan not in context but ID was not VIP_PLAN_ID, this is an unknown plan
             memberPlanName = "Plan Desconocido";
         }
     }
-    // If member.subscriptionPlanId is null, isVipMember remains false, memberPlanName remains "Sin Plan"
+
+    // If not directly VIP, check if they are a dependent of a VIP
+    if (!isVipMember && member.primaryMemberId) {
+        const primaryMember = getMemberById(member.primaryMemberId);
+        if (primaryMember) {
+            primaryMemberNameForVipDependent = primaryMember.name; // Store for message
+            if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
+                isVipMember = true;
+                isVipDependent = true;
+                memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
+            } else if (primaryMember.subscriptionPlanId) {
+                const primaryPlan = getPlanById(primaryMember.subscriptionPlanId);
+                if (primaryPlan && VIP_PLAN_NAME && primaryPlan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
+                    isVipMember = true;
+                    isVipDependent = true;
+                    memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
+                }
+            }
+        }
+    }
+
 
     if (isVipMember) {
-      onVipCheckinStatusChange(true); 
+      onVipCheckinStatusChange(true);
+      const vipMessage = isVipDependent 
+        ? `¡Acceso V.I.P. (Adherente) Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios a través de ${primaryMemberNameForVipDependent}.`
+        : `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
+      
       displayInfo = {
         name: member.name,
         status: member.status, 
         planName: memberPlanName,
-        message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`,
+        message: vipMessage,
         messageType: "success",
         isVip: true,
+        isDependent: isVipDependent, // True if VIP access is through primary
+        primaryMemberName: isVipDependent ? primaryMemberNameForVipDependent : undefined,
       };
-      // onCheckinStatusChange('success') is handled by onVipCheckinStatusChange in parent
-    } else if (member.primaryMemberId) {
+    } else if (member.primaryMemberId) { // Standard dependent (not VIP via primary)
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
