@@ -34,33 +34,34 @@ const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 
 const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (!db) {
-    console.error("Firestore no está inicializado. No se puede guardar el registro de check-in.");
+    console.error("[CheckinClient] Firestore no está inicializado. No se puede guardar el registro de check-in.");
     return;
   }
   const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
   try {
     await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
-    console.log("Registro de check-in guardado en Firestore:", newLogEntry.logId);
+    console.log("[CheckinClient] Registro de check-in guardado en Firestore:", newLogEntry.logId);
   } catch (error) {
-    console.error("Error guardando registro de check-in en Firestore", error);
+    console.error("[CheckinClient] Error guardando registro de check-in en Firestore", error);
   }
 };
 
 const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>) => {
   if (!db) {
-    console.error("Firestore no está inicializado. No se puede guardar la notificación para el admin.");
+    console.error("[CheckinClient] Firestore no está inicializado. No se puede guardar la notificación para el admin.");
     return;
   }
-  const newNotificationEntry: AdminNotificationEntry = { 
-    ...notificationData, 
+  const newNotificationEntry: AdminNotificationEntry = {
+    ...notificationData,
     timestamp: new Date().toISOString(),
-    notifiedAdmin: false 
+    notifiedAdmin: false
   };
+  console.log('[CheckinClient] Preparando para guardar notificación para admin:', JSON.stringify(newNotificationEntry, null, 2));
   try {
-    await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
-    console.log("Notificación para admin guardada en Firestore.");
+    const docRef = await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
+    console.log("[CheckinClient] Notificación para admin guardada en Firestore. Doc ID:", docRef.id);
   } catch (error) {
-    console.error("Error guardando notificación para admin en Firestore", error);
+    console.error("[CheckinClient] Error guardando notificación para admin en Firestore:", error);
   }
 };
 
@@ -96,7 +97,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   const focusDniInput = useCallback(() => {
     requestAnimationFrame(() => {
       dniInputRef.current?.focus();
-      dniInputRef.current?.select(); 
+      dniInputRef.current?.select();
     });
   }, []);
 
@@ -122,7 +123,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); 
+      }, 7000);
     }
     return () => {
       clearResetTimer();
@@ -149,10 +150,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     setMemberDisplayInfo(null);
     setError(null);
     clearResetTimer();
-    onVipCheckinStatusChange(false); 
-    onCheckinStatusChange('idle'); 
+    onVipCheckinStatusChange(false);
+    onCheckinStatusChange('idle');
 
-    await new Promise(resolve => setTimeout(resolve, 700)); 
+    await new Promise(resolve => setTimeout(resolve, 700));
 
     const member = getMemberByDni(data.dni);
 
@@ -160,12 +161,13 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
-      onCheckinStatusChange('info'); 
+      onCheckinStatusChange('info');
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
-      await logAdminNotificationToFirestore({ 
-          dniSearched: data.dni, 
-          checkinMessage: errorMessage, 
-          checkinStatus: 'info' 
+      console.log('[CheckinClient] DNI no encontrado, intentando loguear notificación para admin.');
+      await logAdminNotificationToFirestore({
+          dniSearched: data.dni,
+          checkinMessage: errorMessage,
+          checkinStatus: 'info'
       });
       return;
     }
@@ -195,15 +197,15 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     if (!isVipMember && member.primaryMemberId) {
         const primaryMember = getMemberById(member.primaryMemberId);
         if (primaryMember) {
-            primaryMemberNameForVipDependent = primaryMember.name; 
+            primaryMemberNameForVipDependent = primaryMember.name;
             if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
-                isVipMember = true; 
+                isVipMember = true;
                 isVipDependent = true;
                 memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
             } else if (primaryMember.subscriptionPlanId) {
                 const primaryPlan = getPlanById(primaryMember.subscriptionPlanId);
                 if (primaryPlan && VIP_PLAN_NAME && primaryPlan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
-                    isVipMember = true; 
+                    isVipMember = true;
                     isVipDependent = true;
                     memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
                 }
@@ -212,22 +214,22 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     }
 
     if (isVipMember) {
-      onVipCheckinStatusChange(true); 
-      const vipMessage = isVipDependent 
+      onVipCheckinStatusChange(true);
+      const vipMessage = isVipDependent
         ? `¡Acceso V.I.P. (Adherente) Concedido, ${member.name.split(" ")[0]}! Beneficios a través de ${primaryMemberNameForVipDependent}.`
         : `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
-      
+
       displayInfo = {
         name: member.name,
-        status: member.status, 
+        status: member.status,
         planName: memberPlanName,
         message: vipMessage,
-        messageType: "success", 
+        messageType: "success",
         isVip: true,
-        isDependent: isVipDependent, 
+        isDependent: isVipDependent,
         primaryMemberName: isVipDependent ? primaryMemberNameForVipDependent : undefined,
       };
-    } else if (member.primaryMemberId) { 
+    } else if (member.primaryMemberId) {
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
@@ -300,9 +302,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         };
       }
       if (displayInfo) {
-        onCheckinStatusChange(displayInfo.messageType); 
+        onCheckinStatusChange(displayInfo.messageType);
       }
-    } else { 
+    } else {
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -328,12 +330,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else if (member.status === "Suspendido") {
         message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
         messageType = "error";
-      } else { 
+      } else {
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
       displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType };
-      onCheckinStatusChange(displayInfo.messageType); 
+      onCheckinStatusChange(displayInfo.messageType);
     }
 
     if (displayInfo) {
@@ -342,7 +344,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         memberId: member.id,
         memberName: member.name,
         dniSearched: data.dni,
-        statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType, 
+        statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType,
         messageShown: displayInfo.message
       });
 
@@ -356,9 +358,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else if (displayInfo.messageType === 'error') {
         adminNotificationStatusForLog = 'error';
       } else {
-        adminNotificationStatusForLog = 'info'; 
+        adminNotificationStatusForLog = 'info';
       }
-      
+      console.log(`[CheckinClient] Evento de check-in para ${member.name}, estado: ${adminNotificationStatusForLog}. Intentando loguear notificación para admin.`);
       await logAdminNotificationToFirestore({
         dniSearched: data.dni,
         memberId: member.id,
