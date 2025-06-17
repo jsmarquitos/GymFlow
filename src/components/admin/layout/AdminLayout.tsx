@@ -11,7 +11,7 @@ import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, where, onSnapshot, doc, updateDoc, orderBy, limit } from 'firebase/firestore';
 import { useToast } from "@/hooks/use-toast";
-import type { AdminNotificationEntry } from "@/types";
+import type { AdminNotificationEntry, AdminNotificationStatus } from "@/types";
 
 const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 
@@ -40,28 +40,39 @@ export default function AdminLayout({
       return () => {}; 
     }
 
+    console.log('[AdminLayout] Setting up notifications listener for admin:', user.email);
+
     const notificationsRef = collection(db, ADMIN_NOTIFICATIONS_COLLECTION);
     const q = query(
       notificationsRef, 
       where("notifiedAdmin", "==", false), 
       orderBy("timestamp", "desc"),
-      limit(5) // Limit to prevent overwhelming listeners, adjust as needed
+      limit(5) 
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      console.log('[AdminLayout] Snapshot received, changes:', snapshot.docChanges().length);
       snapshot.docChanges().forEach(async (change) => {
+        console.log('[AdminLayout] Change type:', change.type, 'Doc ID:', change.doc.id);
         if (change.type === "added") {
           const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry;
+          console.log('[AdminLayout] New notification to process:', notification);
           
           let toastVariant: "default" | "destructive" = "default";
-          let IconComponent = Info;
+          let IconComponent: React.ElementType = Info; // Default icon
 
-          if (notification.checkinStatus === 'error') {
-            toastVariant = "destructive";
-            IconComponent = AlertTriangle;
-          } else if (notification.checkinStatus === 'warning') {
-            toastVariant = "default"; // Using default for warning, could be custom
-            IconComponent = AlertTriangle;
+          switch (notification.checkinStatus as AdminNotificationStatus) {
+            case 'error':
+              toastVariant = "destructive";
+              IconComponent = AlertTriangle;
+              break;
+            case 'warning':
+              toastVariant = "default"; 
+              IconComponent = AlertTriangle;
+              break;
+            case 'info': // For 'info', IconComponent remains Info and variant remains 'default'
+            default:
+              break;
           }
 
           toast({
@@ -73,23 +84,26 @@ export default function AdminLayout({
             ),
             description: `DNI: ${notification.dniSearched}. Mensaje: ${notification.checkinMessage}`,
             variant: toastVariant,
-            duration: 10000, // 10 segundos
+            duration: 10000, 
           });
 
-          // Marcar como notificado
           try {
             const notificationDocRef = doc(db, ADMIN_NOTIFICATIONS_COLLECTION, notification.id!);
             await updateDoc(notificationDocRef, { notifiedAdmin: true });
+            console.log('[AdminLayout] Notification marked as read:', notification.id);
           } catch (error) {
-            console.error("Error al marcar notificación como leída:", error);
+            console.error("[AdminLayout] Error al marcar notificación como leída:", error);
           }
         }
       });
     }, (error) => {
-      console.error("Error al escuchar notificaciones de admin:", error);
+      console.error("[AdminLayout] Error listening to admin notifications:", error);
     });
 
-    return () => unsubscribe();
+    return () => {
+      console.log('[AdminLayout] Unsubscribing from notifications listener.');
+      unsubscribe();
+    };
   }, [user, toast, isVerifying]);
 
 
