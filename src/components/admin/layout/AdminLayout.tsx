@@ -15,24 +15,27 @@ import type { AdminNotificationEntry, AdminNotificationStatus } from "@/types";
 
 const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 
+console.log('[AdminLayout MODULE LEVEL] AdminLayout.tsx loaded');
+
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  console.log('[AdminLayout RENDER] Component rendering/re-rendering.');
   const { user, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
   const [isVerifying, setIsVerifying] = useState(true);
   const { toast } = useToast();
 
   useEffect(() => {
-    console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'User:', user ? { email: user.email, role: user.role } : null);
+    console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'Current User:', user ? { email: user.email, role: user.role } : null, 'Current isVerifying:', isVerifying);
     if (!authIsLoading) {
       if (!user || user.role !== 'admin') {
         console.log('[AdminLayout VERIFICATION EFFECT] User not admin or not logged in, redirecting. User:', user ? { email: user.email, role: user.role } : null);
         router.replace('/');
       } else {
-        console.log('[AdminLayout VERIFICATION EFFECT] User is admin, setting isVerifying to false. User:', user ? { email: user.email, role: user.role } : null);
+        console.log('[AdminLayout VERIFICATION EFFECT] User is admin, setting isVerifying to false. User:', user.email, user.role);
         setIsVerifying(false);
       }
     } else {
@@ -41,31 +44,26 @@ export default function AdminLayout({
   }, [user, authIsLoading, router]);
 
   useEffect(() => {
-    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Attempting to set up listener. User:', user ? { email: user.email, role: user.role } : null, 'isVerifying:', isVerifying, 'DB initialized:', !!db);
-    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Toast function available:', typeof toast === 'function');
-
-    const conditions = {
-        dbInitialized: !!db,
-        userExists: !!user,
-        userIsAdmin: user?.role === 'admin',
-        isNotVerifying: !isVerifying,
-    };
-    const canSetupListener = conditions.dbInitialized && conditions.userExists && conditions.userIsAdmin && conditions.isNotVerifying;
-
-    if (!canSetupListener) {
-      console.warn('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones NO configurado. Revisar condiciones. Current state:', {
-        db: !!db,
-        user: user ? { email: user.email, role: user.role } : null,
-        userRoleAdmin: user?.role === 'admin',
-        isVerifying: isVerifying,
-        finalCanSetup: canSetupListener
-      });
-      return () => {
-        console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Cleanup (listener was not set up).');
-      };
+    console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Running. User: ${user ? user.email : 'null'}, Role: ${user ? user.role : 'null'}, isVerifying: ${isVerifying}, DB: ${!!db}`);
+    
+    if (!db) {
+        console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] Firestore 'db' is not initialized! Listener cannot be set up.");
+        return;
+    }
+    if (!user) {
+        console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] No user logged in. Listener not set up.");
+        return;
+    }
+    if (user.role !== 'admin') {
+        console.warn(`[AdminLayout NOTIFICATION LISTENER EFFECT] User ${user.email} is not an admin. Listener not set up.`);
+        return;
+    }
+    if (isVerifying) {
+        console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] Still verifying admin status. Listener not set up yet.");
+        return;
     }
 
-    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] ✅ CONFIGURANDO listener de notificaciones para admin:', user?.email);
+    console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] ✅ CONDITIONS MET. CONFIGURANDO listener para admin: ${user.email}. Collection: ${ADMIN_NOTIFICATIONS_COLLECTION}`);
 
     const notificationsRef = collection(db, ADMIN_NOTIFICATIONS_COLLECTION);
     const q = query(
@@ -77,20 +75,21 @@ export default function AdminLayout({
 
     console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Query para Firestore creado:', q);
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Snapshot callback INVOCADO. Empty: ${snapshot.empty}. Doc changes: ${snapshot.docChanges().length}. Docs en snapshot: ${snapshot.docs.length}`);
-      if (snapshot.empty) {
-        console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Snapshot vacío (no hay notificaciones pendientes que cumplan la query).');
-      }
-      snapshot.docChanges().forEach(async (change) => {
-        const notificationData = change.doc.data();
-        console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Procesando cambio de tipo '${change.type}', ID Doc: ${change.doc.id}`, 'Datos:', JSON.stringify(notificationData));
+    let unsubscribeSnapshot = () => {};
+    try {
+      unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+        console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] >>> SNAPSHOT CALLBACK INVOCADO. Empty: ${snapshot.empty}. Doc changes: ${snapshot.docChanges().length}. Docs count: ${snapshot.docs.length}`);
+        if (snapshot.empty) {
+          console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Snapshot vacío (no hay notificaciones pendientes).');
+        }
+        snapshot.docChanges().forEach(async (change) => {
+          const notificationData = change.doc.data();
+          console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Procesando cambio tipo '${change.type}', ID Doc: ${change.doc.id}`, 'Datos:', JSON.stringify(notificationData));
 
-        if (change.type === "added") {
-          const notification = { id: change.doc.id, ...notificationData } as AdminNotificationEntry;
-          console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Nueva notificación para procesar (type added):', JSON.stringify(notification, null, 2));
+          if (change.type === "added" && notificationData.notifiedAdmin === false) {
+            const notification = { id: change.doc.id, ...notificationData } as AdminNotificationEntry;
+            console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Nueva notificación para procesar (added & notifiedAdmin=false):', JSON.stringify(notification, null, 2));
 
-          if (notification.notifiedAdmin === false) {
             let toastVariant: "default" | "destructive" = "default";
             let IconComponent: React.ElementType = Info;
             let titlePrefix = "Info de Check-in";
@@ -114,7 +113,7 @@ export default function AdminLayout({
                 titlePrefix = "Advertencia en Check-in";
                 iconColorClass = "text-orange-500 dark:text-orange-400";
                 break;
-              case 'info':
+              case 'info': // DNI no encontrado
                 IconComponent = Info;
                 titlePrefix = "Info de Check-in";
                 iconColorClass = "text-blue-500 dark:text-blue-400";
@@ -126,7 +125,7 @@ export default function AdminLayout({
               description += ` Miembro: ${notification.memberName}.`;
             }
             description += ` Mensaje: ${notification.checkinMessage}`;
-
+            
             const toastContent = {
               title: (
                 <div className="flex items-center">
@@ -138,39 +137,39 @@ export default function AdminLayout({
               variant: toastVariant,
               duration: 10000,
             };
-            console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Intentando mostrar toast para notificación ID:', notification.id, 'Contenido:', toastContent);
+            console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Intentando mostrar toast para notificación ID:', notification.id, 'Contenido:', JSON.stringify(toastContent));
             toast(toastContent);
             console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Toast invocado para ID:', notification.id);
 
             try {
               const notificationDocRef = doc(db, ADMIN_NOTIFICATIONS_COLLECTION, notification.id!);
               await updateDoc(notificationDocRef, { notifiedAdmin: true });
-              console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Notificación marcada como leída:', notification.id);
+              console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Notificación marcada como leída:', notification.id);
             } catch (error) {
-              console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Error al marcar notificación como leída:", error);
+              console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] Error al marcar notificación como leída:", error);
             }
           } else {
-             console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Notificación ID:', notification.id, 'recibida con type "added" pero notifiedAdmin no era false. Valor:', notification.notifiedAdmin);
+             console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Cambio tipo '${change.type}' (ID: ${change.doc.id}) no procesado para toast. notifiedAdmin: ${notificationData.notifiedAdmin}`);
           }
-        } else {
-           console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Cambio de tipo '${change.type}' no procesado para toast (ID: ${change.doc.id}). Esto es normal para modificaciones o eliminaciones de notificaciones ya procesadas.`);
-        }
+        });
+      }, (error) => {
+        console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] ERROR en la suscripción onSnapshot:", error);
+        toast({
+          title: "Error de Notificaciones",
+          description: "No se pudieron obtener las notificaciones de check-in en tiempo real. " + error.message,
+          variant: "destructive",
+          duration: 10000,
+        });
       });
-    }, (error) => {
-      console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: ERROR en la suscripción onSnapshot:", error);
-      toast({
-        title: "Error de Notificaciones",
-        description: "No se pudieron obtener las notificaciones de check-in en tiempo real. " + error.message,
-        variant: "destructive",
-        duration: 10000,
-      });
-    });
+    } catch (e) {
+        console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] Error al intentar configurar onSnapshot:", e);
+    }
 
     return () => {
-      console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Cleanup (listener unsubscribing).');
-      unsubscribe();
+      console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Cleanup: Desuscribiendo listener de notificaciones.');
+      unsubscribeSnapshot();
     };
-  }, [user, toast, isVerifying]);
+  }, [user, isVerifying, toast, db]); // Added db to dependencies, though it should be stable
 
 
   if (authIsLoading || isVerifying) {
@@ -194,4 +193,3 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
-
