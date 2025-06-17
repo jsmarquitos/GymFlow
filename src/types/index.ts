@@ -42,7 +42,7 @@ export interface HierarchyLevel {
 export interface AdminMember { 
   id: string;
   name: string;
-  email: string;
+  email: string | null; // Changed from string to string | null
   joinDate: string; 
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 

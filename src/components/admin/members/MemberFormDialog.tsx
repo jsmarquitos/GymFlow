@@ -31,7 +31,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
         .regex(/^\d+$/, "El DNI solo debe contener números.")
         .length(8, "El DNI debe tener exactamente 8 dígitos."),
   phone: z.string().max(30, "El teléfono no puede exceder los 30 caracteres.").optional().or(z.literal('')),
-  email: z.string().email("Formato de email inválido."),
+  email: z.string().email({ message: "Formato de email inválido." }).optional().or(z.literal('')), // Made optional
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
@@ -79,10 +79,10 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
     }
   }
 
-  // Validación de email único
-  if (data.email) {
+  // Validación de email único, solo si el email es proporcionado
+  if (data.email && data.email.trim() !== "") {
     const emailExists = allMembers.some(
-      (m) => m.email.toLowerCase() === data.email.toLowerCase() && m.id !== currentMemberId
+      (m) => m.email && m.email.toLowerCase() === data.email.toLowerCase() && m.id !== currentMemberId
     );
     if (emailExists) {
       ctx.addIssue({
@@ -152,7 +152,7 @@ export function MemberFormDialog({
           name: member.name,
           dni: member.dni || "",
           phone: member.phone || "",
-          email: member.email,
+          email: member.email || "", // Use member.email or empty string
           status: member.status,
           subscriptionPlanId: formSubscriptionPlanId,
           joinDate: member.joinDate,
@@ -184,6 +184,7 @@ export function MemberFormDialog({
 
     const submissionData = {
       ...data,
+      email: (data.email && data.email.trim() !== "") ? data.email.trim() : null, // Convert empty/undefined email to null
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
       hierarchyId: actualHierarchyId,
@@ -306,7 +307,7 @@ export function MemberFormDialog({
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico (único)</FormLabel>
+                      <FormLabel>Correo Electrónico (Opcional, único si se provee)</FormLabel>
                       <FormControl>
                         <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
                       </FormControl>
