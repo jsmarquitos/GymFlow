@@ -1,7 +1,7 @@
 
 'use client';
 
-import { Loader2, AlertTriangle, Info } from "lucide-react";
+import { Loader2, AlertTriangle, Info, CheckCircle, UserCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -59,30 +59,53 @@ export default function AdminLayout({
           console.log('[AdminLayout] New notification to process:', notification);
           
           let toastVariant: "default" | "destructive" = "default";
-          let IconComponent: React.ElementType = Info; // Default icon
+          let IconComponent: React.ElementType = Info;
+          let titlePrefix = "Info de Check-in";
+          let iconColorClass = "";
 
-          switch (notification.checkinStatus as AdminNotificationStatus) {
+          switch (notification.checkinStatus) {
+            case 'success':
+              IconComponent = CheckCircle;
+              titlePrefix = "Check-in Exitoso";
+              iconColorClass = "text-green-500 dark:text-green-400";
+              break;
             case 'error':
               toastVariant = "destructive";
               IconComponent = AlertTriangle;
+              titlePrefix = "Error en Check-in";
+              iconColorClass = "text-destructive-foreground"; // For destructive variant, icon color usually matches text
               break;
             case 'warning':
               toastVariant = "default"; 
               IconComponent = AlertTriangle;
+              titlePrefix = "Advertencia en Check-in";
+              iconColorClass = "text-orange-500 dark:text-orange-400";
               break;
-            case 'info': // For 'info', IconComponent remains Info and variant remains 'default'
+            case 'info':
+              IconComponent = Info;
+              titlePrefix = "Info de Check-in";
+              iconColorClass = "text-blue-500 dark:text-blue-400";
+              break;
             default:
+              IconComponent = UserCircle; // A generic icon for unknown status
+              titlePrefix = "Notificación de Check-in";
               break;
           }
+
+          let description = `DNI: ${notification.dniSearched}.`;
+          if (notification.memberName) {
+            description += ` Miembro: ${notification.memberName}.`;
+          }
+          description += ` Mensaje: ${notification.checkinMessage}`;
 
           toast({
             title: (
               <div className="flex items-center">
-                <IconComponent className={`mr-2 h-5 w-5 ${notification.checkinStatus === 'error' ? 'text-destructive-foreground' : ''}`} />
-                Alerta de Check-in ({notification.checkinStatus.toUpperCase()})
+                <IconComponent className={`mr-2 h-5 w-5 ${iconColorClass}`} />
+                {titlePrefix} ({notification.checkinStatus.toUpperCase()})
               </div>
             ),
-            description: `DNI: ${notification.dniSearched}. Mensaje: ${notification.checkinMessage}`,
+            description: description,
             variant: toastVariant,
             duration: 10000, 
           });
@@ -128,3 +151,4 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
+

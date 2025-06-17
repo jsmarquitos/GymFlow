@@ -119,12 +119,14 @@ export interface CheckinLogEntry {
   messageShown: string;
 }
 
-export type AdminNotificationStatus = 'error' | 'warning' | 'info';
+export type AdminNotificationStatus = 'success' | 'error' | 'warning' | 'info';
 
 export interface AdminNotificationEntry {
   id?: string; // Firestore document ID
   timestamp: string; // ISO string
   dniSearched: string;
+  memberId?: string;
+  memberName?: string;
   checkinMessage: string;
   checkinStatus: AdminNotificationStatus;
   notifiedAdmin: boolean; // To track if admin has been notified

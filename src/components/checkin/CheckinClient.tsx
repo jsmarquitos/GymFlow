@@ -162,7 +162,11 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       setIsSubmitting(false);
       onCheckinStatusChange('info'); 
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
-      await logAdminNotificationToFirestore({ dniSearched: data.dni, checkinMessage: errorMessage, checkinStatus: 'info' });
+      await logAdminNotificationToFirestore({ 
+          dniSearched: data.dni, 
+          checkinMessage: errorMessage, 
+          checkinStatus: 'info' 
+      });
       return;
     }
 
@@ -297,13 +301,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       }
       if (displayInfo) {
         onCheckinStatusChange(displayInfo.messageType); 
-        if (displayInfo.messageType !== 'success') {
-            await logAdminNotificationToFirestore({ 
-                dniSearched: data.dni, 
-                checkinMessage: displayInfo.message, 
-                checkinStatus: displayInfo.messageType as AdminNotificationStatus
-            });
-        }
       }
     } else { 
       const memberPayments = getPaymentsByMemberId(member.id)
@@ -337,13 +334,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       }
       displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType };
       onCheckinStatusChange(displayInfo.messageType); 
-      if (displayInfo.messageType !== 'success') {
-        await logAdminNotificationToFirestore({ 
-            dniSearched: data.dni, 
-            checkinMessage: displayInfo.message, 
-            checkinStatus: displayInfo.messageType as AdminNotificationStatus
-        });
-      }
     }
 
     if (displayInfo) {
@@ -354,6 +344,27 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         dniSearched: data.dni,
         statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType, 
         messageShown: displayInfo.message
+      });
+
+      let adminNotificationStatusForLog: AdminNotificationStatus;
+      if (displayInfo.isVip) {
+        adminNotificationStatusForLog = 'success';
+      } else if (displayInfo.messageType === 'success') {
+        adminNotificationStatusForLog = 'success';
+      } else if (displayInfo.messageType === 'warning') {
+        adminNotificationStatusForLog = 'warning';
+      } else if (displayInfo.messageType === 'error') {
+        adminNotificationStatusForLog = 'error';
+      } else {
+        adminNotificationStatusForLog = 'info'; 
+      }
+      
+      await logAdminNotificationToFirestore({
+        dniSearched: data.dni,
+        memberId: member.id,
+        memberName: member.name,
+        checkinMessage: displayInfo.message,
+        checkinStatus: adminNotificationStatusForLog
       });
     }
     setIsSubmitting(false);
