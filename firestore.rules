@@ -4,56 +4,68 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if the user is an admin
     function isAdmin() {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // Publicly readable collections (needed for check-in, schedule page, general app display)
-    match /members/{docId} {
-      // allow read: if true; covers get and list
+    // Gym Config: Public read, Admin write
+    match /gym_config/{docId} {
       allow read: if true;
-      allow create, update, delete: if isAdmin();
-    }
-    match /subscriptionPlans/{docId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
-    }
-    match /classes/{docId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
-    }
-    match /gym_config/{docId} { // e.g., gym_config/main_settings
-      allow read: if true;
-      allow create, update, delete: if isAdmin();
-    }
-     match /payments/{docId} {
-      allow read: if true; // Check-in page needs to read payment status
-      allow create, update, delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
-    // Check-in specific writes (public) & Admin management
-    match /checkinLogs/{docId} {
-      allow create: if true; // Public can create check-in logs
-      allow read, update, delete: if isAdmin(); // Admin can manage/view logs
+    // Members: Public read, Admin full access
+    match /members/{memberId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
-    match /adminNotifications/{docId} {
-      allow create: if true; // Public can create notifications on check-in issues
-      // Admin reads for toasts and updates 'notifiedAdmin'
+
+    // Subscription Plans: Public read, Admin full access
+    match /subscriptionPlans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Classes: Public read. Admin can Create, Update, Delete.
+    // Public (booking simulation) can only update 'availableSlots'.
+    match /classes/{classId} {
+      allow read: if true;
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots']));
+    }
+
+    // Payments: Public read, Admin full access
+    match /payments/{paymentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Instructors: Admin full access
+    match /instructors/{instructorId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Hierarchy Levels: Admin full access
+    match /hierarchyLevels/{levelId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Check-in Logs: Public create. Admin can Read, Update, Delete.
+    match /checkinLogs/{logId} {
+      allow create: if true; // Public write for check-in page
       allow read, update, delete: if isAdmin();
     }
 
-    // Admin-only collections
-    match /instructors/{docId} {
-      allow read, write: if isAdmin();
-    }
-    match /hierarchyLevels/{docId} {
-      allow read, write: if isAdmin();
-    }
-    match /accountingEntries/{docId} {
-      allow read, write: if isAdmin();
+    // Admin Notifications: Public create. Admin can Read, Update.
+    match /adminNotifications/{notificationId} {
+      allow create: if true; // Public write for check-in page
+      allow read, update: if isAdmin(); // Admin reads and marks as notified. Delete access not typically needed by client.
     }
 
-    // If you have other top-level collections, define their rules here.
-    // By default, if no rule matches, access is denied.
+    // Accounting Entries: Admin full access
+    match /accountingEntries/{entryId} {
+      allow read, write: if isAdmin();
+    }
   }
 }
