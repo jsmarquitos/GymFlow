@@ -9,63 +9,99 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // Gym Config: Public read, Admin write
-    match /gym_config/{docId} {
-      allow read: if true;
-      allow write: if isAdmin();
+    // Default deny all - ensures every path needs an explicit rule
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    // Members: Public read, Admin full access
+    // Members Collection
+    // Documents can be read by anyone (for check-in, public schedule if it uses member info indirectly)
+    // Documents can be written (created, updated, deleted) only by admin
+    // Collection can be listed by anyone (needed for client-side DNI search in check-in or admin panel member listing)
     match /members/{memberId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow get: if true;
+      allow list: if true; // Allow listing the collection for all
+      allow create, update, delete: if isAdmin();
     }
 
-    // Subscription Plans: Public read, Admin full access
+    // Subscription Plans Collection
+    // Readable by public (for check-in, public schedule to show plan details)
+    // Writable by admin
     match /subscriptionPlans/{planId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow get: if true;
+      allow list: if true; // Allow listing the collection for all
+      allow create, update, delete: if isAdmin();
     }
 
-    // Classes: Public read. Admin can Create, Update, Delete.
-    // Public (booking simulation) can only update 'availableSlots'.
+    // Classes Collection
+    // Readable by public (for schedule page)
+    // Writable by admin
     match /classes/{classId} {
-      allow read: if true;
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots']));
+      allow get: if true;
+      allow list: if true; // Allow listing the collection for all
+      allow create, update, delete: if isAdmin();
     }
 
-    // Payments: Public read, Admin full access
+    // Gym Config Document (single document, not a collection for listing in the same way)
+    // Readable by public (for header, footer, check-in page details)
+    // Writable by admin
+    match /gym_config/main_settings {
+      allow get: if true; // Read a specific document
+      // No 'list' for a single doc. Create/update/delete are effectively 'write'.
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payments Collection
+    // Readable by public (check-in page needs to verify member's payment status)
+    // Writable by admin
     match /payments/{paymentId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow get: if true;
+      allow list: if true; // Allow listing/querying for check-in and admin
+      allow create, update, delete: if isAdmin();
     }
 
-    // Instructors: Admin full access
+    // Instructors Collection
+    // Fully managed by Admin
     match /instructors/{instructorId} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin(); // read covers get/list, write covers create/update/delete
     }
+    // No separate /instructors rule needed if {instructorId} covers list for admin
 
-    // Hierarchy Levels: Admin full access
+    // Hierarchy Levels Collection
+    // Fully managed by Admin
     match /hierarchyLevels/{levelId} {
       allow read, write: if isAdmin();
     }
+    // No separate /hierarchyLevels rule needed
 
-    // Check-in Logs: Public create. Admin can Read, Update, Delete.
-    match /checkinLogs/{logId} {
-      allow create: if true; // Public write for check-in page
-      allow read, update, delete: if isAdmin();
-    }
-
-    // Admin Notifications: Public create. Admin can Read, Update.
-    match /adminNotifications/{notificationId} {
-      allow create: if true; // Public write for check-in page
-      allow read, update: if isAdmin(); // Admin reads and marks as notified. Delete access not typically needed by client.
-    }
-
-    // Accounting Entries: Admin full access
+    // Accounting Entries Collection
+    // Fully managed by Admin
     match /accountingEntries/{entryId} {
       allow read, write: if isAdmin();
+    }
+    // No separate /accountingEntries rule needed
+
+    // Checkin Logs Collection
+    // Public can create new log entries
+    // Admin can read, update, delete logs
+    match /checkinLogs/{logId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+     match /checkinLogs { // For admin to list/query logs
+      allow list: if isAdmin();
+    }
+
+
+    // Admin Notifications Collection
+    // Public (check-in process) can create new notifications
+    // Admin can read, update, delete notifications
+    match /adminNotifications/{notificationId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+    match /adminNotifications { // For admin listener to query notifications
+      allow list: if isAdmin();
     }
   }
 }
