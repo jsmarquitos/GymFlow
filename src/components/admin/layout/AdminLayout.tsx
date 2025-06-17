@@ -26,13 +26,13 @@ export default function AdminLayout({
   const { toast } = useToast();
 
   useEffect(() => {
-    console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'User:', user);
+    console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'User:', user ? { email: user.email, role: user.role } : null);
     if (!authIsLoading) {
       if (!user || user.role !== 'admin') {
-        console.log('[AdminLayout VERIFICATION EFFECT] User not admin or not logged in, redirecting. User:', user);
+        console.log('[AdminLayout VERIFICATION EFFECT] User not admin or not logged in, redirecting. User:', user ? { email: user.email, role: user.role } : null);
         router.replace('/');
       } else {
-        console.log('[AdminLayout VERIFICATION EFFECT] User is admin, setting isVerifying to false. User:', user);
+        console.log('[AdminLayout VERIFICATION EFFECT] User is admin, setting isVerifying to false. User:', user ? { email: user.email, role: user.role } : null);
         setIsVerifying(false);
       }
     } else {
@@ -41,7 +41,7 @@ export default function AdminLayout({
   }, [user, authIsLoading, router]);
 
   useEffect(() => {
-    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Attempting to set up listener. User role:', user?.role, 'isVerifying:', isVerifying, 'DB initialized:', !!db);
+    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Attempting to set up listener. User:', user ? { email: user.email, role: user.role } : null, 'isVerifying:', isVerifying, 'DB initialized:', !!db);
     console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Toast function available:', typeof toast === 'function');
 
     const conditions = {
@@ -55,7 +55,7 @@ export default function AdminLayout({
     if (!canSetupListener) {
       console.warn('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones NO configurado. Revisar condiciones. Current state:', {
         db: !!db,
-        user: !!user,
+        user: user ? { email: user.email, role: user.role } : null,
         userRoleAdmin: user?.role === 'admin',
         isVerifying: isVerifying,
         finalCanSetup: canSetupListener
@@ -75,10 +75,10 @@ export default function AdminLayout({
       limit(5)
     );
 
-    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Query para Firestore:', q);
+    console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Query para Firestore creado:', q);
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Snapshot recibido. Empty: ${snapshot.empty}. Doc changes: ${snapshot.docChanges().length}. Docs en snapshot: ${snapshot.docs.length}`);
+      console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Snapshot callback INVOCADO. Empty: ${snapshot.empty}. Doc changes: ${snapshot.docChanges().length}. Docs en snapshot: ${snapshot.docs.length}`);
       if (snapshot.empty) {
         console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Listener de notificaciones: Snapshot vacío (no hay notificaciones pendientes que cumplan la query).');
       }
@@ -106,13 +106,18 @@ export default function AdminLayout({
                 toastVariant = "destructive";
                 IconComponent = AlertTriangle;
                 titlePrefix = "Error en Check-in";
-                iconColorClass = "text-destructive-foreground";
+                iconColorClass = "text-red-500 dark:text-red-400"; 
                 break;
               case 'warning':
                 toastVariant = "default";
                 IconComponent = AlertTriangle;
                 titlePrefix = "Advertencia en Check-in";
                 iconColorClass = "text-orange-500 dark:text-orange-400";
+                break;
+              case 'info':
+                IconComponent = Info;
+                titlePrefix = "Info de Check-in";
+                iconColorClass = "text-blue-500 dark:text-blue-400";
                 break;
             }
 
@@ -189,3 +194,4 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
+
