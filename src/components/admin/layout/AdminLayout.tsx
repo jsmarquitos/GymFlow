@@ -28,38 +28,49 @@ export default function AdminLayout({
   useEffect(() => {
     if (!authIsLoading) {
       if (!user || user.role !== 'admin') {
+        console.log('[AdminLayout] User not admin or not logged in, redirecting. User:', user);
         router.replace('/');
       } else {
+        console.log('[AdminLayout] User is admin, setting isVerifying to false. User:', user);
         setIsVerifying(false);
       }
+    } else {
+      console.log('[AdminLayout] Auth is still loading.');
     }
   }, [user, authIsLoading, router]);
 
   useEffect(() => {
-    if (!db || !user || user.role !== 'admin' || isVerifying) {
-      console.log('[AdminLayout] Listener de notificaciones NO configurado. Condiciones:', { db: !!db, user: !!user, isAdmin: user?.role === 'admin', isVerifying });
+    const conditions = {
+        dbInitialized: !!db,
+        userExists: !!user,
+        userIsAdmin: user?.role === 'admin',
+        isNotVerifying: !isVerifying,
+    };
+    const canSetupListener = conditions.dbInitialized && conditions.userExists && conditions.userIsAdmin && conditions.isNotVerifying;
+
+    if (!canSetupListener) {
+      console.log('[AdminLayout] Listener de notificaciones NO configurado. Condiciones actuales:', conditions, 'User Email:', user?.email, 'isVerifying:', isVerifying);
       return () => {};
     }
 
-    console.log('[AdminLayout] CONFIGURANDO listener de notificaciones para admin:', user.email);
+    console.log('[AdminLayout] ✅ CONFIGURANDO listener de notificaciones para admin:', user.email);
 
     const notificationsRef = collection(db, ADMIN_NOTIFICATIONS_COLLECTION);
     const q = query(
       notificationsRef,
       where("notifiedAdmin", "==", false),
       orderBy("timestamp", "desc"),
-      limit(5)
+      limit(5) // Limit to reduce load, adjust if needed
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       console.log(`[AdminLayout] Listener de notificaciones: Snapshot recibido. Doc changes: ${snapshot.docChanges().length}. Docs en snapshot: ${snapshot.docs.length}`);
       if (snapshot.empty) {
-        console.log('[AdminLayout] Listener de notificaciones: Snapshot vacío (no hay notificaciones pendientes).');
+        console.log('[AdminLayout] Listener de notificaciones: Snapshot vacío (no hay notificaciones pendientes que cumplan la query).');
       }
       snapshot.docChanges().forEach(async (change) => {
-        console.log(`[AdminLayout] Listener de notificaciones: Tipo de cambio: ${change.type}, ID Doc: ${change.doc.id}`);
         const notificationData = change.doc.data();
-        console.log('[AdminLayout] Listener de notificaciones: Datos del documento:', JSON.stringify(notificationData, null, 2));
+        console.log(`[AdminLayout] Listener de notificaciones: Procesando cambio de tipo '${change.type}', ID Doc: ${change.doc.id}`, 'Datos:', JSON.stringify(notificationData));
 
         if (change.type === "added") {
           const notification = { id: change.doc.id, ...notificationData } as AdminNotificationEntry;
@@ -68,7 +79,7 @@ export default function AdminLayout({
           let toastVariant: "default" | "destructive" = "default";
           let IconComponent: React.ElementType = Info;
           let titlePrefix = "Info de Check-in";
-          let iconColorClass = "";
+          let iconColorClass = "text-blue-500 dark:text-blue-400";
 
           switch (notification.checkinStatus) {
             case 'success':
@@ -80,23 +91,15 @@ export default function AdminLayout({
               toastVariant = "destructive";
               IconComponent = AlertTriangle;
               titlePrefix = "Error en Check-in";
-              iconColorClass = "text-destructive-foreground";
+              iconColorClass = "text-destructive-foreground"; // Uses foreground for destructive variant
               break;
             case 'warning':
-              toastVariant = "default";
+              toastVariant = "default"; // Or a specific warning variant if you add one
               IconComponent = AlertTriangle;
               titlePrefix = "Advertencia en Check-in";
               iconColorClass = "text-orange-500 dark:text-orange-400";
               break;
-            case 'info':
-              IconComponent = Info;
-              titlePrefix = "Info de Check-in";
-              iconColorClass = "text-blue-500 dark:text-blue-400";
-              break;
-            default:
-              IconComponent = UserCircle;
-              titlePrefix = "Notificación de Check-in";
-              break;
+            // case 'info': already default
           }
 
           let description = `DNI: ${notification.dniSearched}.`;
@@ -126,18 +129,18 @@ export default function AdminLayout({
             console.error("[AdminLayout] Listener de notificaciones: Error al marcar notificación como leída:", error);
           }
         } else {
-           console.log(`[AdminLayout] Listener de notificaciones: Cambio de tipo '${change.type}' no procesado para toast (ID: ${change.doc.id}).`);
+           console.log(`[AdminLayout] Listener de notificaciones: Cambio de tipo '${change.type}' no procesado para toast (ID: ${change.doc.id}). Esto es normal para modificaciones o eliminaciones de notificaciones ya procesadas.`);
         }
       });
     }, (error) => {
-      console.error("[AdminLayout] Listener de notificaciones: ERROR:", error);
+      console.error("[AdminLayout] Listener de notificaciones: ERROR en la suscripción onSnapshot:", error);
     });
 
     return () => {
       console.log('[AdminLayout] DESMONTANDO listener de notificaciones.');
       unsubscribe();
     };
-  }, [user, toast, isVerifying]);
+  }, [user, toast, isVerifying]); // Dependencies
 
 
   if (authIsLoading || isVerifying) {
@@ -161,3 +164,4 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
+
