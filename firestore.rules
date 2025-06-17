@@ -1,70 +1,59 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
     }
 
-    // Allow unauthenticated read for specific public-facing data if needed by CheckinClient
-    // This is a simplification. A more robust solution would use Cloud Functions for check-in logic
-    // to avoid exposing too much read access directly from the client.
-
-    match /gym_config/{docId} {
+    // Publicly readable collections (needed for check-in, schedule page, general app display)
+    match /members/{docId} {
+      // allow read: if true; covers get and list
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
-
-    match /members/{memberId} {
-      // CheckinClient reads member data by DNI. Admin reads/writes everything.
-      allow read: if true; // DANGER: Members data publicly readable.
-      allow write: if isAdmin();
-    }
-
-    match /subscriptionPlans/{planId} {
-      // CheckinClient reads plan data. Admin reads/writes. Public can view.
+    match /subscriptionPlans/{docId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+    match /classes/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /gym_config/{docId} { // e.g., gym_config/main_settings
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+     match /payments/{docId} {
+      allow read: if true; // Check-in page needs to read payment status
+      allow create, update, delete: if isAdmin();
     }
 
-    match /hierarchyLevels/{levelId} {
+    // Check-in specific writes (public) & Admin management
+    match /checkinLogs/{docId} {
+      allow create: if true; // Public can create check-in logs
+      allow read, update, delete: if isAdmin(); // Admin can manage/view logs
+    }
+    match /adminNotifications/{docId} {
+      allow create: if true; // Public can create notifications on check-in issues
+      // Admin reads for toasts and updates 'notifiedAdmin'
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Admin-only collections
+    match /instructors/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /hierarchyLevels/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /accountingEntries/{docId} {
       allow read, write: if isAdmin();
     }
 
-    match /instructors/{instructorId} {
-      allow read, write: if isAdmin();
-    }
-
-    match /classes/{classId} {
-      // ScheduleView (public) reads classes. Admin writes.
-      // Slot updates by members are simulated client-side, real updates by admin.
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    match /payments/{paymentId} {
-      // CheckinClient reads payments by memberId. Admin reads/writes.
-      allow read: if true; // DANGER: Payment data publicly readable if memberId is known.
-      allow write: if isAdmin();
-    }
-
-    match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin();
-    }
-
-    match /checkinLogs/{logId} {
-      // CheckinClient (public) writes logs. Admin reads logs.
-      allow create: if true; // DANGER: Public write to checkinLogs. Consider securing via Cloud Function or kiosk auth.
-      allow read: if isAdmin();
-      allow update, delete: if false; // Logs are append-only by client.
-    }
-
-    match /adminNotifications/{notificationId} {
-      // CheckinClient (public) writes notifications. Admin reads/updates.
-      allow create: if true; // DANGER: Public write to adminNotifications. Consider securing.
-      allow read, update: if isAdmin(); // Admin reads and marks as notified.
-      allow delete: if false;
-    }
+    // If you have other top-level collections, define their rules here.
+    // By default, if no rule matches, access is denied.
   }
 }
