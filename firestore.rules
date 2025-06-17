@@ -1,89 +1,70 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is an admin
     function isAdmin() {
-      return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      return request.auth != null && request.auth.token.role == 'admin';
     }
 
-    // Default Deny All - Good practice to start with this
-    match /{document=**} {
-      allow read, write: if false;
-    }
+    // Allow unauthenticated read for specific public-facing data if needed by CheckinClient
+    // This is a simplification. A more robust solution would use Cloud Functions for check-in logic
+    // to avoid exposing too much read access directly from the client.
 
-    // Gym Configuration (e.g., gym_config/main_settings)
-    // Public can read gym settings, Admin can write.
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
-      allow list: if isAdmin(); // Admin might list if more configs are added
     }
 
-    // Subscription Plans
-    // Public can read (needed for check-in, displaying plan info). Admin can CRUD.
-    match /subscriptionPlans/{planId} {
-      allow get: if true; // Specific plan lookup
-      allow list: if true; // Listing plans
-      allow write: if isAdmin(); // Create, update, delete
-    }
-
-    // Classes
-    // Public can read (for schedule). Admin can CRUD.
-    match /classes/{classId} {
-      allow get: if true;
-      allow list: if true;
-      allow write: if isAdmin();
-    }
-
-    // Instructors
-    // Public can read (for class details). Admin can CRUD.
-    match /instructors/{instructorId} {
-      allow get: if true;
-      allow list: if true;
-      allow write: if isAdmin();
-    }
-
-    // Hierarchy Levels
-    // Readable by authenticated users (e.g., for member forms if not admin), Writable by Admin.
-    match /hierarchyLevels/{levelId} {
-      allow get: if request.auth != null || isAdmin(); // Allow authenticated read for forms
-      allow list: if request.auth != null || isAdmin();
-      allow write: if isAdmin();
-    }
-
-    // Members
-    // Admin can CRUD.
-    // Check-in page needs to read specific members by DNI (requires list/query).
     match /members/{memberId} {
-      allow get: if true; // Allows check-in to get specific member
-      allow list: if true; // Allows check-in to query by DNI and admin to list
+      // CheckinClient reads member data by DNI. Admin reads/writes everything.
+      allow read: if true; // DANGER: Members data publicly readable.
       allow write: if isAdmin();
     }
 
-    // Payments
-    // Admin can CRUD.
-    // Check-in page needs to read payments for a specific member.
+    match /subscriptionPlans/{planId} {
+      // CheckinClient reads plan data. Admin reads/writes. Public can view.
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /hierarchyLevels/{levelId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /instructors/{instructorId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /classes/{classId} {
+      // ScheduleView (public) reads classes. Admin writes.
+      // Slot updates by members are simulated client-side, real updates by admin.
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     match /payments/{paymentId} {
-      allow get: if true; // Allows check-in to get specific payments
-      allow list: if true; // Allows check-in to query by memberId and admin to list
+      // CheckinClient reads payments by memberId. Admin reads/writes.
+      allow read: if true; // DANGER: Payment data publicly readable if memberId is known.
       allow write: if isAdmin();
     }
 
-    // Accounting Entries
-    // Admin can CRUD.
     match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin(); // Includes get, list, create, update, delete for admin
+      allow read, write: if isAdmin();
     }
 
-    // Check-in Logs
-    // Check-in page (any user/unauthenticated) needs to create logs.
-    // Admin needs to read/list.
     match /checkinLogs/{logId} {
-      allow create: if true; // Allow anyone to create check-in logs
-      allow read, list, update, delete: if isAdmin(); // Admin can manage/view
+      // CheckinClient (public) writes logs. Admin reads logs.
+      allow create: if true; // DANGER: Public write to checkinLogs. Consider securing via Cloud Function or kiosk auth.
+      allow read: if isAdmin();
+      allow update, delete: if false; // Logs are append-only by client.
+    }
+
+    match /adminNotifications/{notificationId} {
+      // CheckinClient (public) writes notifications. Admin reads/updates.
+      allow create: if true; // DANGER: Public write to adminNotifications. Consider securing.
+      allow read, update: if isAdmin(); // Admin reads and marks as notified.
+      allow delete: if false;
     }
   }
 }
