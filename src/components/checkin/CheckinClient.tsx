@@ -12,7 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon } from "lucide-react";
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
-import type { AdminMember, CheckinLogEntry, MemberDisplayInfo } from "@/types";
+import type { AdminMember, CheckinLogEntry, MemberDisplayInfo, AdminNotificationEntry, AdminNotificationStatus } from "@/types";
 import { cn } from "@/lib/utils";
 import { useMembers } from "@/hooks/useMembers";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
@@ -30,6 +30,7 @@ const checkinFormSchema = z.object({
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
+const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 
 const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (!db) {
@@ -44,6 +45,25 @@ const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'l
     console.error("Error guardando registro de check-in en Firestore", error);
   }
 };
+
+const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>) => {
+  if (!db) {
+    console.error("Firestore no está inicializado. No se puede guardar la notificación para el admin.");
+    return;
+  }
+  const newNotificationEntry: AdminNotificationEntry = { 
+    ...notificationData, 
+    timestamp: new Date().toISOString(),
+    notifiedAdmin: false 
+  };
+  try {
+    await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
+    console.log("Notificación para admin guardada en Firestore.");
+  } catch (error) {
+    console.error("Error guardando notificación para admin en Firestore", error);
+  }
+};
+
 
 interface CheckinClientProps {
   onVipCheckinStatusChange: (isVipActive: boolean) => void;
@@ -76,7 +96,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   const focusDniInput = useCallback(() => {
     requestAnimationFrame(() => {
       dniInputRef.current?.focus();
-      dniInputRef.current?.select(); // Selecciona el texto para fácil reemplazo
+      dniInputRef.current?.select(); 
     });
   }, []);
 
@@ -92,19 +112,17 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [form, onVipCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
-    // Efecto para enfocar el input cuando el componente está listo o se limpia el estado
     if (!memberDisplayInfo && !error && !isSubmitting) {
       focusDniInput();
     }
   }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
 
   useEffect(() => {
-    // Efecto para el temporizador de reseteo automático
     if (memberDisplayInfo || error) {
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000); // Aumentado a 7 segundos
+      }, 7000); 
     }
     return () => {
       clearResetTimer();
@@ -112,7 +130,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [memberDisplayInfo, error, handleClear]);
 
   useEffect(() => {
-    // Efecto para re-enfocar cuando la pestaña/ventana se vuelve visible
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         if (!memberDisplayInfo && !error && !isSubmitting) {
@@ -145,6 +162,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       setIsSubmitting(false);
       onCheckinStatusChange('info'); 
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
+      await logAdminNotificationToFirestore({ dniSearched: data.dni, checkinMessage: errorMessage, checkinStatus: 'info' });
       return;
     }
 
@@ -154,7 +172,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     let isVipDependent = false;
     let primaryMemberNameForVipDependent: string | undefined = undefined;
 
-    // Check if current member is directly VIP by ID or Name
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
         isVipMember = true;
         const planFromContext = getPlanById(VIP_PLAN_ID);
@@ -171,20 +188,18 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         }
     }
 
-
-    // If not directly VIP, check if they are a dependent of a VIP
     if (!isVipMember && member.primaryMemberId) {
         const primaryMember = getMemberById(member.primaryMemberId);
         if (primaryMember) {
             primaryMemberNameForVipDependent = primaryMember.name; 
             if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
-                isVipMember = true; // Grant VIP status to dependent
+                isVipMember = true; 
                 isVipDependent = true;
                 memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
             } else if (primaryMember.subscriptionPlanId) {
                 const primaryPlan = getPlanById(primaryMember.subscriptionPlanId);
                 if (primaryPlan && VIP_PLAN_NAME && primaryPlan.name.trim().toLowerCase() === VIP_PLAN_NAME.trim().toLowerCase()) {
-                    isVipMember = true; // Grant VIP status to dependent
+                    isVipMember = true; 
                     isVipDependent = true;
                     memberPlanName = `Adherente V.I.P. (de ${primaryMember.name})`;
                 }
@@ -192,9 +207,8 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         }
     }
 
-
     if (isVipMember) {
-      onVipCheckinStatusChange(true); // This triggers gold background via parent
+      onVipCheckinStatusChange(true); 
       const vipMessage = isVipDependent 
         ? `¡Acceso V.I.P. (Adherente) Concedido, ${member.name.split(" ")[0]}! Beneficios a través de ${primaryMemberNameForVipDependent}.`
         : `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios exclusivos.`;
@@ -204,16 +218,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         status: member.status, 
         planName: memberPlanName,
         message: vipMessage,
-        messageType: "success", // This will be passed to onCheckinStatusChange if not VIP flow
+        messageType: "success", 
         isVip: true,
         isDependent: isVipDependent, 
         primaryMemberName: isVipDependent ? primaryMemberNameForVipDependent : undefined,
       };
-      // For VIPs, the parent page (CheckinPage) already sets overall status to 'success' via onVipCheckinStatusChange.
-      // So, direct call to onCheckinStatusChange might be redundant here if onVip... already handles it.
-      // However, if onVip... only changes a boolean, then we DO need to call onCheckinStatusChange.
-      // Let's assume onVipCheckinStatusChange in parent also calls onCheckinStatusChange('success')
-    } else if (member.primaryMemberId) { // Standard dependent (not VIP via primary)
+    } else if (member.primaryMemberId) { 
       const primaryMember = getMemberById(member.primaryMemberId);
       if (primaryMember) {
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
@@ -256,7 +266,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
             displayInfo = {
               name: member.name,
-              status: member.status, // Show dependent's status
+              status: member.status,
               planName: `Adherente (Plan Familiar de ${primaryMember.name})`,
               message: `El Plan Familiar del titular no está al día. ${reason} Por favor, consulta en recepción.`,
               messageType: "warning",
@@ -287,8 +297,15 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       }
       if (displayInfo) {
         onCheckinStatusChange(displayInfo.messageType); 
+        if (displayInfo.messageType !== 'success') {
+            await logAdminNotificationToFirestore({ 
+                dniSearched: data.dni, 
+                checkinMessage: displayInfo.message, 
+                checkinStatus: displayInfo.messageType as AdminNotificationStatus
+            });
+        }
       }
-    } else { // For non-VIP, non-dependent members
+    } else { 
       const memberPayments = getPaymentsByMemberId(member.id)
         .filter(p => p.status === "Pagado")
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -314,12 +331,19 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else if (member.status === "Suspendido") {
         message = `Acceso denegado. Tu cuenta está suspendida. Por favor, consulta en recepción.`;
         messageType = "error";
-      } else { // Inactivo
+      } else { 
         message = `Tu cuenta está inactiva. Por favor, consulta en recepción para reactivarla.`;
         messageType = "error";
       }
       displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType };
       onCheckinStatusChange(displayInfo.messageType); 
+      if (displayInfo.messageType !== 'success') {
+        await logAdminNotificationToFirestore({ 
+            dniSearched: data.dni, 
+            checkinMessage: displayInfo.message, 
+            checkinStatus: displayInfo.messageType as AdminNotificationStatus
+        });
+      }
     }
 
     if (displayInfo) {
@@ -328,7 +352,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         memberId: member.id,
         memberName: member.name,
         dniSearched: data.dni,
-        statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType, // Log VIP as success
+        statusShown: displayInfo.isVip ? 'success' : displayInfo.messageType, 
         messageShown: displayInfo.message
       });
     }
@@ -490,3 +514,4 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     </div>
   );
 }
+

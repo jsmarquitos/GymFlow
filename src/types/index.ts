@@ -42,7 +42,7 @@ export interface HierarchyLevel {
 export interface AdminMember { 
   id: string;
   name: string;
-  email: string | null; // Changed from string to string | null
+  email: string | null;
   joinDate: string; 
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
@@ -118,6 +118,18 @@ export interface CheckinLogEntry {
   statusShown: 'success' | 'warning' | 'error' | 'info'; 
   messageShown: string;
 }
+
+export type AdminNotificationStatus = 'error' | 'warning' | 'info';
+
+export interface AdminNotificationEntry {
+  id?: string; // Firestore document ID
+  timestamp: string; // ISO string
+  dniSearched: string;
+  checkinMessage: string;
+  checkinStatus: AdminNotificationStatus;
+  notifiedAdmin: boolean; // To track if admin has been notified
+}
+
 
 // Accounting Types
 export type TransactionType = 'Ingreso' | 'Gasto';
