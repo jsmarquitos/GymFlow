@@ -13,7 +13,7 @@ import { useState } from 'react';
 
 const allNavItems: NavItemConfig[] = [
   { href: "/schedule", label: "Horario", icon: CalendarDays },
-  { href: "/admin/members", label: "Panel Admin", icon: Shield, allowedRoles: ['admin', 'reception'] },
+  { href: "/admin/members", label: "Administración", icon: Shield, allowedRoles: ['admin', 'reception'] },
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
 ];
 
