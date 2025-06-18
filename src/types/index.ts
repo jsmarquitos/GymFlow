@@ -70,8 +70,8 @@ export interface PaymentRecord {
   notes?: string; 
 }
 
-// Updated User and new UserRole types
-export type UserRole = 'admin' | 'reception' | 'member';
+// Updated UserRole type
+export type UserRole = 'admin' | 'reception';
 
 export interface User {
   id: string; // Firebase Auth UID

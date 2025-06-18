@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const userRoles: UserRole[] = ['admin', 'reception', 'member'];
+const userRoles: UserRole[] = ['admin', 'reception']; // Removed 'member'
 
 const createUserFormSchema = z.object({
   email: z.string().email("Formato de email inválido.").min(1, "El email es requerido."),
@@ -50,16 +50,18 @@ export function UserFormDialog({ isOpen, onOpenChange, existingUser, onSubmitAdd
   const form = useForm<CreateUserFormValues | EditUserRoleFormValues>({
     resolver: zodResolver(isEditMode ? editUserRoleFormSchema : createUserFormSchema),
     defaultValues: isEditMode 
-      ? { role: existingUser?.role || 'member' } 
-      : { email: "", password: "", confirmPassword: "", role: "member", displayName: "" },
+      ? { role: existingUser?.role || 'reception' }  // Default to 'reception' if existing role is somehow invalid
+      : { email: "", password: "", confirmPassword: "", role: "reception", displayName: "" }, // Default new users to 'reception'
   });
 
   useEffect(() => {
     if (isOpen) {
       if (isEditMode && existingUser) {
-        form.reset({ role: existingUser.role });
+        // Ensure the role is valid, otherwise default to 'reception'
+        const validRole = userRoles.includes(existingUser.role as UserRole) ? existingUser.role : 'reception';
+        form.reset({ role: validRole as UserRole });
       } else {
-        form.reset({ email: "", password: "", confirmPassword: "", role: "member", displayName: "" });
+        form.reset({ email: "", password: "", confirmPassword: "", role: "reception", displayName: "" });
       }
     }
   }, [existingUser, isOpen, form, isEditMode]);

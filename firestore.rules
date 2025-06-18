@@ -29,19 +29,21 @@ service cloud.firestore {
       // Read: Admins, reception, or the owner of the document can read.
       allow read: if isAdmin() || isReception() || request.auth.uid == userId;
 
-      // Create: Only authenticated users can create their own user document.
+      // Create:
+      // Scenario 1: The new user (who is request.auth now) is creating their own document.
+      // Scenario 2 (Fallback): An existing admin is creating the document.
       allow create: if
         (request.auth.uid == userId &&
           request.resource.data.email == request.auth.token.email &&
-          request.resource.data.role in ['admin', 'reception', 'member'] &&
+          request.resource.data.role in ['admin', 'reception'] && // Updated: removed 'member'
           (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
           request.resource.data.createdAt == request.time &&
           request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
           request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName']))
         ||
-        (isAdmin() && 
+        (isAdmin() &&
           request.resource.data.email is string &&
-          request.resource.data.role in ['admin', 'reception', 'member'] &&
+          request.resource.data.role in ['admin', 'reception'] && // Updated: removed 'member'
           (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
           request.resource.data.createdAt == request.time &&
           request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
@@ -63,14 +65,14 @@ service cloud.firestore {
 
     // Rules for gym_config
     match /gym_config/{docId} {
-      allow read: if true; 
-      allow write: if isAdmin(); 
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Only admins can write
     }
 
     // Rules for subscriptionPlans
     match /subscriptionPlans/{planId} {
-      allow read: if true; 
-      allow write: if isAdmin(); 
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Create, update, delete only by admin
     }
      match /subscriptionPlans/{document=**} {
       allow list: if true;
@@ -78,8 +80,8 @@ service cloud.firestore {
 
     // Rules for classes
     match /classes/{classId} {
-      allow read: if true; 
-      allow write: if isAdmin(); 
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin() || isReception(); // Reception can also manage classes
     }
     match /classes/{document=**} {
       allow list: if true;
@@ -87,8 +89,8 @@ service cloud.firestore {
 
     // Rules for instructors
     match /instructors/{instructorId} {
-      allow read: if true; 
-      allow write: if isAdmin(); 
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Create, update, delete only by admin
     }
      match /instructors/{document=**} {
       allow list: if true;
@@ -122,8 +124,8 @@ service cloud.firestore {
     // Rules for checkinLogs
     match /checkinLogs/{logId} {
       allow read: if isAdmin() || isReception();
-      allow create: if true; 
-      allow update, delete: if false; 
+      allow create: if true; // Allow anyone (check-in terminal) to create
+      allow update, delete: if false; // Logs should be immutable
     }
     match /checkinLogs/{document=**} {
       allow list: if isAdmin() || isReception();
@@ -132,8 +134,8 @@ service cloud.firestore {
     // Rules for adminNotifications
     match /adminNotifications/{notificationId} {
       allow read: if isAdmin();
-      allow create: if true; 
-      allow update: if isAdmin() && request.resource.data.keys().hasOnly(['notifiedAdmin']); 
+      allow create: if true; // Allow check-in client to create
+      allow update: if isAdmin() && request.resource.data.keys().hasOnly(['notifiedAdmin']); // Only admin can mark as notified
       allow delete: if isAdmin();
     }
     match /adminNotifications/{document=**} {
@@ -149,5 +151,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
