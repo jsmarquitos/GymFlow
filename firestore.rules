@@ -1,90 +1,112 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is an admin
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Function to get the user's role from the 'users' collection.
+    // This makes a document read, so ensure 'users/{userId}' allows this.
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
     function isAdmin() {
-      return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
-      // In a more robust system, this would check a custom claim or a 'roles' collection
+      return isSignedIn() && getUserRole() == 'admin';
     }
 
-    // Helper function to check if the user has a specific role from the 'users' collection
-    function hasRole(role) {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    function isReception() {
+      return isSignedIn() && getUserRole() == 'reception';
     }
 
+    // Checks if the requesting user is the owner of the document.
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Users collection: Stores user roles and app-specific metadata
+    // Users collection: Stores user profiles and roles
     match /users/{userId} {
-      // Admins can create, read, update, delete any user document (for managing roles)
-      allow read, write: if hasRole('admin');
-      // Authenticated users can read their own user document (e.g., to get their role client-side)
-      allow get: if isOwner(userId);
+      // Admins and Reception can read any user document (e.g., for listing users).
+      // An authenticated user can read their own document to get their role.
+      allow read: if isAdmin() || isReception() || isOwner(userId);
+      
+      // Only admins can update user documents (e.g., change role).
+      allow update: if isAdmin();
+      
+      // Only admins can delete user documents.
+      allow delete: if isAdmin();
+
+      // Admins can create any user document.
+      // Additionally, the specific user 'admin@gymflow.com' can create THEIR OWN user document
+      // if it doesn't exist. This is for bootstrapping the first admin.
+      allow create: if isAdmin() || (isOwner(userId) && request.auth.token.email == 'admin@gymflow.com');
     }
 
-    // Gym Config (gym_config/main_settings)
-    match /gym_config/{docId} {
-      allow read: if true; // Publicly readable
-      allow write: if hasRole('admin'); // Only admins can write
+    // Gym Configuration
+    match /gym_config/main_settings {
+      allow read: if true; // Public read for gym name, etc.
+      allow write: if isAdmin();
     }
 
     // Members
     match /members/{memberId} {
-      allow read: if true; // Publicly readable for check-in, schedule
-      allow write: if hasRole('admin') || hasRole('reception');
+      allow read: if true; // Public read for check-in, schedule. Admin/Reception for management.
+      allow create, update, delete: if isAdmin() || isReception();
     }
 
     // Subscription Plans
     match /subscriptionPlans/{planId} {
-      allow read: if true; // Publicly readable for check-in, schedule
-      allow write: if hasRole('admin');
+      allow read: if true; // Public read for check-in, schedule. Admin for management.
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Payments
+    match /payments/{paymentId} {
+      allow read: if true; // Public read for check-in (to verify status). Admin/Reception for management.
+      allow create, update, delete: if isAdmin() || isReception();
     }
 
     // Classes
     match /classes/{classId} {
-      allow read: if true; // Publicly readable for schedule
-      allow write: if hasRole('admin');
-    }
-    
-    // Payments
-    match /payments/{paymentId} {
-      allow read: if true; // Needed for check-in logic (validating member status)
-      allow write: if hasRole('admin') || hasRole('reception');
+      allow read: if true; // Public read for schedule. Admin for management.
+      allow create, update, delete: if isAdmin();
     }
 
     // Instructors
     match /instructors/{instructorId} {
-      allow read: if hasRole('admin') || hasRole('reception'); // Reception might need to list instructors for classes
-      allow write: if hasRole('admin');
+      allow read, write, create, delete: if isAdmin();
     }
 
     // Hierarchy Levels
     match /hierarchyLevels/{levelId} {
-      allow read: if hasRole('admin') || hasRole('reception'); // Reception might need to see/assign these
-      allow write: if hasRole('admin');
+      allow read, write, create, delete: if isAdmin();
     }
 
     // Accounting Entries
     match /accountingEntries/{entryId} {
-      allow read, write: if hasRole('admin');
+      allow read, write, create, delete: if isAdmin();
     }
 
     // Check-in Logs
     match /checkinLogs/{logId} {
-      allow create: if true; // Public check-in terminal can write logs
-      allow read, update, delete: if hasRole('admin') || hasRole('reception'); // Reception can view
+      allow read: if isAdmin() || isReception();
+      allow create: if true; // Public write from check-in station
+      allow update, delete: if isAdmin(); // Only admin can modify/delete logs
     }
 
-    // Admin Notifications (for check-in alerts)
+    // Admin Notifications
     match /adminNotifications/{notificationId} {
-      allow create: if true; // Public check-in terminal can create notifications
-      // Only admin should read/update these specific notifications
-      allow read, update, delete: if hasRole('admin'); 
+      allow read, update: if isAdmin(); // Admin can read and mark as notified
+      allow create: if true; // Public write from check-in station
+      allow delete: if isAdmin(); // Only admin can delete notifications
+    }
+
+    // Default deny for any other paths not matched to ensure security.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
