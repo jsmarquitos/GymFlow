@@ -25,9 +25,9 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/payments", label: "Pagos", icon: Receipt, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, allowedRoles: ['admin', 'reception'] }, 
+  { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },
   { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, allowedRoles: ['admin'] },
-  { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin'] },
   { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, allowedRoles: ['admin'] }, 
   { href: "/admin/users", label: "Usuarios Sistema", icon: Users2, allowedRoles: ['admin'] }, // New Item
   { href: "/admin/settings", label: "Configuración", icon: Settings, allowedRoles: ['admin'] },
