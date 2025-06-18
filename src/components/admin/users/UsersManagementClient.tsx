@@ -11,10 +11,10 @@ import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebaseConfig";
 import { collection, getDocs, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
-import { 
+import {
   // To delete Firebase Auth user, we'd need Admin SDK on backend or careful client-side re-auth
   // For now, we'll just delete from Firestore. Auth user deletion is more complex and risky from client.
-} from 'firebase/auth'; 
+} from 'firebase/auth';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,9 +30,9 @@ import {
 const USERS_COLLECTION = 'users';
 
 export function UsersManagementClient() {
-  const { createNewUserWithRole } = useAuth(); 
+  const { createNewUserWithRole } = useAuth();
   const { toast } = useToast();
-  
+
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -47,7 +47,7 @@ export function UsersManagementClient() {
     }
     setIsLoading(true);
     const usersCollectionRef = collection(db, USERS_COLLECTION);
-    const unsubscribe = onSnapshot(usersCollectionRef, 
+    const unsubscribe = onSnapshot(usersCollectionRef,
       (snapshot) => {
         const fetchedUsers = snapshot.docs.map(docSnap => ({
           id: docSnap.id,
@@ -71,10 +71,11 @@ export function UsersManagementClient() {
       toast({ title: "Usuario Creado", description: `El usuario ${userData.email} ha sido creado con el rol ${userData.role}.` });
       // Firestore onSnapshot will update the table.
     } else {
+      console.log("[UsersManagementClient] Attempting to show error toast for user creation failure. Message:", result.message);
       toast({ title: "Error al Crear Usuario", description: result.message, variant: "destructive" });
     }
   };
-  
+
   const handleUpdateUserRole = async (userId: string, newRole: UserRole) => {
     if (!db) return;
     try {
@@ -91,7 +92,7 @@ export function UsersManagementClient() {
 
   const handleDeleteUser = async () => {
     if (!deletingUser || !db) return;
-    
+
     // Deleting Firestore user document. Firebase Auth user deletion is complex from client.
     // For a full solution, you'd typically use Firebase Admin SDK on a backend/function.
     // This action will NOT delete the Firebase Authentication user.
@@ -178,3 +179,4 @@ export function UsersManagementClient() {
     </div>
   );
 }
+
