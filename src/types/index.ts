@@ -1,5 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
+import type { FieldValue } from 'firebase/firestore'; // Import FieldValue
 
 export interface ClassSchedule {
   id: string;
@@ -182,5 +183,5 @@ export interface UserDocument {
   email: string;
   role: UserRole;
   displayName?: string;
-  createdAt: firebase.firestore.Timestamp | firebase.firestore.FieldValue; // For server timestamp
+  createdAt: FieldValue; // Use FieldValue for serverTimestamp
 }

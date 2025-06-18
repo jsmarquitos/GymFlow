@@ -4,100 +4,123 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Function to get user role
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-
-    // Is the requesting user an admin?
-    function isAdmin() {
-      return isAuthenticated() && getUserData(request.auth.uid).role == 'admin';
-    }
-
-    // Is the requesting user a reception staff?
-    function isReception() {
-      return isAuthenticated() && getUserData(request.auth.uid).role == 'reception';
-    }
-
-    // Is the requesting user authenticated?
+    // Helper functions
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Is the requesting user the owner of the document?
+    function getUserData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserData(request.auth.uid).role == 'admin';
+    }
+
+    function isReception() {
+      return isAuthenticated() && getUserData(request.auth.uid).role == 'reception';
+    }
+    
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    // Users collection: stores email and role
+    // Users Collection
     match /users/{userId} {
-      allow read: if isAdmin() || isReception() || isOwner(userId); // Crucial for role fetching
-      // MODIFIED LINE: Allow an authenticated user to create their OWN user document.
-      // The AuthContext.createNewUserWithRole is responsible for setting the correct role.
-      allow create: if request.auth.uid == userId;
-      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])); // Admin can update role, owner can update their own displayName
+      allow read: if isAdmin() || isReception() || isOwner(userId);
+      
+      allow create: if
+        // Escenario 1: El nuevo usuario (que es request.auth ahora) está creando su propio documento
+        (request.auth.uid == userId &&
+          request.resource.data.email == request.auth.token.email &&
+          request.resource.data.role in ['admin', 'reception', 'member'] &&
+          (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+          request.resource.data.createdAt == request.time && // Para serverTimestamp
+          request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName']))
+        ||
+        // Escenario 2 (Fallback): Un administrador existente está creando el documento
+        (isAdmin() &&
+          request.resource.data.email is string &&
+          request.resource.data.role in ['admin', 'reception', 'member'] &&
+          (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName']))
+        ||
+        // Escenario 3: Bootstrap para admin@gymflow.com si su doc no existe (SOLO para admin@gymflow.com)
+        (request.auth.token.email == 'admin@gymflow.com' && userId == request.auth.uid &&
+          request.resource.data.email == 'admin@gymflow.com' &&
+          request.resource.data.role == 'admin' &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName']));
+          
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.keys().hasOnly(['displayName'])); // Admins pueden cambiar rol, usuarios su propio displayName
       allow delete: if isAdmin();
     }
 
-    // Gym configuration settings
-    match /gym_config/main_settings {
-      allow read: if true; // Publicly readable
-      allow write: if isAdmin(); // Only admins can change settings
+    // Gym Configuration
+    match /gym_config/{docId} {
+      allow read: if true; // Public read access for gym settings
+      allow write: if isAdmin();
     }
 
-    // Subscription plans
-    match /subscriptionPlans/{planId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdmin(); // Create, update, delete by admin
-    }
-
-    // Members
+    // Members Collection
     match /members/{memberId} {
-      allow read: if isAdmin() || isReception() || (isAuthenticated() && request.auth.uid == memberId); // Allow self-read for potential future use
-      allow write: if isAdmin() || isReception(); // Create, update, delete by admin/reception
+      allow read: if isAdmin() || isReception() || isAuthenticated(); // Authenticated users for check-in
+      allow write: if isAdmin() || isReception();
     }
 
-    // Class schedules
-    match /classes/{classId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdmin(); // Create, update, delete by admin
-    }
-
-    // Instructors
-    match /instructors/{instructorId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdmin(); // Create, update, delete by admin
-    }
-
-    // Hierarchy levels
-    match /hierarchyLevels/{levelId} {
-      allow read: if isAdmin() || isReception(); // Readable by admin/reception
-      allow write: if isAdmin(); // Create, update, delete by admin
-    }
-
-    // Payment records
+    // Payments Collection
     match /payments/{paymentId} {
       allow read: if isAdmin() || isReception();
       allow write: if isAdmin() || isReception();
     }
+    
+    // Accounting Entries Collection
+    match /accountingEntries/{entryId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
 
-    // Check-in logs
+    // Subscription Plans Collection
+    match /subscriptionPlans/{planId} {
+      allow read: if true; // Publicly readable for schedule/etc.
+      allow write: if isAdmin();
+    }
+
+    // Classes Collection
+    match /classes/{classId} {
+      allow read: if true; // Publicly readable for schedule
+      allow write: if isAdmin();
+    }
+
+    // Instructors Collection
+    match /instructors/{instructorId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin();
+    }
+
+    // Hierarchy Levels Collection
+    match /hierarchyLevels/{levelId} {
+      allow read: if isAdmin() || isReception();
+      allow write: if isAdmin();
+    }
+    
+    // Check-in Logs Collection
     match /checkinLogs/{logId} {
       allow read: if isAdmin() || isReception();
       allow create: if true; // Check-in terminal writes these
       allow update, delete: if false; // Logs should be immutable
     }
 
-    // Admin notifications for check-ins
+    // Admin Notifications Collection
     match /adminNotifications/{notificationId} {
-      allow read, update: if isAdmin(); // Admins can read and mark as notified
-      allow create: if true; // Check-in client creates these
-      allow delete: if isAdmin(); // Admins can clear notifications
-    }
-
-    // Accounting entries
-    match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin(); // Only admins manage accounting
+      allow read: if isAdmin();
+      allow create: if true; // CheckinClient writes these
+      allow update: if isAdmin() && request.resource.data.keys().hasOnly(['notifiedAdmin']); // Admin can only mark as notified
+      allow delete: if isAdmin();
     }
 
     // Default deny all other paths
