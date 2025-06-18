@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Loader2 } from "lucide-react";
@@ -9,7 +8,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 
-export default function AdminLayout({
+export default function AdminRouteLayout({ // Renamed for clarity in thought process, actual name is AdminLayout
   children,
 }: {
   children: React.ReactNode;
@@ -19,8 +18,9 @@ export default function AdminLayout({
   const [isVerifying, setIsVerifying] = useState(true);
 
   useEffect(() => {
+    // This useEffect handles the top-level guard for /admin routes
     if (!authIsLoading) {
-      if (!user || user.role !== 'admin') {
+      if (!user || (user.role !== 'admin' && user.role !== 'reception')) { // Corrected condition
         router.replace('/');
       } else {
         setIsVerifying(false);
@@ -49,4 +49,3 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
-
