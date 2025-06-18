@@ -22,6 +22,7 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  console.log('[AdminLayout FUNCTION BODY ENTERED] AdminLayout function body entered.'); 
   const { user, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -92,7 +93,45 @@ export default function AdminLayout({
     let unsubscribeSnapshot = () => {};
     try {
       unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
-        // ... (notification processing logic - unchanged)
+        // console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Received snapshot with ${snapshot.docs.length} new/modified notifications.`);
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added" || change.type === "modified") {
+            const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry;
+            // console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Processing notification: ${notification.id}, DNI: ${notification.dniSearched}, Message: ${notification.checkinMessage}, Status: ${notification.checkinStatus}`);
+
+            let toastTitle = "Nuevo Check-in";
+            let toastVariant: "default" | "destructive" = "default";
+
+            switch (notification.checkinStatus) {
+              case 'success':
+                toastTitle = `Check-in Exitoso: ${notification.memberName || notification.dniSearched}`;
+                break;
+              case 'warning':
+                toastTitle = `Advertencia Check-in: ${notification.memberName || notification.dniSearched}`;
+                toastVariant = "default"; // Or maybe a specific "warning" toast style if you have one
+                break;
+              case 'error':
+                toastTitle = `Error Check-in: ${notification.memberName || notification.dniSearched}`;
+                toastVariant = "destructive";
+                break;
+              case 'info':
+                toastTitle = `Info Check-in: ${notification.dniSearched}`;
+                break;
+            }
+            
+            toast({
+              title: toastTitle,
+              description: notification.checkinMessage,
+              variant: toastVariant,
+              duration: 15000, 
+            });
+
+            // Mark as notified
+            const notifDocRef = doc(db, ADMIN_NOTIFICATIONS_COLLECTION, notification.id!);
+            updateDoc(notifDocRef, { notifiedAdmin: true })
+              .catch(err => console.error("Error updating notification as notified:", err));
+          }
+        });
       }, (error) => {
         console.error("[AdminLayout NOTIFICATION LISTENER EFFECT] ERROR en la suscripción onSnapshot:", error);
         toast({
@@ -136,3 +175,4 @@ export default function AdminLayout({
     </SidebarProvider>
   );
 }
+
