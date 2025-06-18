@@ -62,12 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                       email: currentAuthUser.email,
                       role: 'admin',
                       displayName: currentAuthUser.displayName || currentAuthUser.email?.split('@')[0] || 'Admin',
-                      createdAt: serverTimestamp() // Use imported serverTimestamp
+                      createdAt: serverTimestamp()
                   } as UserDocument);
                   console.log(`[AuthContext FETCH_ROLE_INFO] Admin user document for ${currentAuthUser.email} created successfully during bootstrap.`);
                   return 'admin';
-              } catch (setDocError) {
-                  console.error(`[AuthContext FETCH_ROLE_ERROR] Failed to create admin user document for ${currentAuthUser.email} during bootstrap:`, setDocError);
+              } catch (setDocError: any) {
+                  console.error(`[AuthContext FETCH_ROLE_ERROR] Failed to create admin user document for ${currentAuthUser.email} during bootstrap: Code: ${setDocError.code}, Message: ${setDocError.message}`, setDocError);
                   return undefined;
               }
           }
@@ -75,8 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return undefined;
         }
       }
-    } catch (error) {
-      console.error(`[AuthContext FETCH_ROLE_ERROR] Error fetching user role from Firestore for UID ${uid}:`, error);
+    } catch (error: any) {
+      console.error(`[AuthContext FETCH_ROLE_ERROR] Error fetching user role from Firestore for UID ${uid}: Code: ${error.code}, Message: ${error.message}`, error);
       return undefined;
     }
   }, []);
@@ -101,15 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: userRole,
         };
         
-        console.log(`[AuthContext ON_AUTH_STATE_CHANGED] App user object prepared:`, appUserToSet);
+        console.log(`[AuthContext ON_AUTH_STATE_CHANGED] App user object prepared:`, {id: appUserToSet.id, email: appUserToSet.email, role: appUserToSet.role});
 
         // Redirection logic moved here to ensure role is available
         if (appUserToSet.role && pathname === '/login') {
             console.log(`[AuthContext ON_AUTH_STATE_CHANGED] User with role ${appUserToSet.role} is on login page. Attempting redirect.`);
             if (appUserToSet.role === 'admin' || appUserToSet.role === 'reception') {
-                if (appUserToSet.role === 'admin' && typeof window !== 'undefined') {
-                    // Consider if opening check-in window is still desired on every admin login
-                }
                 router.replace('/admin/members');
                 console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Redirected to /admin/members for role: ${appUserToSet.role}`);
             } else if (appUserToSet.role === 'member') {
@@ -152,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let message = 'Error al iniciar sesión. Verifica tus credenciales.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         message = 'Correo electrónico o contraseña incorrectos.';
-        console.log(`[AuthContext LOGIN_INFO] Caught invalid credential error for email: ${email}. This is handled and will be shown to the user.`);
+        console.log(`[AuthContext LOGIN_INFO] Handled invalid credential error for email: ${email}. Error code: ${error.code}`);
       } else if (error.code === 'auth/invalid-email') {
         message = 'El formato del correo electrónico no es válido.';
       } else {
@@ -185,36 +182,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password_plain);
         newFirebaseUser = userCredential.user;
-        console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Firebase Auth user created: ${newFirebaseUser.uid}`);
+        console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Firebase Auth user created: ${newFirebaseUser.uid}, Email: ${newFirebaseUser.email}`);
 
         const userDocData: UserDocument = {
           email: newFirebaseUser.email!,
           role: role,
           displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
-          createdAt: serverTimestamp(), // Use imported serverTimestamp
+          createdAt: serverTimestamp()
         };
+        
+        console.log(`[AuthContext CREATE_USER_PRE_FIRESTORE_WRITE_CHECK] 
+          Attempting to write to path: /${USERS_COLLECTION}/${newFirebaseUser.uid}
+          Data to write: ${JSON.stringify(userDocData)}
+          Current auth.currentUser on client *before setDoc*: 
+            UID: ${auth.currentUser?.uid} 
+            Email: ${auth.currentUser?.email}
+          newFirebaseUser (from createUserWithEmailAndPassword) on client:
+            UID: ${newFirebaseUser.uid}
+            Email: ${newFirebaseUser.email}
+          Is auth.currentUser.uid === newFirebaseUser.uid? ${auth.currentUser?.uid === newFirebaseUser.uid}
+        `);
 
         try {
             await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
             console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
         } catch (firestoreError: any) {
-            console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE] Failed to write user document to Firestore for UID ${newFirebaseUser?.uid}:`, firestoreError);
+            console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE_DETAILED] Firestore setDoc failed for UID ${newFirebaseUser?.uid}. Path: /${USERS_COLLECTION}/${newFirebaseUser?.uid}. Error Code: ${firestoreError.code}, Message: ${firestoreError.message}`, firestoreError);
             if (newFirebaseUser) {
                 console.warn(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Attempting to delete orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
                 try {
                     await newFirebaseUser.delete();
                     console.log(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Successfully deleted orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
-                } catch (deleteAuthUserError) {
-                    console.error(`[AuthContext CREATE_USER_ROLLBACK_AUTH_ERROR] CRITICAL: Failed to delete orphaned Firebase Auth user ${newFirebaseUser.uid}. Manual cleanup required. Error:`, deleteAuthUserError);
+                } catch (deleteAuthUserError: any) {
+                    console.error(`[AuthContext CREATE_USER_ROLLBACK_AUTH_ERROR] CRITICAL: Failed to delete orphaned Firebase Auth user ${newFirebaseUser.uid}. Manual cleanup required. Error Code: ${deleteAuthUserError.code}, Message: ${deleteAuthUserError.message}`, deleteAuthUserError);
                 }
             }
-            // Throw a more specific error to be caught by the outer try-catch
             throw new Error(`Error al guardar el rol del usuario en Firestore: ${firestoreError.message || 'Error desconocido de Firestore.'}`);
         }
-
-        // After successful creation of Auth user and Firestore doc,
-        // onAuthStateChanged should pick up this new user.
-        // We don't need to manually set user here, but we can signal success.
         return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
 
       } catch (error: any) {
@@ -224,7 +228,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             switch (error.code) {
                 case 'auth/email-already-in-use':
                   message = 'Este correo electrónico ya está registrado en Firebase Authentication.';
-                  console.error(`[AuthContext CREATE_USER_ERROR_FIREBASE_AUTH] Firebase Authentication reports: email "${email}" is already in use. The user needs to check the Firebase Authentication console to remove it if they wish to re-create it through this app.`);
+                  console.error(`[AuthContext CREATE_USER_ERROR_FIREBASE_AUTH] Firebase Authentication reports: email "${email}" is already in use. The user needs to check the Firebase Authentication console to remove it if they wish to re-create it through this app. Error Code: ${error.code}`);
                   break;
                 case 'auth/weak-password':
                   message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
@@ -251,3 +255,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
+
