@@ -47,7 +47,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         console.warn(`[AuthContext FETCH_ROLE_WARN] User document not found in Firestore for UID: ${uid}.`);
         const authUser = auth.currentUser;
-        // Special handling for initial admin setup if their Firestore doc is missing
         if (authUser && authUser.email === 'admin@gymflow.com' && authUser.uid === uid) {
             console.log(`[AuthContext FETCH_ROLE_INFO] Admin user ${authUser.email} document not found, creating it.`);
             try {
@@ -61,10 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 return 'admin';
             } catch (setDocError) {
                 console.error(`[AuthContext FETCH_ROLE_ERROR] Failed to create admin user document for ${authUser.email}:`, setDocError);
-                return undefined; // Failed to create doc
+                return undefined;
             }
         }
-        return undefined; // User doc not found and not the special admin case
+        return undefined;
       }
     } catch (error) {
       console.error("[AuthContext FETCH_ROLE_ERROR] Error fetching user role from Firestore:", error);
@@ -91,7 +90,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: userRole,
         };
 
-        // Auto-redirect logic
         if (appUserToSet.role && pathname === '/login') {
             if (appUserToSet.role === 'admin' || appUserToSet.role === 'reception') {
                 if (appUserToSet.role === 'admin' && typeof window !== 'undefined') {
@@ -105,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 }
                 router.replace('/admin/members');
             } else if (appUserToSet.role === 'member') {
-                 router.replace('/'); // Or /schedule or /profile depending on preference
+                 router.replace('/');
             }
         }
       }
@@ -119,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('[AuthContext SUBSCRIBER_EFFECT] Cleaning up onAuthStateChanged listener.');
       unsubscribe();
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, pathname, fetchUserRole]);
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
@@ -129,14 +128,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged will handle setting user and role, and redirection.
       return { success: true };
     } catch (error: any) {
       setIsLoading(false);
       let message = 'Error al iniciar sesión. Verifica tus credenciales.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         message = 'Correo electrónico o contraseña incorrectos.';
-        console.log(`[AuthContext LOGIN_INFO] Caught invalid credential error for email: ${email}. This will be handled and shown to the user.`);
+        console.log(`[AuthContext LOGIN_INFO] Caught invalid credential error for email: ${email}. This is handled and will be shown to the user.`);
       } else if (error.code === 'auth/invalid-email') {
         message = 'El formato del correo electrónico no es válido.';
       }
@@ -180,7 +178,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
         } catch (firestoreError: any) {
             console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE] Failed to write user document to Firestore for UID ${newFirebaseUser?.uid}:`, firestoreError);
-            // Attempt to delete the Firebase Auth user if Firestore doc creation fails to avoid orphaned auth user
             if (newFirebaseUser) {
                 console.warn(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Attempting to delete orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
                 try {
@@ -190,7 +187,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     console.error(`[AuthContext CREATE_USER_ROLLBACK_AUTH_ERROR] CRITICAL: Failed to delete orphaned Firebase Auth user ${newFirebaseUser.uid}. Manual cleanup required. Error:`, deleteAuthUserError);
                 }
             }
-            // Rethrow with more specific context if possible, or the original error
             throw new Error(`Firestore error (${firestoreError.code || 'Unknown Firestore Error'}): ${firestoreError.message || 'Failed to save user role.'}`);
         }
 
@@ -198,10 +194,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error: any) {
         console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
         let message = "Error al crear el usuario.";
-        if (error.code) { // Firebase error codes
+        if (error.code) {
             switch (error.code) {
                 case 'auth/email-already-in-use':
                   message = 'Este correo electrónico ya está registrado.';
+                  console.error(`[AuthContext CREATE_USER_ERROR_FIREBASE_AUTH] Firebase Authentication reports: email "${email}" is already in use. The user needs to check the Firebase Authentication console to remove it if they wish to re-create it through this app.`);
                   break;
                 case 'auth/weak-password':
                   message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
@@ -209,10 +206,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 case 'auth/invalid-email':
                   message = 'El formato del correo electrónico no es válido.';
                   break;
-                default: // Includes Firestore errors passed through or other Auth errors
+                default:
                   message = `Error: ${error.message || error.code || "Error desconocido."}`;
             }
-        } else if (error.message) { // Generic error message
+        } else if (error.message) {
             message = error.message;
         }
         console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
