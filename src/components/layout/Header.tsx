@@ -2,24 +2,19 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint } from 'lucide-react'; // Dumbbell, Users, ClipboardList, UserPlus removed, Fingerprint added
+import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 import { useGymSettings } from '@/hooks/useGymSettings'; 
-import type { NavItemConfig } from '@/types';
+import type { NavItemConfig, UserRole } from '@/types';
 import { NavItem } from './NavItem';
 import { useState } from 'react';
 
-// Simplified navigation items
 const allNavItems: NavItemConfig[] = [
   { href: "/schedule", label: "Horario", icon: CalendarDays },
-  // { href: "/bookings", label: "Mis Reservas", icon: Dumbbell, requiresAuth: true, memberOnly: true }, // Removed
-  // { href: "/routines", label: "Mis Rutinas", icon: ClipboardList, requiresAuth: true, memberOnly: true }, // Removed
-  // { href: "/profile", label: "Perfil", icon: Users, requiresAuth: true, memberOnly: true }, // Removed
-  { href: "/admin/members", label: "Administración", icon: Shield, requiresAuth: true, adminOnly: true },
+  { href: "/admin/members", label: "Panel Admin", icon: Shield, allowedRoles: ['admin', 'reception'] },
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
-  // { href: "/register", label: "Registrarse", icon: UserPlus, hideWhenLoggedIn: true }, // Removed
 ];
 
 export function Header() {
@@ -29,10 +24,10 @@ export function Header() {
 
   const navItems = allNavItems.filter(item => {
     if (item.hideWhenLoggedIn && user) return false;
-    if (!user && item.requiresAuth) return false;
-    // adminOnly is the main check now if user exists
-    if (user && item.adminOnly && user.role !== 'admin') return false;
-    // memberOnly, instructorOnly are no longer relevant for header filtering
+    if (!user && item.requiresAuth) return false; 
+    if (item.allowedRoles && (!user || !user.role || !item.allowedRoles.includes(user.role))) {
+      return false;
+    }
     return true;
   });
 
@@ -59,7 +54,7 @@ export function Header() {
           </nav>
 
           <ThemeToggle />
-          {!authIsLoading && user && user.role === 'admin' && (
+          {!authIsLoading && user && (user.role === 'admin' || user.role === 'reception') && (
             <Button
                 variant="ghost"
                 size="icon"
@@ -80,7 +75,7 @@ export function Header() {
         
         <div className="flex items-center space-x-2 md:hidden">
           <ThemeToggle />
-          {!authIsLoading && user && user.role === 'admin' && (
+          {!authIsLoading && user && (user.role === 'admin' || user.role === 'reception') && (
              <Button
                 variant="ghost"
                 size="icon"
@@ -108,8 +103,7 @@ export function Header() {
             {navItems.map((item) => (
               <NavItem key={item.href} {...item} onClick={() => setMobileMenuOpen(false)} />
             ))}
-            {/* Admin-specific "Open Check-in" button in mobile menu */}
-            {!authIsLoading && user && user.role === 'admin' && (
+            {!authIsLoading && user && (user.role === 'admin' || user.role === 'reception') && (
                  <Button
                     variant="ghost"
                     onClick={() => {

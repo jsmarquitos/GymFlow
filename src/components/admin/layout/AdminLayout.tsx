@@ -31,11 +31,12 @@ export default function AdminLayout({
   useEffect(() => {
     console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'Current User:', user ? { email: user.email, role: user.role } : null, 'Current isVerifying:', isVerifying);
     if (!authIsLoading) {
-      if (!user || user.role !== 'admin') {
-        console.log('[AdminLayout VERIFICATION EFFECT] User not admin or not logged in, redirecting. User:', user ? { email: user.email, role: user.role } : null);
+      // Allow 'admin' or 'reception' to access admin panel
+      if (!user || (user.role !== 'admin' && user.role !== 'reception')) {
+        console.log('[AdminLayout VERIFICATION EFFECT] User not admin/reception or not logged in, redirecting. User:', user ? { email: user.email, role: user.role } : null);
         router.replace('/');
       } else {
-        console.log('[AdminLayout VERIFICATION EFFECT] User is admin, setting isVerifying to false. User:', user.email, user.role);
+        console.log('[AdminLayout VERIFICATION EFFECT] User is admin or reception, setting isVerifying to false. User:', user.email, user.role);
         setIsVerifying(false);
       }
     } else {
@@ -54,12 +55,13 @@ export default function AdminLayout({
         console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] No user logged in. Listener not set up.");
         return;
     }
-    if (user.role !== 'admin') {
-        console.warn(`[AdminLayout NOTIFICATION LISTENER EFFECT] User ${user.email} is not an admin. Listener not set up.`);
+    // Only admin should receive these specific check-in notifications
+    if (user.role !== 'admin') { 
+        console.warn(`[AdminLayout NOTIFICATION LISTENER EFFECT] User ${user.email} (role: ${user.role}) is not an admin. Check-in notifications listener not set up for this role.`);
         return;
     }
     if (isVerifying) {
-        console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] Still verifying admin status. Listener not set up yet.");
+        console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] Still verifying user status. Listener not set up yet.");
         return;
     }
 
@@ -113,7 +115,7 @@ export default function AdminLayout({
                 titlePrefix = "Advertencia en Check-in";
                 iconColorClass = "text-orange-500 dark:text-orange-400";
                 break;
-              case 'info': // DNI no encontrado
+              case 'info': 
                 IconComponent = Info;
                 titlePrefix = "Info de Check-in";
                 iconColorClass = "text-blue-500 dark:text-blue-400";
@@ -169,7 +171,7 @@ export default function AdminLayout({
       console.log('[AdminLayout NOTIFICATION LISTENER EFFECT] Cleanup: Desuscribiendo listener de notificaciones.');
       unsubscribeSnapshot();
     };
-  }, [user, isVerifying, toast, db]); // Added db to dependencies, though it should be stable
+  }, [user, isVerifying, toast]);
 
 
   if (authIsLoading || isVerifying) {

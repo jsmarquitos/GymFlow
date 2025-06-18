@@ -1,61 +1,113 @@
 
 'use client';
 
-import type { User as AppUserType } from '@/types'; // Renamed to avoid conflict
+import type { User as AppUserType, UserRole, UserDocument } from '@/types'; 
 import { useRouter, usePathname } from 'next/navigation';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { auth } from '@/lib/firebaseConfig'; // Import auth from your Firebase config
+import { auth, db } from '@/lib/firebaseConfig'; 
 import { 
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
   signOut,
-  type User as FirebaseUser // Type for Firebase user object
+  createUserWithEmailAndPassword, // Added for user creation
+  type User as FirebaseUser 
 } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'; // For Firestore operations
 
-const ADMIN_EMAIL = 'admin@gymflow.com'; // Define admin email
+const USERS_COLLECTION = 'users';
 
 interface AuthContextType {
   user: AppUserType | null;
   login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
-  logout: () => Promise<void>; // Made logout async
+  logout: () => Promise<void>; 
   isLoading: boolean;
+  // Added for admin user creation
+  createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string) => Promise<{ success: boolean; message?: string; userId?: string }>;
+  fetchUserRole: (uid: string) => Promise<UserRole | undefined>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUserType | null>(null);
-  const [isLoading, setIsLoading] = useState(true); // Start true until first auth check
+  const [isLoading, setIsLoading] = useState(true); 
   const router = useRouter();
   const pathname = usePathname();
 
+  const fetchUserRole = useCallback(async (uid: string): Promise<UserRole | undefined> => {
+    if (!db) {
+      console.error("Firestore 'db' is not initialized! Cannot fetch user role.");
+      return undefined;
+    }
+    try {
+      const userDocRef = doc(db, USERS_COLLECTION, uid);
+      const userDocSnap = await getDoc(userDocRef);
+      if (userDocSnap.exists()) {
+        const userData = userDocSnap.data() as UserDocument;
+        return userData.role;
+      } else {
+        console.warn(`User document not found in Firestore for UID: ${uid}. Defaulting role or handling as appropriate.`);
+        // Fallback: Check if it's the hardcoded admin email, this is temporary.
+        // The proper way is that all users should have a role doc.
+        const authUser = auth.currentUser;
+        if (authUser && authUser.email === 'admin@gymflow.com' && authUser.uid === uid) {
+            // Create role doc for existing hardcoded admin if it doesn't exist
+            await setDoc(userDocRef, { 
+                email: authUser.email, 
+                role: 'admin', 
+                displayName: authUser.displayName || authUser.email?.split('@')[0] || 'Admin',
+                createdAt: serverTimestamp() 
+            } as UserDocument);
+            return 'admin';
+        }
+        return undefined; // Or 'member' as a default for unknown users
+      }
+    } catch (error) {
+      console.error("Error fetching user role from Firestore:", error);
+      return undefined;
+    }
+  }, []);
+
+
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+    console.log('[AuthContext EFFECT] Setting up onAuthStateChanged listener.');
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
+      console.log('[AuthContext onAuthStateChanged] Auth state changed. Firebase user:', firebaseUser ? firebaseUser.uid : 'null');
+      setIsLoading(true); // Set loading true while fetching role or processing user
       if (firebaseUser) {
+        const userRole = await fetchUserRole(firebaseUser.uid);
+        console.log(`[AuthContext onAuthStateChanged] Fetched role for ${firebaseUser.email}: ${userRole}`);
+        
         const appUser: AppUserType = {
           id: firebaseUser.uid,
           email: firebaseUser.email || '',
           name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
-          role: firebaseUser.email === ADMIN_EMAIL ? 'admin' : undefined,
+          role: userRole, 
         };
         setUser(appUser);
-        // Redirect admin to admin dashboard if they are on login page
+        
         if (appUser.role === 'admin' && pathname === '/login') {
-          // Open checkin in new tab if admin logs in successfully
-          if (typeof window !== 'undefined') { // Ensure window is defined (client-side)
+          if (typeof window !== 'undefined') { 
             window.open('/checkin', '_blank');
-            window.focus(); // Attempt to focus back on the current window
+            window.focus(); 
           }
           router.replace('/admin/members');
+        } else if ((appUser.role === 'admin' || appUser.role === 'reception') && pathname === '/login') {
+           router.replace('/admin/members'); // Reception also goes to admin panel
         }
+
       } else {
         setUser(null);
       }
       setIsLoading(false);
+      console.log('[AuthContext onAuthStateChanged] Finished processing. isLoading:', false, 'User set to:', user ? user.email : 'null');
     });
 
-    return () => unsubscribe(); // Cleanup subscription on unmount
-  }, [router, pathname]); // Removed user from dependencies as setUser is stable
+    return () => {
+      console.log('[AuthContext EFFECT] Cleaning up onAuthStateChanged listener.');
+      unsubscribe();
+    }
+  }, [router, pathname, fetchUserRole]); // Added fetchUserRole
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
     if (!password) {
@@ -64,30 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLoading(true);
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const firebaseUser = userCredential.user;
-      
-      const appUser: AppUserType = {
-        id: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
-        role: firebaseUser.email === ADMIN_EMAIL ? 'admin' : undefined,
-      };
-      setUser(appUser); // This will trigger the useEffect above if path is /login
-      
-      // If not on /login page initially, or if the useEffect redirection didn't catch it
-      // (e.g. user was already logged in and refreshed, but then re-logins)
-      if (appUser.role === 'admin') {
-        if (pathname !== '/login') { // Avoid double new tab if already handled by useEffect
-            if (typeof window !== 'undefined') {
-              window.open('/checkin', '_blank');
-              window.focus(); // Attempt to focus back on the current window
-            }
-        }
-        router.replace('/admin/members');
-      } else {
-        router.replace('/'); 
-      }
-      // setIsLoading(false) is handled by the onAuthStateChanged effect
+      // onAuthStateChanged will handle setting user and role, and redirection.
       return { success: true };
     } catch (error: any) {
       setIsLoading(false);
@@ -100,23 +129,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("Firebase login error:", error);
       return { success: false, message };
     }
-  }, [router, pathname]); // Removed setIsLoading, setUser from login dependencies
+  }, []); 
 
   const logout = useCallback(async () => {
-    setIsLoading(true);
+    // setIsLoading(true); // isLoading state is handled by onAuthStateChanged
     try {
       await signOut(auth);
-      setUser(null);
+      // setUser(null) and setIsLoading(false) will be handled by onAuthStateChanged
       router.push('/login'); 
     } catch (error) {
       console.error("Error during sign out:", error);
-    } finally {
-      // setIsLoading(false) is handled by the onAuthStateChanged effect
+      // setIsLoading(false); // Ensure loading is false even on error
     }
-  }, [router]); // Removed setIsLoading, setUser
+  }, [router]);
+
+  const createNewUserWithRole = useCallback(
+    async (email: string, password_plain: string, role: UserRole, displayName?: string): Promise<{ success: boolean; message?: string; userId?: string }> => {
+      if (!db) {
+        return { success: false, message: "Error: Firestore no está inicializado." };
+      }
+      // This function should only be callable by an admin.
+      // We assume the calling context (e.g., an admin panel) has already verified admin privileges.
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password_plain);
+        const newFirebaseUser = userCredential.user;
+
+        const userDocData: UserDocument = {
+          email: newFirebaseUser.email!,
+          role: role,
+          displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
+          createdAt: serverTimestamp(),
+        };
+
+        await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
+        
+        return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
+      } catch (error: any) {
+        console.error("Error creando nuevo usuario con rol:", error);
+        let message = "Error al crear el usuario.";
+        if (error.code === 'auth/email-already-in-use') {
+          message = 'Este correo electrónico ya está registrado.';
+        } else if (error.code === 'auth/weak-password') {
+          message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
+        } else if (error.code === 'auth/invalid-email') {
+          message = 'El formato del correo electrónico no es válido.';
+        }
+        return { success: false, message: message };
+      }
+    },
+    []
+  );
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, login, logout, isLoading, createNewUserWithRole, fetchUserRole }}>
       {children}
     </AuthContext.Provider>
   );

@@ -3,8 +3,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark } from "lucide-react"; // Added Landmark
-import type { NavItemConfig } from "@/types";
+import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2 } from "lucide-react"; // Added Landmark, Users2
+import type { NavItemConfig, UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 import {
   Sidebar,
@@ -18,33 +18,41 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/button"; 
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth
 
 const adminNavItems: NavItemConfig[] = [
-  { href: "/admin/members", label: "Miembros", icon: Users, adminOnly: true },
-  { href: "/admin/instructors", label: "Instructores", icon: UserCog, adminOnly: true },
-  { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, adminOnly: true },
-  { href: "/admin/classes", label: "Clases", icon: Activity, adminOnly: true },
-  { href: "/admin/payments", label: "Pagos", icon: Receipt, adminOnly: true },
-  { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, adminOnly: true }, // New Item
-  { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, adminOnly: true },
-  { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, adminOnly: true }, 
-  { href: "/admin/settings", label: "Configuración", icon: Settings, adminOnly: true },
+  { href: "/admin/members", label: "Miembros", icon: Users, allowedRoles: ['admin', 'reception'] },
+  { href: "/admin/payments", label: "Pagos", icon: Receipt, allowedRoles: ['admin', 'reception'] },
+  { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, allowedRoles: ['admin', 'reception'] },
+  { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, allowedRoles: ['admin', 'reception'] }, 
+  { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },
+  { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, allowedRoles: ['admin'] },
+  { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin'] },
+  { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, allowedRoles: ['admin'] }, 
+  { href: "/admin/users", label: "Usuarios Sistema", icon: Users2, allowedRoles: ['admin'] }, // New Item
+  { href: "/admin/settings", label: "Configuración", icon: Settings, allowedRoles: ['admin'] },
 ];
 
 export function AdminSidebar() {
   const pathname = usePathname();
   const { state: sidebarState, isMobile } = useSidebar();
+  const { user } = useAuth(); // Get current user
+
+  const visibleNavItems = adminNavItems.filter(item => {
+    if (!user || !user.role) return false; // User not loaded or no role
+    return item.allowedRoles?.includes(user.role);
+  });
 
   return (
     <Sidebar collapsible="icon" variant="sidebar" side="left">
       <SidebarHeader className="p-4 flex justify-between items-center">
         <Link href="/admin/members" className="text-xl font-bold text-primary hover:text-primary/90 transition-colors">
-          Menú
+          Menú Admin
         </Link>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu className="gap-1.5">
-          {adminNavItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/admin" && pathname.startsWith(item.href));
             return (
               <SidebarMenuItem key={item.href}>

@@ -7,101 +7,84 @@ service cloud.firestore {
     // Helper function to check if the user is an admin
     function isAdmin() {
       return request.auth != null && request.auth.token.email == 'admin@gymflow.com';
+      // In a more robust system, this would check a custom claim or a 'roles' collection
     }
 
-    // Default deny all - ensures every path needs an explicit rule
-    match /{document=**} {
-      allow read, write: if false;
+    // Helper function to check if the user has a specific role from the 'users' collection
+    function hasRole(role) {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
     }
 
-    // Members Collection
-    // Documents can be read by anyone (for check-in, public schedule if it uses member info indirectly)
-    // Documents can be written (created, updated, deleted) only by admin
-    // Collection can be listed by anyone (needed for client-side DNI search in check-in or admin panel member listing)
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Users collection: Stores user roles and app-specific metadata
+    match /users/{userId} {
+      // Admins can create, read, update, delete any user document (for managing roles)
+      allow read, write: if hasRole('admin');
+      // Authenticated users can read their own user document (e.g., to get their role client-side)
+      allow get: if isOwner(userId);
+    }
+
+    // Gym Config (gym_config/main_settings)
+    match /gym_config/{docId} {
+      allow read: if true; // Publicly readable
+      allow write: if hasRole('admin'); // Only admins can write
+    }
+
+    // Members
     match /members/{memberId} {
-      allow get: if true;
-      allow list: if true; // Allow listing the collection for all
-      allow create, update, delete: if isAdmin();
+      allow read: if true; // Publicly readable for check-in, schedule
+      allow write: if hasRole('admin') || hasRole('reception');
     }
 
-    // Subscription Plans Collection
-    // Readable by public (for check-in, public schedule to show plan details)
-    // Writable by admin
+    // Subscription Plans
     match /subscriptionPlans/{planId} {
-      allow get: if true;
-      allow list: if true; // Allow listing the collection for all
-      allow create, update, delete: if isAdmin();
+      allow read: if true; // Publicly readable for check-in, schedule
+      allow write: if hasRole('admin');
     }
 
-    // Classes Collection
-    // Readable by public (for schedule page)
-    // Writable by admin
+    // Classes
     match /classes/{classId} {
-      allow get: if true;
-      allow list: if true; // Allow listing the collection for all
-      allow create, update, delete: if isAdmin();
+      allow read: if true; // Publicly readable for schedule
+      allow write: if hasRole('admin');
     }
-
-    // Gym Config Document (single document, not a collection for listing in the same way)
-    // Readable by public (for header, footer, check-in page details)
-    // Writable by admin
-    match /gym_config/main_settings {
-      allow get: if true; // Read a specific document
-      // No 'list' for a single doc. Create/update/delete are effectively 'write'.
-      allow create, update, delete: if isAdmin();
-    }
-
-    // Payments Collection
-    // Readable by public (check-in page needs to verify member's payment status)
-    // Writable by admin
+    
+    // Payments
     match /payments/{paymentId} {
-      allow get: if true;
-      allow list: if true; // Allow listing/querying for check-in and admin
-      allow create, update, delete: if isAdmin();
+      allow read: if true; // Needed for check-in logic (validating member status)
+      allow write: if hasRole('admin') || hasRole('reception');
     }
 
-    // Instructors Collection
-    // Fully managed by Admin
+    // Instructors
     match /instructors/{instructorId} {
-      allow read, write: if isAdmin(); // read covers get/list, write covers create/update/delete
+      allow read: if hasRole('admin') || hasRole('reception'); // Reception might need to list instructors for classes
+      allow write: if hasRole('admin');
     }
-    // No separate /instructors rule needed if {instructorId} covers list for admin
 
-    // Hierarchy Levels Collection
-    // Fully managed by Admin
+    // Hierarchy Levels
     match /hierarchyLevels/{levelId} {
-      allow read, write: if isAdmin();
+      allow read: if hasRole('admin') || hasRole('reception'); // Reception might need to see/assign these
+      allow write: if hasRole('admin');
     }
-    // No separate /hierarchyLevels rule needed
 
-    // Accounting Entries Collection
-    // Fully managed by Admin
+    // Accounting Entries
     match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin();
+      allow read, write: if hasRole('admin');
     }
-    // No separate /accountingEntries rule needed
 
-    // Checkin Logs Collection
-    // Public can create new log entries
-    // Admin can read, update, delete logs
+    // Check-in Logs
     match /checkinLogs/{logId} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin();
-    }
-     match /checkinLogs { // For admin to list/query logs
-      allow list: if isAdmin();
+      allow create: if true; // Public check-in terminal can write logs
+      allow read, update, delete: if hasRole('admin') || hasRole('reception'); // Reception can view
     }
 
-
-    // Admin Notifications Collection
-    // Public (check-in process) can create new notifications
-    // Admin can read, update, delete notifications
+    // Admin Notifications (for check-in alerts)
     match /adminNotifications/{notificationId} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin();
-    }
-    match /adminNotifications { // For admin listener to query notifications
-      allow list: if isAdmin();
+      allow create: if true; // Public check-in terminal can create notifications
+      // Only admin should read/update these specific notifications
+      allow read, update, delete: if hasRole('admin'); 
     }
   }
 }

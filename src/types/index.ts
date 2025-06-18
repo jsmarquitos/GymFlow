@@ -21,6 +21,7 @@ export interface NavItemConfig {
   adminOnly?: boolean; 
   requiresAuth?: boolean; 
   hideWhenLoggedIn?: boolean; 
+  allowedRoles?: UserRole[]; // New property for role-based access
 }
 
 export interface SubscriptionPlan {
@@ -68,12 +69,20 @@ export interface PaymentRecord {
   notes?: string; 
 }
 
+// Updated User and new UserRole types
+export type UserRole = 'admin' | 'reception' | 'member';
+
 export interface User {
-  id: string; 
+  id: string; // Firebase Auth UID
   email: string; 
   name?: string; 
-  role?: 'admin'; 
+  role?: UserRole; 
 }
+
+export interface UserProfile extends User { // Combines Auth info with Firestore role info
+  // email and id come from User, role is added
+}
+
 
 export interface GymSettings {
   gymName: string;
@@ -168,3 +177,10 @@ export interface AccountingEntry {
   notes?: string | null;
 }
 
+// Firestore document structure for users collection
+export interface UserDocument {
+  email: string;
+  role: UserRole;
+  displayName?: string;
+  createdAt: firebase.firestore.Timestamp | firebase.firestore.FieldValue; // For server timestamp
+}

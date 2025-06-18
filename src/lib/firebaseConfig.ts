@@ -1,6 +1,6 @@
 
 import { initializeApp, getApps, getApp, type FirebaseOptions } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, serverTimestamp as firestoreServerTimestamp } from 'firebase/firestore'; // Import serverTimestamp
 import { getStorage } from 'firebase/storage';
 import { getAuth } from 'firebase/auth';
 
@@ -39,5 +39,6 @@ if (!getApps().length) {
 const db = getFirestore(app);
 const storage = getStorage(app);
 const auth = getAuth(app);
+const serverTimestamp = firestoreServerTimestamp; // Export serverTimestamp
 
-export { app, db, storage, auth };
+export { app, db, storage, auth, serverTimestamp };
