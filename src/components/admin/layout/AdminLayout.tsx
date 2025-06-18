@@ -3,7 +3,7 @@
 
 import { Loader2, AlertTriangle, Info, CheckCircle, UserCircle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation"; // Import usePathname
 import { useEffect, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
@@ -25,24 +25,35 @@ export default function AdminLayout({
   console.log('[AdminLayout RENDER] Component rendering/re-rendering.');
   const { user, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname(); // Get current pathname
   const [isVerifying, setIsVerifying] = useState(true);
   const { toast } = useToast();
 
   useEffect(() => {
-    console.log('[AdminLayout VERIFICATION EFFECT] Running. Auth isLoading:', authIsLoading, 'Current User:', user ? { email: user.email, role: user.role } : null, 'Current isVerifying:', isVerifying);
+    console.log(`[AdminLayout VERIFICATION EFFECT] Path: ${pathname}. Auth isLoading: ${authIsLoading}. User: ${user ? `${user.email} (Role: ${user.role || 'N/A'})` : 'null'}. IsVerifying: ${isVerifying}`);
     if (!authIsLoading) {
-      // Allow 'admin' or 'reception' to access admin panel
+      // If auth is resolved
       if (!user || (user.role !== 'admin' && user.role !== 'reception')) {
-        console.log('[AdminLayout VERIFICATION EFFECT] User not admin/reception or not logged in, redirecting. User:', user ? { email: user.email, role: user.role } : null);
-        router.replace('/');
+        // If no user, OR user exists but is NOT admin/reception
+        if (pathname.startsWith('/admin')) {
+          // And current path IS an admin path
+          console.log(`[AdminLayout VERIFICATION EFFECT] User (Email: ${user?.email || 'N/A'}, Role: ${user?.role || 'N/A'}) is not authorized for the admin panel OR is not logged in. Current path: ${pathname}. Redirecting to '/'. This can happen if an admin creates a new non-admin user, as the auth state temporarily reflects the new user.`);
+          router.replace('/');
+        } else {
+          // Not on an admin path, so no redirect needed from here.
+          // Verification is complete for non-admin paths.
+          console.log(`[AdminLayout VERIFICATION EFFECT] Not on an admin path (${pathname}). isVerifying set to false.`);
+          setIsVerifying(false);
+        }
       } else {
-        console.log('[AdminLayout VERIFICATION EFFECT] User is admin or reception, setting isVerifying to false. User:', user.email, user.role);
+        // User exists AND IS admin or reception
+        console.log(`[AdminLayout VERIFICATION EFFECT] User (Email: ${user.email}, Role: ${user.role}) IS authorized for admin panel. Current path: ${pathname}. Setting isVerifying to false.`);
         setIsVerifying(false);
       }
     } else {
       console.log('[AdminLayout VERIFICATION EFFECT] Auth is still loading.');
     }
-  }, [user, authIsLoading, router]);
+  }, [user, authIsLoading, router, pathname]); // Added pathname
 
   useEffect(() => {
     console.log(`[AdminLayout NOTIFICATION LISTENER EFFECT] Running. User: ${user ? user.email : 'null'}, Role: ${user ? user.role : 'null'}, isVerifying: ${isVerifying}, DB: ${!!db}`);
@@ -55,7 +66,6 @@ export default function AdminLayout({
         console.warn("[AdminLayout NOTIFICATION LISTENER EFFECT] No user logged in. Listener not set up.");
         return;
     }
-    // Only admin should receive these specific check-in notifications
     if (user.role !== 'admin') { 
         console.warn(`[AdminLayout NOTIFICATION LISTENER EFFECT] User ${user.email} (role: ${user.role}) is not an admin. Check-in notifications listener not set up for this role.`);
         return;
@@ -110,7 +120,7 @@ export default function AdminLayout({
                 iconColorClass = "text-red-500 dark:text-red-400"; 
                 break;
               case 'warning':
-                toastVariant = "default";
+                toastVariant = "default"; // Should be 'default' for warnings, or a specific 'warning' variant if theme supports
                 IconComponent = AlertTriangle;
                 titlePrefix = "Advertencia en Check-in";
                 iconColorClass = "text-orange-500 dark:text-orange-400";
