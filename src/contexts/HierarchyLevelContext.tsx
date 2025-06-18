@@ -7,7 +7,7 @@ import { createContext, useState, useEffect, type ReactNode, useCallback } from 
 import { db } from '@/lib/firebaseConfig';
 import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth"; 
 
 interface HierarchyLevelContextType {
   hierarchyLevels: HierarchyLevel[];
@@ -24,11 +24,10 @@ const HIERARCHY_COLLECTION = 'hierarchyLevels';
 
 export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
   const [hierarchyLevels, setHierarchyLevels] = useState<HierarchyLevel[]>([]);
-  const [isLoading, setIsLoading] = useState(true); // Start true
-  const { user, isLoading: authIsLoading } = useAuth(); // Get user and auth loading state
+  const [isLoading, setIsLoading] = useState(true); 
+  const { user, isLoading: authIsLoading } = useAuth(); 
 
   const fetchHierarchyLevels = useCallback(async () => {
-    // setIsLoading(true) is handled by the useEffect that calls this
     if (!db) { 
       console.error("Firestore no está inicializado. No se pueden cargar los niveles de jerarquía."); 
       setHierarchyLevels([]); 
@@ -63,17 +62,19 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!authIsLoading) { // Wait for auth to resolve
-      if (user && user.role === 'admin') { // Only fetch if admin user is confirmed
-        setIsLoading(true); // Set loading true before fetching
+    if (!authIsLoading) { 
+      // Load hierarchy levels if user is admin or reception
+      if (user && (user.role === 'admin' || user.role === 'reception')) { 
+        setIsLoading(true); 
         fetchHierarchyLevels();
       } else {
-        // Not an admin or no user, so clear data and stop loading
         setHierarchyLevels([]);
         setIsLoading(false);
       }
+    } else {
+      setIsLoading(true);
     }
-  }, [user, authIsLoading, fetchHierarchyLevels]); // Depend on user and authIsLoading
+  }, [user, authIsLoading, fetchHierarchyLevels]); 
 
   const addHierarchyLevel = async (newLevelData: Omit<HierarchyLevel, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }

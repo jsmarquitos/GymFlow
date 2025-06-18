@@ -31,7 +31,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     let unsubscribe = () => {};
 
     const loadMembers = () => {
-      // setIsLoading(true); // isLoading is set to true initially and then false after the first snapshot
       if (!db) {
         console.error("Firestore no está inicializado (MemberContext).");
         setMembers([]);
@@ -48,7 +47,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           phone: doc.data().phone || null
         } as AdminMember));
         setMembers(fetchedMembers.sort((a, b) => a.name.localeCompare(b.name)));
-        setIsLoading(false); // Set loading false after first data or update
+        setIsLoading(false); 
       }, (error) => {
         console.error("Error al obtener miembros de Firestore (MemberContext):", error);
         setMembers([]);
@@ -57,15 +56,18 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     };
 
     if (!authIsLoading) { 
-      if ((user && user.role === 'admin') || !user) { 
-        setIsLoading(true); // Set loading true before starting the listener
+      // Load members if:
+      // 1. User is admin
+      // 2. User is reception
+      // 3. No user is logged in (for check-in page anonymous access to member data by DNI)
+      if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) { 
+        setIsLoading(true); 
         loadMembers();
       } else { 
         setMembers([]);
         setIsLoading(false);
       }
     } else {
-      // If auth is still loading, reflect that in the context's isLoading state
       setIsLoading(true);
     }
 
@@ -81,7 +83,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         phone: newMemberData.phone || null 
       };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
-      // No need to manually update state, onSnapshot will handle it.
       return { ...memberToAdd, id: docRef.id }; 
     } catch (error) {
       console.error("Error al añadir miembro a Firestore (MemberContext):", error);
@@ -99,7 +100,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       };
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberToUpdate.id);
       await updateDoc(memberDocRef, memberToUpdate);
-      // No need to manually update state, onSnapshot will handle it.
     } catch (error) {
       console.error("Error al actualizar miembro en Firestore (MemberContext):", error);
     }
@@ -110,7 +110,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     try {
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
       await deleteDoc(memberDocRef);
-      // No need to manually update state, onSnapshot will handle it.
     } catch (error) {
       console.error("Error al eliminar miembro de Firestore (MemberContext):", error);
     }
