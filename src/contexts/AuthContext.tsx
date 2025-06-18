@@ -9,10 +9,10 @@ import {
   onAuthStateChanged, 
   signInWithEmailAndPassword, 
   signOut,
-  createUserWithEmailAndPassword, // Added for user creation
+  createUserWithEmailAndPassword, 
   type User as FirebaseUser 
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'; // For Firestore operations
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'; 
 
 const USERS_COLLECTION = 'users';
 
@@ -21,7 +21,6 @@ interface AuthContextType {
   login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>; 
   isLoading: boolean;
-  // Added for admin user creation
   createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string) => Promise<{ success: boolean; message?: string; userId?: string }>;
   fetchUserRole: (uid: string) => Promise<UserRole | undefined>;
 }
@@ -36,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const fetchUserRole = useCallback(async (uid: string): Promise<UserRole | undefined> => {
     if (!db) {
-      console.error("[AuthContext] Firestore 'db' is not initialized! Cannot fetch user role.");
+      console.error("[AuthContext FETCH_ROLE_ERROR] Firestore 'db' is not initialized! Cannot fetch user role.");
       return undefined;
     }
     try {
@@ -46,9 +45,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const userData = userDocSnap.data() as UserDocument;
         return userData.role;
       } else {
-        console.warn(`[AuthContext] User document not found in Firestore for UID: ${uid}. Defaulting role or handling as appropriate.`);
+        console.warn(`[AuthContext FETCH_ROLE_WARN] User document not found in Firestore for UID: ${uid}.`);
         const authUser = auth.currentUser;
         if (authUser && authUser.email === 'admin@gymflow.com' && authUser.uid === uid) {
+            console.log(`[AuthContext FETCH_ROLE_INFO] Admin user ${authUser.email} document not found, creating it.`);
             await setDoc(userDocRef, { 
                 email: authUser.email, 
                 role: 'admin', 
@@ -60,61 +60,68 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return undefined;
       }
     } catch (error) {
-      console.error("[AuthContext] Error fetching user role from Firestore:", error);
+      console.error("[AuthContext FETCH_ROLE_ERROR] Error fetching user role from Firestore:", error);
       return undefined;
     }
   }, []);
 
 
   useEffect(() => {
-    console.log('[AuthContext EFFECT] Setting up onAuthStateChanged listener.');
+    console.log('[AuthContext SUBSCRIBER_EFFECT] Setting up onAuthStateChanged listener. Pathname:', pathname);
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
-      console.log('[AuthContext onAuthStateChanged] Auth state changed. Firebase user:', firebaseUser ? firebaseUser.uid : 'null');
-      setIsLoading(true); 
+      console.log('[AuthContext ON_AUTH_STATE_CHANGED] Auth state changed. Firebase user UID:', firebaseUser ? firebaseUser.uid : 'null');
+      setIsLoading(true);
+      let appUserToSet: AppUserType | null = null;
+
       if (firebaseUser) {
         const userRole = await fetchUserRole(firebaseUser.uid);
-        console.log(`[AuthContext onAuthStateChanged] Fetched role for ${firebaseUser.email}: ${userRole}`);
+        console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Fetched role for ${firebaseUser.email}: ${userRole}`);
         
-        const appUser: AppUserType = {
+        appUserToSet = {
           id: firebaseUser.uid,
           email: firebaseUser.email || '',
           name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
           role: userRole, 
         };
-        setUser(appUser);
         
-        if (appUser.role === 'admin' && pathname === '/login') {
+        if (appUserToSet.role === 'admin' && pathname === '/login') {
           if (typeof window !== 'undefined') { 
-            window.open('/checkin', '_blank');
-            window.focus(); 
+            try {
+              const checkinWindow = window.open('/checkin', '_blank');
+              if (checkinWindow) {
+                checkinWindow.focus();
+              } else {
+                console.warn("[AuthContext ON_AUTH_STATE_CHANGED_WARN] Could not open check-in window. Pop-ups might be blocked.");
+              }
+            } catch (e) {
+              console.warn("[AuthContext ON_AUTH_STATE_CHANGED_WARN] Error opening check-in window:", e);
+            }
           }
           router.replace('/admin/members');
-        } else if ((appUser.role === 'admin' || appUser.role === 'reception') && pathname === '/login') {
+        } else if ((appUserToSet.role === 'admin' || appUserToSet.role === 'reception') && pathname === '/login') {
            router.replace('/admin/members'); 
         }
-
-      } else {
-        setUser(null);
       }
+      
+      setUser(appUserToSet);
       setIsLoading(false);
-      console.log('[AuthContext onAuthStateChanged] Finished processing. isLoading:', false, 'User set to:', user ? user.email : 'null');
+      console.log('[AuthContext ON_AUTH_STATE_CHANGED] Finished processing. isLoading set to: false. User set to:', appUserToSet ? appUserToSet.email : 'null');
     });
 
     return () => {
-      console.log('[AuthContext EFFECT] Cleaning up onAuthStateChanged listener.');
+      console.log('[AuthContext SUBSCRIBER_EFFECT] Cleaning up onAuthStateChanged listener.');
       unsubscribe();
     }
-  }, [router, pathname, fetchUserRole, user]); // Added user to dependencies of onAuthStateChanged listener
+  }, [router, pathname, fetchUserRole]); 
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
     if (!password) {
       return { success: false, message: 'La contraseña es requerida.' };
     }
-    console.log(`[AuthContext] Attempting login for email: ${email}`); // Added log
+    console.log(`[AuthContext LOGIN_ATTEMPT] For email: ${email}`);
     setIsLoading(true);
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged will handle setting user and role, and redirection.
       return { success: true };
     } catch (error: any) {
       setIsLoading(false);
@@ -124,28 +131,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (error.code === 'auth/invalid-email') {
         message = 'El formato del correo electrónico no es válido.';
       }
-      console.error("Firebase login error:", error);
+      console.error("[AuthContext LOGIN_ERROR] Firebase login error:", error.code, error.message);
       return { success: false, message };
     }
   }, []); 
 
   const logout = useCallback(async () => {
+    console.log('[AuthContext LOGOUT] Attempting sign out.');
     try {
       await signOut(auth);
       router.push('/login'); 
     } catch (error) {
-      console.error("Error during sign out:", error);
+      console.error("[AuthContext LOGOUT_ERROR] Error during sign out:", error);
     }
   }, [router]);
 
   const createNewUserWithRole = useCallback(
     async (email: string, password_plain: string, role: UserRole, displayName?: string): Promise<{ success: boolean; message?: string; userId?: string }> => {
       if (!db) {
+        console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
         return { success: false, message: "Error: Firestore no está inicializado." };
       }
+      console.log(`[AuthContext CREATE_USER_ATTEMPT] Email: ${email}, Role: ${role}`);
       try {
         const userCredential = await createUserWithEmailAndPassword(auth, email, password_plain);
         const newFirebaseUser = userCredential.user;
+        console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Firebase Auth user created: ${newFirebaseUser.uid}`);
 
         const userDocData: UserDocument = {
           email: newFirebaseUser.email!,
@@ -155,10 +166,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
 
         await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
+        console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
         
         return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
       } catch (error: any) {
-        console.error("Error creando nuevo usuario con rol:", error);
+        console.error("[AuthContext CREATE_USER_ERROR] Detailed error:", error);
         let message = "Error al crear el usuario.";
         if (error.code === 'auth/email-already-in-use') {
           message = 'Este correo electrónico ya está registrado.';
@@ -170,7 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, message: message };
       }
     },
-    []
+    [] 
   );
 
   return (
