@@ -108,11 +108,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                  router.replace('/'); // Or /schedule or /profile depending on preference
             }
         }
-      } else {
-        // No Firebase user, ensure local state is also null
-        if (user !== null) { // Only set to null if it wasn't already
-            console.log('[AuthContext ON_AUTH_STATE_CHANGED] No Firebase user, clearing local user state.');
-        }
       }
 
       setUser(appUserToSet);
@@ -124,8 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.log('[AuthContext SUBSCRIBER_EFFECT] Cleaning up onAuthStateChanged listener.');
       unsubscribe();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router, pathname, fetchUserRole]); // Removed 'user' to prevent potential loops
+  }, [router, pathname, fetchUserRole]);
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
     if (!password) {
@@ -142,6 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       let message = 'Error al iniciar sesión. Verifica tus credenciales.';
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         message = 'Correo electrónico o contraseña incorrectos.';
+        console.log(`[AuthContext LOGIN_INFO] Caught invalid credential error for email: ${email}. This will be handled and shown to the user.`);
       } else if (error.code === 'auth/invalid-email') {
         message = 'El formato del correo electrónico no es válido.';
       }
@@ -154,7 +149,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     console.log('[AuthContext LOGOUT] Attempting sign out.');
     try {
       await signOut(auth);
-      // setUser(null); // Handled by onAuthStateChanged
       router.push('/login');
     } catch (error) {
       console.error("[AuthContext LOGOUT_ERROR] Error during sign out:", error);
@@ -185,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
             console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
         } catch (firestoreError: any) {
-            console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE] Failed to write user document to Firestore for UID ${newFirebaseUser.uid}:`, firestoreError);
+            console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE] Failed to write user document to Firestore for UID ${newFirebaseUser?.uid}:`, firestoreError);
             // Attempt to delete the Firebase Auth user if Firestore doc creation fails to avoid orphaned auth user
             if (newFirebaseUser) {
                 console.warn(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Attempting to delete orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
@@ -196,12 +190,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     console.error(`[AuthContext CREATE_USER_ROLLBACK_AUTH_ERROR] CRITICAL: Failed to delete orphaned Firebase Auth user ${newFirebaseUser.uid}. Manual cleanup required. Error:`, deleteAuthUserError);
                 }
             }
-            throw firestoreError; // Re-throw to be caught by the outer catch
+            // Rethrow with more specific context if possible, or the original error
+            throw new Error(`Firestore error (${firestoreError.code || 'Unknown Firestore Error'}): ${firestoreError.message || 'Failed to save user role.'}`);
         }
 
         return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
       } catch (error: any) {
-        console.error("[AuthContext CREATE_USER_ERROR] Overall error in createNewUserWithRole:", error);
+        console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
         let message = "Error al crear el usuario.";
         if (error.code) { // Firebase error codes
             switch (error.code) {
@@ -214,11 +209,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 case 'auth/invalid-email':
                   message = 'El formato del correo electrónico no es válido.';
                   break;
-                case 'permission-denied': // Firestore permission error
-                  message = 'Error de permisos al guardar datos del usuario. Contacta al administrador.';
-                  break;
-                default:
-                  message = `Error: ${error.message || error.code}`;
+                default: // Includes Firestore errors passed through or other Auth errors
+                  message = `Error: ${error.message || error.code || "Error desconocido."}`;
             }
         } else if (error.message) { // Generic error message
             message = error.message;
