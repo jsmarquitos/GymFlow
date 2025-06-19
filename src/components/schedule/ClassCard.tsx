@@ -24,7 +24,7 @@ import {
 
 interface ClassCardProps {
   classInfo: ClassSchedule;
-  onBookClass: (classId: string, classToBook: ClassSchedule) => Promise<boolean>; 
+  onBookClass: (classId: string, classToBook: ClassSchedule) => Promise<boolean>;
 }
 
 export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
@@ -96,9 +96,9 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
   };
 
   const canBook = user && user.role === 'member' && classInfo.availableSlots > 0;
-  const buttonText = 
+  const buttonText =
     classInfo.availableSlots === 0 ? "Completo" :
-    (user && user.role === 'member') ? "Reservar Clase" : "Ver Detalles";
+    (user && user.role === 'member') ? "Reservar Clase" : "Reservar"; // Changed "Ver Detalles" to "Reservar"
 
 
   return (
@@ -167,7 +167,7 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
           <Button
             onClick={handleBooking}
             className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-            disabled={!canBook && classInfo.availableSlots <= 0}
+            disabled={classInfo.availableSlots <= 0} // Simplified disabled logic
           >
             {canBook && <UserCheck className="mr-2 h-4 w-4" /> }
             {buttonText}
