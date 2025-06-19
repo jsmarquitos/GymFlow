@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { ClassSchedule, ClassBooking } from "@/types"; // Import ClassBooking
@@ -32,7 +31,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setIsLoading(true);
     if (!db) {
-      console.error("Firestore no está inicializado. No se pueden cargar las clases.");
+      console.error("[ClassScheduleContext] Firestore no está inicializado. No se pueden cargar las clases.");
       setClasses(MOCK_CLASS_SCHEDULES);
       setIsLoading(false);
       return;
@@ -43,7 +42,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(query(classesCollectionRef), async (snapshot) => {
       if (snapshot.empty && MOCK_CLASS_SCHEDULES.length > 0) {
         if (classes.length === 0) { 
-            console.log('Colección de clases vacía, poblando con datos mock...');
+            console.log('[ClassScheduleContext] Colección de clases vacía, poblando con datos mock...');
             const batch = writeBatch(db);
             MOCK_CLASS_SCHEDULES.forEach(cs => {
               const docRef = doc(db, CLASSES_COLLECTION, cs.id || uuidv4());
@@ -70,40 +69,59 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, []);
 
-  const addClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
+  const addClass = useCallback(async (newClassData: Omit<ClassSchedule, 'id'>) => {
     if (!db || !user || user.role !== 'admin') {
-      console.error("Firestore no inicializado o sin permisos de admin."); return;
+      console.error("[ClassScheduleContext addClass] Firestore no inicializado o sin permisos de admin."); return;
     }
     try {
-      await addDoc(collection(db, CLASSES_COLLECTION), { ...newClassData, bookedByMemberIds: [] }); // Initialize bookedByMemberIds
+      await addDoc(collection(db, CLASSES_COLLECTION), { ...newClassData, bookedByMemberIds: newClassData.bookedByMemberIds || [] });
     } catch (error) {
-      console.error("Error al añadir clase a Firestore:", error);
+      console.error("[ClassScheduleContext addClass] Error al añadir clase a Firestore:", error);
     }
-  };
+  }, [user]);
 
-  const updateClass = async (updatedClassData: ClassSchedule) => {
-    if (!db || !user || user.role !== 'admin') {
-      console.error("Firestore no inicializado o sin permisos de admin para actualización completa."); return;
+  const updateClass = useCallback(async (updatedClassData: ClassSchedule) => {
+    console.log("[ClassScheduleContext updateClass] Attempting to update class. User object:", JSON.stringify(user, null, 2));
+    console.log("[ClassScheduleContext updateClass] db initialized?", !!db);
+
+    if (!db) {
+      console.error("[ClassScheduleContext updateClass] Error: Firestore DB not initialized.");
+      toast({ title: "Error de Sistema", description: "La base de datos no está disponible para actualizar la clase.", variant: "destructive" });
+      return;
     }
+    if (!user) {
+      console.error("[ClassScheduleContext updateClass] Error: User object is null. Cannot perform admin operation.");
+      toast({ title: "Error de Autenticación", description: "No se pudo verificar tu identidad para actualizar la clase.", variant: "destructive" });
+      return;
+    }
+    if (user.role !== 'admin') {
+      console.error(`[ClassScheduleContext updateClass] Error: User role is '${user.role}', not 'admin'. Permission denied for update.`);
+      toast({ title: "Permiso Denegado", description: "No tienes permisos de administrador para actualizar esta clase.", variant: "destructive" });
+      return;
+    }
+
+    console.log("[ClassScheduleContext updateClass] Client-side permissions check passed. Proceeding with Firestore update for class:", updatedClassData.id);
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, updatedClassData.id);
       await updateDoc(classDocRef, { ...updatedClassData, bookedByMemberIds: updatedClassData.bookedByMemberIds || [] });
+      console.log("[ClassScheduleContext updateClass] Firestore update successful for class:", updatedClassData.id);
     } catch (error) {
-      console.error("Error al actualizar clase en Firestore:", error);
+      console.error("[ClassScheduleContext updateClass] Error al actualizar clase en Firestore:", error);
+      toast({ title: "Error de Actualización", description: "No se pudo guardar los cambios de la clase en la base de datos.", variant: "destructive" });
     }
-  };
+  }, [user]);
 
-  const deleteClass = async (classId: string) => {
+  const deleteClass = useCallback(async (classId: string) => {
     if (!db || !user || user.role !== 'admin') {
-      console.error("Firestore no inicializado o sin permisos de admin."); return;
+      console.error("[ClassScheduleContext deleteClass] Firestore no inicializado o sin permisos de admin."); return;
     }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, classId);
       await deleteDoc(classDocRef);
     } catch (error) {
-      console.error("Error al eliminar clase de Firestore:", error);
+      console.error("[ClassScheduleContext deleteClass] Error al eliminar clase de Firestore:", error);
     }
-  };
+  }, [user]);
 
   const updateClassSlots = async (classId: string, classToBook: ClassSchedule): Promise<boolean> => {
     if (!db) { console.error("Firestore no inicializado."); return false; }
@@ -114,7 +132,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     }
     
     const classDocRef = doc(db, CLASSES_COLLECTION, classId);
-    const bookingDocRef = doc(collection(db, CLASS_BOOKINGS_COLLECTION)); // Auto-generate ID
+    const bookingDocRef = doc(collection(db, CLASS_BOOKINGS_COLLECTION)); 
 
     try {
       await runTransaction(db, async (transaction) => {
@@ -126,15 +144,17 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
         if (currentClassData.availableSlots <= 0) {
           throw new Error("No quedan cupos disponibles para esta clase.");
         }
+        
+        const memberAlreadyBooked = currentClassData.bookedByMemberIds?.includes(user.memberId!);
+        if (memberAlreadyBooked) {
+            throw new Error("Ya estás inscripto en esta clase.");
+        }
 
-        // Check if user is already booked (optional, but good for UX)
-        // This would ideally query the classBookings collection or check bookedByMemberIds
-        // For simplicity in this step, we'll assume not booked.
 
         const newAvailableSlots = currentClassData.availableSlots - 1;
         transaction.update(classDocRef, { 
           availableSlots: newAvailableSlots,
-          bookedByMemberIds: arrayUnion(user.memberId) // Add memberId to list
+          bookedByMemberIds: arrayUnion(user.memberId) 
         });
 
         const bookingData: ClassBooking = {
@@ -148,15 +168,15 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
         transaction.set(bookingDocRef, bookingData);
       });
       console.log(`Reserva para ${user.name} en ${classToBook.name} exitosa. Cupos actualizados y registro de reserva creado.`);
-      return true; // Transaction successful
+      return true; 
     } catch (error: any) {
       console.error("Error en la transacción de reserva de clase:", error.message, error.code, error.details);
       toast({
-          title: "Error en Reserva (Contexto)",
+          title: "Error en Reserva",
           description: error.message || "No se pudo completar la reserva en este momento.",
           variant: "destructive",
       });
-      return false; // Transaction failed
+      return false; 
     }
   };
 
