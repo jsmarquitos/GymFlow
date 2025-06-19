@@ -4,194 +4,415 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
+    // --- Helper Functions ---
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    // Get user document data if it exists
     function getUserDoc(userId) {
-      return get(/databases/$(database)/documents/users/$(userId));
+      return getAfter(/databases/$(database)/documents/users/$(userId));
     }
 
+    // Get user role safely
     function getUserRole(userId) {
       let userDoc = getUserDoc(userId);
-      return userDoc.exists && ('role' in userDoc.data) ? userDoc.data.role : null;
+      return userDoc.data.role; // Relies on userDoc.data being null if doc doesn't exist or not having 'role'
     }
 
+    // Get user memberId safely
     function getUserMemberId(userId) {
       let userDoc = getUserDoc(userId);
-      return userDoc.exists && ('memberId' in userDoc.data) ? userDoc.data.memberId : null;
+      return userDoc.data.memberId;
     }
     
+    // Get user displayName safely
     function getUserDisplayName(userId) {
       let userDoc = getUserDoc(userId);
-      return userDoc.exists && ('displayName' in userDoc.data) ? userDoc.data.displayName : null;
+      return userDoc.data.displayName;
     }
 
     function isAdmin() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserRole(request.auth.uid) == 'admin';
     }
 
     function isReception() {
-      return isAuthenticated() && getUserRole(request.auth.uid) == 'reception';
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserRole(request.auth.uid) == 'reception';
     }
 
-    // isActualMember checks for role 'member' and that memberId is set
     function isActualMember() {
       return isAuthenticated() && 
-             getUserRole(request.auth.uid) == 'member' &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             getUserRole(request.auth.uid) == 'member' && 
              getUserMemberId(request.auth.uid) != null;
     }
-
-    // Rules for 'users' collection
-    match /users/{userId} {
-      allow read: if isAdmin() || isReception() || request.auth.uid == userId;
-      
-      allow create: if 
-        (request.auth.uid == userId &&
-          request.resource.data.email == request.auth.token.email &&
-          request.resource.data.role in ['admin', 'reception', 'member'] &&
-          request.resource.data.displayName is string && // displayName is now required
-          (request.resource.data.role != 'member' || request.resource.data.memberId is string) && // memberId required if role is member
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']) && // Add displayName here
-          (request.resource.data.role != 'member' || request.resource.data.keys().has('memberId')) &&
-          request.resource.data.keys().size() >= 4 && request.resource.data.keys().size() <= 5) // size check
-        ||
-        (isAdmin() && // Admin can create users
-          request.resource.data.email is string &&
-          request.resource.data.role in ['admin', 'reception'] && // Admin can only create admin/reception
-          request.resource.data.displayName is string &&
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']) &&
-          request.resource.data.keys().size() == 4);
-
-      allow update: if 
-        (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'displayName']) && request.resource.data.role in ['admin', 'reception']) ||
-        (request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']));
-        
-      allow delete: if isAdmin();
+    
+    function getGymConfig() {
+      return get(/databases/$(database)/documents/gym_config/main_settings).data;
     }
 
+    function getSubscriptionPlan(planId) {
+      return get(/databases/$(database)/documents/subscriptionPlans/$(planId)).data;
+    }
+    
+    // --- Validation Helper Functions ---
+    function isValidEmail(email) {
+      return email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidDate(dateStr) {
+      return dateStr.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUrl(url) {
+      return url.matches('^(https?://)?([\\da-z.-]+)\\.([a-z.]{2,6})([/\\w .-]*)*/?$');
+    }
+
+    // --- Collection: users ---
+    match /users/{userId} {
+      allow read: if isAdmin() || isReception() || request.auth.uid == userId;
+
+      allow create: if 
+        // Case 1: User creating their own document (e.g., member first login)
+        (request.auth.uid == userId &&
+          request.resource.data.email == request.auth.token.email &&
+          request.resource.data.role in ['member', 'admin', 'reception'] && // Allowing admin/reception for direct creation if needed
+          request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 &&
+          (request.resource.data.role == 'member' ? request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 : !('memberId' in request.resource.data)) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']) &&
+          (request.resource.data.role == 'member' ? 
+            request.resource.data.keys().hasOnly(['email', 'role', 'displayName', 'createdAt', 'memberId']) :
+            request.resource.data.keys().hasOnly(['email', 'role', 'displayName', 'createdAt'])
+          )
+        ) ||
+        // Case 2: Admin creating a system user (admin/reception)
+        (isAdmin() &&
+          request.resource.data.email is string && isValidEmail(request.resource.data.email) &&
+          request.resource.data.role in ['admin', 'reception'] && // Admin can only create other admins or reception
+          request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 &&
+          !('memberId' in request.resource.data) && // Admins/reception created by admin don't have memberId
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']) &&
+          request.resource.data.keys().hasOnly(['email', 'role', 'displayName', 'createdAt'])
+        );
+        
+      allow update: if 
+        // Admin can update role (to admin/reception) or displayName
+        (isAdmin() &&
+          (
+            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && request.resource.data.role in ['admin', 'reception']) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+          ) &&
+          request.resource.data.email == resource.data.email && // Cannot change email
+          request.resource.data.createdAt == resource.data.createdAt // Cannot change createdAt
+        ) ||
+        // User can update their own displayName
+        (request.auth.uid == userId && 
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']) &&
+          request.resource.data.email == resource.data.email && 
+          request.resource.data.role == resource.data.role &&
+          request.resource.data.createdAt == resource.data.createdAt
+        );
+        
+      allow delete: if isAdmin() && request.auth.uid != userId; // Admin can delete others, but not themselves through this rule
+    }
     match /users/{document=**} {
        allow list: if isAdmin() || isReception();
     }
 
-    // Rules for gym_config
-    match /gym_config/{docId} {
+    // --- Collection: gym_config ---
+    match /gym_config/main_settings { // Only one document expected
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAdmin() &&
+        request.resource.data.gymName is string && request.resource.data.gymName.size() > 0 &&
+        (request.resource.data.address == null || request.resource.data.address is string) &&
+        (request.resource.data.phone == null || request.resource.data.phone is string) &&
+        (request.resource.data.email == null || (request.resource.data.email is string && isValidEmail(request.resource.data.email))) &&
+        (request.resource.data.instagramUrl == null || (request.resource.data.instagramUrl is string && isValidUrl(request.resource.data.instagramUrl))) &&
+        (request.resource.data.facebookUrl == null || (request.resource.data.facebookUrl is string && isValidUrl(request.resource.data.facebookUrl))) &&
+        (request.resource.data.twitterUrl == null || (request.resource.data.twitterUrl is string && isValidUrl(request.resource.data.twitterUrl))) &&
+        request.resource.data.maxFamilyDependents is number && request.resource.data.maxFamilyDependents >= 0 && request.resource.data.maxFamilyDependents <= 10 &&
+        request.resource.data.keys().hasAll(['gymName', 'maxFamilyDependents']) && // Ensure core fields are present
+        request.resource.data.keys().hasOnly(['gymName', 'address', 'phone', 'email', 'instagramUrl', 'facebookUrl', 'twitterUrl', 'maxFamilyDependents']);
     }
 
-    // Rules for subscriptionPlans
+    // --- Collection: subscriptionPlans ---
     match /subscriptionPlans/{planId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.price is number && request.resource.data.price >= 0 &&
+        request.resource.data.duration in ['Mensual', 'Trimestral', 'Anual', 'Otro'] &&
+        request.resource.data.features is list && request.resource.data.features.size() > 0 &&
+        request.resource.data.features[0] is string && // Basic check for first feature
+        (request.resource.data.description == null || request.resource.data.description is string) &&
+        request.resource.data.isFamilyPlan is bool &&
+        request.resource.data.keys().hasAll(['name', 'price', 'duration', 'features', 'isFamilyPlan']) &&
+        request.resource.data.keys().hasOnly(['name', 'price', 'duration', 'features', 'description', 'isFamilyPlan', 'id']); // id can be client-generated
+      allow update: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.price is number && request.resource.data.price >= 0 &&
+        request.resource.data.duration in ['Mensual', 'Trimestral', 'Anual', 'Otro'] &&
+        request.resource.data.features is list && request.resource.data.features.size() > 0 &&
+        request.resource.data.features[0] is string &&
+        (request.resource.data.description == null || request.resource.data.description is string) &&
+        request.resource.data.isFamilyPlan is bool &&
+        request.resource.data.id == planId; // Cannot change ID
+      allow delete: if isAdmin();
     }
     match /subscriptionPlans/{document=**} {
       allow list: if true;
     }
 
-    // Rules for classes
+    // --- Collection: classes ---
     match /classes/{classId} {
       allow read: if true;
-      allow create, delete: if isAdmin(); // Admin can create/delete
-
-      // Admin can update any field of a class
-      allow update: if isAdmin(); 
-      
-      // Member booking update
-      allow update: if isActualMember() &&
-                       // Ensures client is only sending 'availableSlots' in the direct update data.
-                       // 'bookedByMemberIds' is handled by the server-side transform.
-                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots']) &&
-                       request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
-                       request.resource.data.availableSlots >= 0 &&
-                       // Check member is not already booked using the current state of the document
-                       !(getUserMemberId(request.auth.uid) in resource.data.bookedByMemberIds);
+      allow create: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.instructor is string && request.resource.data.instructor.size() > 0 &&
+        request.resource.data.time is string && request.resource.data.time.size() > 0 &&
+        request.resource.data.duration is string && request.resource.data.duration.size() > 0 &&
+        request.resource.data.availableSlots is number && request.resource.data.availableSlots >= 0 &&
+        request.resource.data.totalSlots is number && request.resource.data.totalSlots >= 0 &&
+        request.resource.data.availableSlots <= request.resource.data.totalSlots &&
+        (request.resource.data.description == null || request.resource.data.description is string) &&
+        (request.resource.data.iconName == null || request.resource.data.iconName is string) &&
+        (request.resource.data.imageUrl == null || request.resource.data.imageUrl == '' || (request.resource.data.imageUrl is string && isValidUrl(request.resource.data.imageUrl))) &&
+        (request.resource.data.bookedByMemberIds == null || request.resource.data.bookedByMemberIds is list && request.resource.data.bookedByMemberIds.size() == 0) && // Init as empty or null
+        request.resource.data.keys().hasAll(['name', 'instructor', 'time', 'duration', 'availableSlots', 'totalSlots']) &&
+        request.resource.data.keys().hasOnly(['name', 'instructor', 'time', 'duration', 'availableSlots', 'totalSlots', 'description', 'iconName', 'imageUrl', 'id', 'bookedByMemberIds']);
+      allow update: if 
+        (isAdmin() && // Admin can update all validated fields
+            request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+            request.resource.data.instructor is string && request.resource.data.instructor.size() > 0 &&
+            request.resource.data.time is string && request.resource.data.time.size() > 0 &&
+            request.resource.data.duration is string && request.resource.data.duration.size() > 0 &&
+            request.resource.data.availableSlots is number && request.resource.data.availableSlots >= 0 &&
+            request.resource.data.totalSlots is number && request.resource.data.totalSlots >= 0 &&
+            request.resource.data.availableSlots <= request.resource.data.totalSlots &&
+            (request.resource.data.description == null || request.resource.data.description is string) &&
+            (request.resource.data.iconName == null || request.resource.data.iconName is string) &&
+            (request.resource.data.imageUrl == null || request.resource.data.imageUrl == '' || (request.resource.data.imageUrl is string && isValidUrl(request.resource.data.imageUrl))) &&
+            (request.resource.data.bookedByMemberIds == null || request.resource.data.bookedByMemberIds is list) &&
+            request.resource.data.id == classId
+        ) || 
+        (isActualMember() && // Member can book a class
+            request.resource.data.diff(resource.data).affectedKeys().hasAll(['availableSlots', 'bookedByMemberIds']) &&
+            request.resource.data.diff(resource.data).affectedKeys().size() == 2 && // Only these two fields
+            request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
+            request.resource.data.availableSlots >= 0 &&
+            request.resource.data.totalSlots == resource.data.totalSlots && // totalSlots cannot change
+            request.resource.data.bookedByMemberIds.size() == resource.data.bookedByMemberIds.size() + 1 &&
+            getUserMemberId(request.auth.uid) in request.resource.data.bookedByMemberIds &&
+            !(getUserMemberId(request.auth.uid) in resource.data.bookedByMemberIds) // Not already booked
+        );
+      allow delete: if isAdmin();
     }
     match /classes/{document=**} {
       allow list: if true;
     }
 
-    // Rules for classBookings
-    match /classBookings/{bookingId} {
-      allow read: if isAdmin() || isReception() || (isActualMember() && request.auth.uid == resource.data.userId);
-      allow create: if isActualMember() &&
-                       request.auth.uid == request.resource.data.userId &&
-                       getUserMemberId(request.auth.uid) == request.resource.data.memberId &&
-                       getUserDisplayName(request.auth.uid) == request.resource.data.memberName && // Validate memberName
-                       request.resource.data.classId is string &&
-                       request.resource.data.className is string &&
-                       request.resource.data.bookingTime == request.time &&
-                       request.resource.data.keys().hasAll(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime']) &&
-                       request.resource.data.keys().size() == 6;
-      allow list: if isAdmin() || isReception();
-      allow update, delete: if false; 
-    }
-
-    // Rules for instructors
+    // --- Collection: instructors ---
     match /instructors/{instructorId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.email is string && isValidEmail(request.resource.data.email) &&
+        request.resource.data.specialization is string && request.resource.data.specialization.size() > 0 &&
+        request.resource.data.joinDate is string && isValidDate(request.resource.data.joinDate) &&
+        (request.resource.data.bio == null || request.resource.data.bio is string) &&
+        request.resource.data.keys().hasAll(['name', 'email', 'specialization', 'joinDate']) &&
+        request.resource.data.keys().hasOnly(['name', 'email', 'specialization', 'joinDate', 'bio', 'id']);
+      allow update: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.email is string && isValidEmail(request.resource.data.email) &&
+        request.resource.data.specialization is string && request.resource.data.specialization.size() > 0 &&
+        request.resource.data.joinDate is string && isValidDate(request.resource.data.joinDate) &&
+        (request.resource.data.bio == null || request.resource.data.bio is string) &&
+        request.resource.data.id == instructorId;
+      allow delete: if isAdmin();
     }
     match /instructors/{document=**} {
       allow list: if true;
     }
-
-    // Rules for hierarchyLevels
+    
+    // --- Collection: hierarchyLevels ---
     match /hierarchyLevels/{levelId} {
       allow read: if isAdmin() || isReception();
-      allow write: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        (request.resource.data.description == null || request.resource.data.description is string) &&
+        request.resource.data.keys().hasAll(['name']) &&
+        request.resource.data.keys().hasOnly(['name', 'description', 'id']);
+      allow update: if isAdmin() &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        (request.resource.data.description == null || request.resource.data.description is string) &&
+        request.resource.data.id == levelId;
+      allow delete: if isAdmin();
     }
     match /hierarchyLevels/{document=**} {
       allow list: if isAdmin() || isReception();
     }
 
-    // Rules for members
+    // --- Collection: members ---
     match /members/{memberId} {
       allow read: if isAdmin() || isReception() || (isActualMember() && getUserMemberId(request.auth.uid) == memberId);
-      allow create, update, delete: if isAdmin() || isReception();
+      allow create: if (isAdmin() || isReception()) &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.dni is string && request.resource.data.dni.matches('^\\d{8}$') &&
+        (request.resource.data.email == null || (request.resource.data.email is string && (request.resource.data.email == "" || isValidEmail(request.resource.data.email)))) &&
+        request.resource.data.joinDate is string && isValidDate(request.resource.data.joinDate) &&
+        request.resource.data.status in ['Activo', 'Inactivo', 'Suspendido'] &&
+        (request.resource.data.subscriptionPlanId == null || request.resource.data.subscriptionPlanId is string) &&
+        (request.resource.data.phone == null || request.resource.data.phone is string) &&
+        (request.resource.data.hierarchyId == null || request.resource.data.hierarchyId is string) &&
+        (request.resource.data.primaryMemberId == null || request.resource.data.primaryMemberId is string) &&
+        // Complex validation for primaryMemberId vs subscriptionPlanId (family plan logic) is hard in rules, relying on client
+        request.resource.data.keys().hasAll(['name', 'dni', 'joinDate', 'status']) &&
+        request.resource.data.keys().hasOnly(['name', 'dni', 'email', 'joinDate', 'status', 'subscriptionPlanId', 'phone', 'hierarchyId', 'primaryMemberId', 'id']);
+      allow update: if (isAdmin() || isReception()) &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.dni is string && request.resource.data.dni.matches('^\\d{8}$') &&
+        (request.resource.data.email == null || (request.resource.data.email is string && (request.resource.data.email == "" || isValidEmail(request.resource.data.email)))) &&
+        request.resource.data.joinDate is string && isValidDate(request.resource.data.joinDate) &&
+        request.resource.data.status in ['Activo', 'Inactivo', 'Suspendido'] &&
+        (request.resource.data.subscriptionPlanId == null || request.resource.data.subscriptionPlanId is string) &&
+        (request.resource.data.phone == null || request.resource.data.phone is string) &&
+        (request.resource.data.hierarchyId == null || request.resource.data.hierarchyId is string) &&
+        (request.resource.data.primaryMemberId == null || request.resource.data.primaryMemberId is string) &&
+        request.resource.data.id == memberId; // Cannot change ID
+      allow delete: if isAdmin() || isReception();
     }
     match /members/{document=**} {
-      allow list: if isAdmin() || isReception() || (request.query.limit != null && request.query.limit <= 1);
+      allow list: if isAdmin() || isReception() || (request.query.limit != null && request.query.limit <= 1); // Allows member lookup by email during login
     }
-
-    // Rules for payments
+    
+    // --- Collection: payments ---
     match /payments/{paymentId} {
-      allow read, write: if isAdmin() || isReception();
+      allow read: if isAdmin() || isReception();
+      allow create: if (isAdmin() || isReception()) &&
+        request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 &&
+        request.resource.data.memberName is string && request.resource.data.memberName.size() > 0 &&
+        request.resource.data.paymentDate is string && isValidDate(request.resource.data.paymentDate) &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        request.resource.data.paymentMethod in ['Efectivo', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Transferencia Bancaria', 'Otro'] &&
+        request.resource.data.coveredPeriodStart is string && isValidDate(request.resource.data.coveredPeriodStart) &&
+        request.resource.data.coveredPeriodEnd is string && isValidDate(request.resource.data.coveredPeriodEnd) &&
+        request.resource.data.status in ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'] &&
+        (request.resource.data.notes == null || request.resource.data.notes is string) &&
+        request.resource.data.keys().hasAll(['memberId', 'memberName', 'paymentDate', 'amount', 'paymentMethod', 'coveredPeriodStart', 'coveredPeriodEnd', 'status']) &&
+        request.resource.data.keys().hasOnly(['memberId', 'memberName', 'paymentDate', 'amount', 'paymentMethod', 'coveredPeriodStart', 'coveredPeriodEnd', 'status', 'notes', 'id']);
+      allow update: if (isAdmin() || isReception()) &&
+        request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 &&
+        request.resource.data.memberName is string && request.resource.data.memberName.size() > 0 &&
+        request.resource.data.paymentDate is string && isValidDate(request.resource.data.paymentDate) &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        request.resource.data.paymentMethod in ['Efectivo', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Transferencia Bancaria', 'Otro'] &&
+        request.resource.data.coveredPeriodStart is string && isValidDate(request.resource.data.coveredPeriodStart) &&
+        request.resource.data.coveredPeriodEnd is string && isValidDate(request.resource.data.coveredPeriodEnd) &&
+        request.resource.data.status in ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'] &&
+        (request.resource.data.notes == null || request.resource.data.notes is string) &&
+        request.resource.data.id == paymentId;
+      allow delete: if isAdmin() || isReception();
     }
     match /payments/{document=**} {
       allow list: if isAdmin() || isReception();
     }
-
-    // Rules for checkinLogs
+    
+    // --- Collection: checkinLogs ---
     match /checkinLogs/{logId} {
       allow read: if isAdmin() || isReception();
-      allow create: if true;
-      allow update, delete: if false;
+      allow create: if true && // Check-in terminal can write
+        request.resource.data.dniSearched is string && request.resource.data.dniSearched.size() > 0 &&
+        request.resource.data.statusShown in ['success', 'warning', 'error', 'info'] &&
+        request.resource.data.messageShown is string &&
+        request.resource.data.timestamp == request.time && // Ensure timestamp is server-generated
+        (request.resource.data.memberId == null || request.resource.data.memberId is string) &&
+        (request.resource.data.memberName == null || request.resource.data.memberName is string) &&
+        request.resource.data.logId is string && // Client generates logId
+        request.resource.data.keys().hasAll(['logId', 'dniSearched', 'timestamp', 'statusShown', 'messageShown']) &&
+        request.resource.data.keys().hasOnly(['logId', 'memberId', 'memberName', 'dniSearched', 'timestamp', 'statusShown', 'messageShown']);
+      allow update, delete: if false; // Logs are immutable
     }
     match /checkinLogs/{document=**} {
       allow list: if isAdmin() || isReception();
     }
-    
-    // Rules for adminNotifications
+
+    // --- Collection: adminNotifications ---
     match /adminNotifications/{notificationId} {
       allow read: if isAdmin();
-      allow create: if true;
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notifiedAdmin']);
+      allow create: if true && // Check-in client can write
+        request.resource.data.dniSearched is string && request.resource.data.dniSearched.size() > 0 &&
+        request.resource.data.checkinStatus in ['success', 'warning', 'error', 'info'] &&
+        request.resource.data.checkinMessage is string &&
+        request.resource.data.timestamp == request.time && 
+        (request.resource.data.memberId == null || request.resource.data.memberId is string) &&
+        (request.resource.data.memberName == null || request.resource.data.memberName is string) &&
+        request.resource.data.notifiedAdmin == false && // Must be false on creation
+        request.resource.data.keys().hasAll(['dniSearched', 'timestamp', 'checkinStatus', 'checkinMessage', 'notifiedAdmin']) &&
+        request.resource.data.keys().hasOnly(['dniSearched', 'memberId', 'memberName', 'timestamp', 'checkinStatus', 'checkinMessage', 'notifiedAdmin', 'id']);
+      allow update: if isAdmin() && 
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notifiedAdmin']) &&
+        request.resource.data.notifiedAdmin == true; // Can only mark as notified
       allow delete: if isAdmin();
     }
     match /adminNotifications/{document=**} {
       allow list: if isAdmin();
     }
-
-    // Rules for accountingEntries
+    
+    // --- Collection: accountingEntries ---
     match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin();
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        request.resource.data.date is string && isValidDate(request.resource.data.date) &&
+        request.resource.data.type in ['Ingreso', 'Gasto'] &&
+        request.resource.data.category is string && request.resource.data.category.size() > 0 &&
+        request.resource.data.description is string && request.resource.data.description.size() > 0 &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        (request.resource.data.memberId == null || request.resource.data.memberId is string) &&
+        (request.resource.data.memberName == null || request.resource.data.memberName is string) &&
+        (request.resource.data.relatedPaymentId == null || request.resource.data.relatedPaymentId is string) &&
+        (request.resource.data.supplier == null || request.resource.data.supplier is string) &&
+        (request.resource.data.invoiceNumber == null || request.resource.data.invoiceNumber is string) &&
+        (request.resource.data.notes == null || request.resource.data.notes is string) &&
+        request.resource.data.keys().hasAll(['date', 'type', 'category', 'description', 'amount']) &&
+        request.resource.data.keys().hasOnly(['date', 'type', 'category', 'description', 'amount', 'memberId', 'memberName', 'relatedPaymentId', 'supplier', 'invoiceNumber', 'notes', 'id']);
+      allow update: if isAdmin() &&
+        request.resource.data.date is string && isValidDate(request.resource.data.date) &&
+        request.resource.data.type in ['Ingreso', 'Gasto'] &&
+        request.resource.data.category is string && request.resource.data.category.size() > 0 &&
+        request.resource.data.description is string && request.resource.data.description.size() > 0 &&
+        request.resource.data.amount is number && request.resource.data.amount > 0 &&
+        (request.resource.data.memberId == null || request.resource.data.memberId is string) &&
+        (request.resource.data.memberName == null || request.resource.data.memberName is string) &&
+        (request.resource.data.relatedPaymentId == null || request.resource.data.relatedPaymentId is string) &&
+        (request.resource.data.supplier == null || request.resource.data.supplier is string) &&
+        (request.resource.data.invoiceNumber == null || request.resource.data.invoiceNumber is string) &&
+        (request.resource.data.notes == null || request.resource.data.notes is string) &&
+        request.resource.data.id == entryId; // Cannot change ID
+      allow delete: if isAdmin();
     }
     match /accountingEntries/{document=**} {
        allow list: if isAdmin();
+    }
+    
+    // --- Collection: classBookings ---
+    match /classBookings/{bookingId} {
+      allow read: if isAdmin() || isReception() || (isActualMember() && request.auth.uid == resource.data.userId);
+      allow create: if isActualMember() &&
+        request.resource.data.classId is string && request.resource.data.classId.size() > 0 &&
+        request.resource.data.className is string && request.resource.data.className.size() > 0 &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.memberId == getUserMemberId(request.auth.uid) &&
+        request.resource.data.memberName == getUserDisplayName(request.auth.uid) &&
+        request.resource.data.bookingTime == request.time &&
+        request.resource.data.keys().hasAll(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime']) &&
+        request.resource.data.keys().hasOnly(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime', 'id']);
+      allow update, delete: if false; // Bookings are immutable or handled by admin/functions
+    }
+    match /classBookings/{document=**} {
+      allow list: if isAdmin() || isReception(); // Admins/Reception can list bookings
     }
   }
 }
