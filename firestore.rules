@@ -3,45 +3,48 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Function to check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    // Function to get user data (for role checking)
-    function getUserData(userId) {
-      // Helper to check if user document exists before accessing role
-      let userDoc = get(/databases/$(database)/documents/users/$(userId));
-      // Check if the document and the role field exist
-      if (userDoc.data != null && 'role' in userDoc.data) {
-        return userDoc.data;
-      }
-      return null; // Return null if doc or role doesn't exist
+    // Function to get user document snapshot
+    function getUserDoc(userId) {
+      return get(/databases/$(database)/documents/users/$(userId));
     }
 
-    // Function to check if the user is an admin
-    function isAdmin() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'admin';
-    }
-
-    // Function to check if the user is reception
-    function isReception() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'reception';
+    // Function to get user role, returns null if user doc or role doesn't exist
+    function getUserRole(userId) {
+      let userSnapshot = getUserDoc(userId);
+      // Check if document exists and has the 'role' field
+      return userSnapshot.data.size() > 0 && 'role' in userSnapshot.data ? userSnapshot.data.role : null;
     }
     
-    // Function to check if the user is a member
-    function isMember() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'member';
+    // Function to get memberId from user document
+    function getUserMemberId(userId) {
+      let userSnapshot = getUserDoc(userId);
+      return userSnapshot.data.size() > 0 && 'memberId' in userSnapshot.data ? userSnapshot.data.memberId : null;
     }
 
-    // Rules for the 'users' collection
+    // Function to get displayName from user document
+    function getUserDisplayName(userId) {
+      let userSnapshot = getUserDoc(userId);
+      return userSnapshot.data.size() > 0 && 'displayName' in userSnapshot.data ? userSnapshot.data.displayName : null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'admin';
+    }
+
+    function isReception() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'reception';
+    }
+
+    function isMember() {
+      return isAuthenticated() && getUserRole(request.auth.uid) == 'member';
+    }
+
     match /users/{userId} {
       allow read: if isAdmin() || isReception() || request.auth.uid == userId;
-      
-      // Create: User creates own doc, or admin creates for others. displayName is mandatory.
       allow create: if
         (request.auth.uid == userId &&
           request.resource.data.email == request.auth.token.email &&
@@ -49,28 +52,25 @@ service cloud.firestore {
           request.resource.data.displayName is string && // displayName is now mandatory
           (!('memberId' in request.resource.data) || request.resource.data.memberId is string) &&
           request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'createdAt', 'displayName']) && // Added displayName
-          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName', 'memberId']))
-        ||
-        (isAdmin() &&
-          request.resource.data.email is string &&
-          request.resource.data.role in ['admin', 'reception', 'member'] &&
-          request.resource.data.displayName is string && // displayName is now mandatory
-          (!('memberId' in request.resource.data) || request.resource.data.memberId is string) &&
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'createdAt', 'displayName']) && // Added displayName
+          request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']) &&
           request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName', 'memberId']));
 
-      // Update: Admins can update role/displayName. Users can update their own displayName.
       allow update: if 
         (isAdmin() && (
-            (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']) && request.resource.data.role in ['admin', 'reception']) ||
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']) ||
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'displayName'])
-           )
-        ) || 
-        (request.auth.uid == userId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']));
-
+          // Admin can update role or displayName
+          request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'displayName']) &&
+          (request.resource.data.diff(resource.data).affectedKeys().size() == 1 || request.resource.data.diff(resource.data).affectedKeys().size() == 2) &&
+          (!('role' in request.resource.data) || request.resource.data.role in ['admin', 'reception']) && 
+          (!('displayName' in request.resource.data) || request.resource.data.displayName is string)
+        )) || 
+        // User can update their own displayName
+        (request.auth.uid == userId && 
+          request.resource.data.keys().hasOnly(['displayName', 'email', 'role', 'createdAt', 'memberId']) && // Ensure no other fields are changed by user
+          request.resource.data.displayName != resource.data.displayName && // displayName must be changing
+          request.resource.data.email == resource.data.email && // email must not change
+          request.resource.data.role == resource.data.role &&   // role must not change
+          request.resource.data.createdAt == resource.data.createdAt // createdAt must not change
+        );
       allow delete: if isAdmin();
     }
 
@@ -87,61 +87,52 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
-     match /subscriptionPlans/{document=**} {
+    match /subscriptionPlans/{document=**} {
       allow list: if true;
     }
 
     match /classes/{classId} {
       allow read: if true;
-      // Admin can perform any write operation
-      allow write: if isAdmin(); 
-
-      // Member booking: can update availableSlots and add their memberId to bookedByMemberIds
-      allow update: if
-        isMember() &&
-        // Check availableSlots decrement
-        request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
-        request.resource.data.availableSlots >= 0 &&
-        // Check bookedByMemberIds update (simulating arrayUnion of a new, unique memberId)
-        (
-          // Case 1: bookedByMemberIds was null/undefined, now it's a list with the new memberId
-          ( (resource.data.bookedByMemberIds == null || !(getUserData(request.auth.uid).memberId in resource.data.bookedByMemberIds) ) &&
-            request.resource.data.bookedByMemberIds == (resource.data.bookedByMemberIds == null ? [] : resource.data.bookedByMemberIds).concat([getUserData(request.auth.uid).memberId])
-          )
-        ) &&
-        // Ensure only these two fields are being changed by the member
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots', 'bookedByMemberIds']);
+      allow update: if isAdmin() || 
+                      (isMember() &&
+                       // Member is decrementing availableSlots by 1
+                       request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
+                       request.resource.data.availableSlots >= 0 &&
+                       // Member is adding their ID to bookedByMemberIds
+                       request.resource.data.bookedByMemberIds == resource.data.bookedByMemberIds.concat([getUserMemberId(request.auth.uid)]) &&
+                       // Only these two fields are being changed
+                       request.resource.data.diff(resource.data).affectedKeys().hasAll(['availableSlots', 'bookedByMemberIds']) &&
+                       request.resource.data.diff(resource.data).affectedKeys().size() == 2
+                      );
+      allow create, delete: if isAdmin();
     }
     match /classes/{document=**} {
       allow list: if true;
     }
     
-    // Rules for classBookings
     match /classBookings/{bookingId} {
       allow read: if isAdmin() || isReception() || (isMember() && request.auth.uid == resource.data.userId);
-      allow create: if
-        isMember() &&
-        request.resource.data.userId == request.auth.uid &&
-        getUserData(request.auth.uid) != null && // Ensure user document exists
-        request.resource.data.memberId == getUserData(request.auth.uid).memberId && // Validates that memberId in booking matches the one in user's doc
-        request.resource.data.className is string &&
-        request.resource.data.memberName is string && // Member name is provided by client
-        request.resource.data.classId is string &&
-        request.resource.data.bookingTime == request.time && // Server timestamp
-        request.resource.data.keys().hasAll(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime']) &&
-        request.resource.data.keys().hasOnly(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime']);
-      allow update, delete: if false; // No updates/deletes from client for now
+      allow create: if isMember() &&
+                      request.auth.uid == request.resource.data.userId &&
+                      getUserMemberId(request.auth.uid) == request.resource.data.memberId &&
+                      request.resource.data.memberName == getUserDisplayName(request.auth.uid) &&
+                      getUserDisplayName(request.auth.uid) != null && // Ensure displayName exists
+                      request.resource.data.classId is string &&
+                      request.resource.data.className is string &&
+                      request.resource.data.bookingTime == request.time &&
+                      request.resource.data.keys().hasAll(['classId', 'className', 'userId', 'memberId', 'memberName', 'bookingTime']) &&
+                      request.resource.data.keys().size() == 6;
+      allow update, delete: if false;
     }
     match /classBookings/{document=**} {
       allow list: if isAdmin() || isReception();
     }
 
-
     match /instructors/{instructorId} {
       allow read: if true;
       allow write: if isAdmin();
     }
-     match /instructors/{document=**} {
+    match /instructors/{document=**} {
       allow list: if true;
     }
 
@@ -154,7 +145,7 @@ service cloud.firestore {
     }
 
     match /members/{memberId} {
-      allow read: if isAdmin() || isReception() || (isMember() && getUserData(request.auth.uid) != null && getUserData(request.auth.uid).memberId == memberId);
+      allow read: if isAdmin() || isReception() || (isMember() && getUserMemberId(request.auth.uid) == memberId);
       allow create, update, delete: if isAdmin() || isReception();
     }
     match /members/{document=**} {
@@ -164,7 +155,7 @@ service cloud.firestore {
     match /payments/{paymentId} {
       allow read, write: if isAdmin() || isReception();
     }
-     match /payments/{document=**} {
+    match /payments/{document=**} {
       allow list: if isAdmin() || isReception();
     }
 
