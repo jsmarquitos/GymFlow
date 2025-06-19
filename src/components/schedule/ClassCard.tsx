@@ -5,11 +5,10 @@ import Image from "next/image";
 import type { ClassSchedule } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Users, Clock, CalendarDays, Info } from "lucide-react";
+import { Users, Clock, CalendarDays, Info, UserCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { getIconComponent } from "@/lib/icons";
-// MOCK_MEMBER_BOOKINGS import removed
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +23,7 @@ import {
 
 interface ClassCardProps {
   classInfo: ClassSchedule;
-  onBookClass: (classId: string) => void;
+  onBookClass: (classId: string) => Promise<boolean>; // Modified to return a promise indicating success
 }
 
 export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
@@ -32,46 +31,64 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
   const { user } = useAuth();
   const IconComponent = getIconComponent(classInfo.iconName);
 
-  // isAlreadyBookedByCurrentUser logic removed as MOCK_MEMBER_BOOKINGS is removed
-  // and member-specific login/booking features are gone.
-
-  const handleBooking = () => {
+  const handleBooking = async () => {
     if (!user) {
       toast({
         title: "Acción Requerida",
-        description: "Debes iniciar sesión para realizar esta acción.", // Message updated
+        description: "Debes iniciar sesión para reservar una clase.",
         variant: "destructive",
+        duration: 5000,
       });
       return;
     }
 
-    if (user.role === 'admin') {
+    if (user.role !== 'member') {
       toast({
         title: "Función no disponible",
-        description: "Los administradores no pueden reservar clases.",
+        description: "Solo los miembros pueden reservar clases. Tu rol actual es: " + (user.role || "desconocido"),
         variant: "destructive",
+        duration: 5000,
       });
       return;
     }
 
-    // The check for isAlreadyBookedByCurrentUser is removed.
-    // The user.role === 'member' path is no longer reachable with current auth setup.
-
-    if (classInfo.availableSlots > 0) {
-      onBookClass(classInfo.id);
-      toast({
-        title: "Reserva Simulada", // Title changed as it's more of a simulation now
-        description: `Has simulado una reserva para ${classInfo.name}. En un sistema completo, esto se confirmaría.`,
-        variant: "default",
-      });
-    } else {
+    if (classInfo.availableSlots <= 0) {
       toast({
         title: "Clase Completa",
         description: "No quedan cupos disponibles para esta clase.",
         variant: "destructive",
+        duration: 5000,
+      });
+      return;
+    }
+
+    const bookingSuccessful = await onBookClass(classInfo.id);
+
+    if (bookingSuccessful) {
+      toast({
+        title: "¡Reserva Confirmada!",
+        description: `Has reservado tu lugar en ${classInfo.name}.`,
+        variant: "default", // Changed from "success" to "default" as success variant is not defined
+        duration: 5000,
+        className: "bg-green-500/90 text-white dark:bg-green-600/90 dark:text-white border-green-600"
+      });
+    } else {
+      // Error message should be handled by the context/booking function if specific
+      // Or a generic one here if needed.
+      toast({
+          title: "Error en la Reserva",
+          description: "No se pudo completar tu reserva. Intenta de nuevo o contacta a recepción.",
+          variant: "destructive",
+          duration: 5000,
       });
     }
   };
+
+  const canBook = user && user.role === 'member' && classInfo.availableSlots > 0;
+  const buttonText = 
+    classInfo.availableSlots === 0 ? "Completo" :
+    (user && user.role === 'member') ? "Reservar Clase" : "Ver Detalles";
+
 
   return (
     <Card className="flex flex-col h-full overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
@@ -82,6 +99,7 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
             alt={classInfo.name}
             layout="fill"
             objectFit="cover"
+            data-ai-hint={classInfo.name.toLowerCase().split(" ").slice(0,2).join(" ") || "fitness class"}
           />
         </div>
       )}
@@ -130,11 +148,10 @@ export function ClassCard({ classInfo, onBookClass }: ClassCardProps) {
         <Button
           onClick={handleBooking}
           className="w-full bg-primary hover:bg-primary/90 text-primary-foreground"
-          disabled={classInfo.availableSlots === 0} // Simplified disabled logic
+          disabled={!canBook && classInfo.availableSlots <= 0}
         >
-          {classInfo.availableSlots === 0 // Simplified button text logic
-            ? "Completo"
-            : "Reservar Clase"}
+          {canBook && <UserCheck className="mr-2 h-4 w-4" /> }
+          {buttonText}
         </Button>
       </CardFooter>
     </Card>

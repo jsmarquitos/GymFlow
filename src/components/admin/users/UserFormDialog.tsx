@@ -13,13 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const userRoles: UserRole[] = ['admin', 'reception']; // Removed 'member'
+// Roles that an admin can assign via this form. 'member' role is assigned programmatically on their first login.
+const assignableUserRoles: Exclude<UserRole, 'member'>[] = ['admin', 'reception'];
 
 const createUserFormSchema = z.object({
   email: z.string().email("Formato de email inválido.").min(1, "El email es requerido."),
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres."),
   confirmPassword: z.string().min(6, "Confirmar contraseña es requerido."),
-  role: z.enum(userRoles, { required_error: "El rol es requerido." }),
+  role: z.enum(assignableUserRoles, { required_error: "El rol es requerido." }),
   displayName: z.string().max(100).optional(),
 }).refine(data => data.password === data.confirmPassword, {
   message: "Las contraseñas no coinciden.",
@@ -27,7 +28,12 @@ const createUserFormSchema = z.object({
 });
 
 const editUserRoleFormSchema = z.object({
-  role: z.enum(userRoles, { required_error: "El rol es requerido." }),
+  // When editing, we might allow changing to/from any valid UserRole if necessary,
+  // but for now, let's assume admin edits existing admin/reception roles or promotes.
+  // If a 'member' document somehow exists in 'users' and admin wants to change its role,
+  // this schema would need to include 'member' in its enum.
+  // For strictness matching assignableUserRoles:
+  role: z.enum(assignableUserRoles, { required_error: "El rol es requerido." }),
 });
 
 
@@ -38,9 +44,9 @@ type EditUserRoleFormValues = z.infer<typeof editUserRoleFormSchema>;
 interface UserFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  existingUser: UserProfile | null; // Used for editing role
-  onSubmitAdd: (data: { email: string; password_plain: string; role: UserRole; displayName?:string }) => void;
-  onSubmitEditRole: (userId: string, newRole: UserRole) => void;
+  existingUser: UserProfile | null;
+  onSubmitAdd: (data: { email: string; password_plain: string; role: Exclude<UserRole, 'member'>; displayName?:string }) => void;
+  onSubmitEditRole: (userId: string, newRole: Exclude<UserRole, 'member'>) => void;
 }
 
 export function UserFormDialog({ isOpen, onOpenChange, existingUser, onSubmitAdd, onSubmitEditRole }: UserFormDialogProps) {
@@ -50,16 +56,15 @@ export function UserFormDialog({ isOpen, onOpenChange, existingUser, onSubmitAdd
   const form = useForm<CreateUserFormValues | EditUserRoleFormValues>({
     resolver: zodResolver(isEditMode ? editUserRoleFormSchema : createUserFormSchema),
     defaultValues: isEditMode 
-      ? { role: existingUser?.role || 'reception' }  // Default to 'reception' if existing role is somehow invalid
-      : { email: "", password: "", confirmPassword: "", role: "reception", displayName: "" }, // Default new users to 'reception'
+      ? { role: (existingUser?.role && assignableUserRoles.includes(existingUser.role as any)) ? existingUser.role as Exclude<UserRole, 'member'> : 'reception' }
+      : { email: "", password: "", confirmPassword: "", role: "reception", displayName: "" },
   });
 
   useEffect(() => {
     if (isOpen) {
       if (isEditMode && existingUser) {
-        // Ensure the role is valid, otherwise default to 'reception'
-        const validRole = userRoles.includes(existingUser.role as UserRole) ? existingUser.role : 'reception';
-        form.reset({ role: validRole as UserRole });
+        const validRole = (assignableUserRoles.includes(existingUser.role as any)) ? existingUser.role as Exclude<UserRole, 'member'> : 'reception';
+        form.reset({ role: validRole });
       } else {
         form.reset({ email: "", password: "", confirmPassword: "", role: "reception", displayName: "" });
       }
@@ -93,7 +98,7 @@ export function UserFormDialog({ isOpen, onOpenChange, existingUser, onSubmitAdd
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="space-y-4 py-2">
-            <ScrollArea className="h-[calc(80vh-180px)] pr-4"> {/* Adjusted height */}
+            <ScrollArea className="h-[calc(80vh-180px)] pr-4">
               <div className="space-y-4 p-1">
                 {!isEditMode && (
                   <>
@@ -158,14 +163,14 @@ export function UserFormDialog({ isOpen, onOpenChange, existingUser, onSubmitAdd
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Rol del Usuario</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value as UserRole}>
+                      <Select onValueChange={field.onChange} value={field.value as Exclude<UserRole, 'member'>}>
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Selecciona un rol" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {userRoles.map(role => (
+                          {assignableUserRoles.map(role => (
                             <SelectItem key={role} value={role} className="capitalize">{role.charAt(0).toUpperCase() + role.slice(1)}</SelectItem>
                           ))}
                         </SelectContent>

@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2 } from 'lucide-react';
+import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2, BookOpenCheck, UserCircle } from 'lucide-react'; // Added BookOpenCheck, UserCircle
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,10 +11,18 @@ import type { NavItemConfig, UserRole } from '@/types';
 import { NavItem } from './NavItem';
 import { useState } from 'react';
 
+// Define navigation items based on roles
 const allNavItems: NavItemConfig[] = [
+  // Public items (visible to all, including non-logged-in users)
   { href: "/schedule", label: "Horario", icon: CalendarDays },
+  { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true }, // Hides if any user is logged in
+
+  // Member-specific items (visible only when a 'member' is logged in)
+  // { href: "/my-bookings", label: "Mis Reservas", icon: BookOpenCheck, allowedRoles: ['member'] }, // Example if you add this page
+  // { href: "/my-profile", label: "Mi Perfil", icon: UserCircle, allowedRoles: ['member'] }, // Example
+
+  // Admin/Reception items
   { href: "/admin/members", label: "Administración", icon: Shield, allowedRoles: ['admin', 'reception'] },
-  { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
 ];
 
 export function Header() {
@@ -23,10 +31,12 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = allNavItems.filter(item => {
-    if (item.hideWhenLoggedIn && user) return false;
-    if (!user && item.requiresAuth) return false; 
-    if (item.allowedRoles && (!user || !user.role || !item.allowedRoles.includes(user.role))) {
-      return false;
+    if (item.hideWhenLoggedIn && user) return false; // Hide "Iniciar Sesión" if anyone is logged in
+    if (!user && item.requiresAuth) return false; // Standard check for items requiring any auth
+    if (item.allowedRoles) { // If allowedRoles is defined, check against user's role
+      if (!user || !user.role || !item.allowedRoles.includes(user.role)) {
+        return false; // User not logged in, no role, or role not in allowed list
+      }
     }
     return true;
   });
@@ -65,7 +75,7 @@ export function Header() {
                 <span className="sr-only">Abrir Check-in</span>
             </Button>
           )}
-          {!authIsLoading && user && (
+          {!authIsLoading && user && ( // Show logout if any user is logged in
             <Button variant="ghost" size="icon" onClick={logout} title="Cerrar Sesión">
               <LogOut className="h-5 w-5 text-destructive" />
               <span className="sr-only">Cerrar Sesión</span>
@@ -117,7 +127,7 @@ export function Header() {
                 </Button>
             )}
             <div className="border-t pt-2 mt-2">
-              {!authIsLoading && user && (
+              {!authIsLoading && user && ( // Show logout if any user is logged in
                 <Button variant="ghost" onClick={() => { logout(); setMobileMenuOpen(false); }} className="w-full justify-start text-destructive">
                   <LogOut className="mr-2 h-5 w-5" /> Cerrar Sesión
                 </Button>

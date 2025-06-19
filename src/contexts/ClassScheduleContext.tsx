@@ -5,8 +5,9 @@ import type { ClassSchedule } from "@/types";
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit } from 'firebase/firestore';
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit, runTransaction } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
+import { useAuth } from "@/hooks/useAuth"; // Import useAuth to check role for updates
 
 interface ClassScheduleContextType {
   classes: ClassSchedule[];
@@ -14,7 +15,7 @@ interface ClassScheduleContextType {
   updateClass: (updatedClass: ClassSchedule) => Promise<void>;
   deleteClass: (classId: string) => Promise<void>;
   isLoading: boolean;
-  updateClassSlots: (classId: string, newAvailableSlots: number) => Promise<void>;
+  updateClassSlots: (classId: string, newAvailableSlots: number) => Promise<boolean>; // Return boolean for success
 }
 
 export const ClassScheduleContext = createContext<ClassScheduleContextType | undefined>(undefined);
@@ -24,12 +25,13 @@ const CLASSES_COLLECTION = 'classes';
 export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { user } = useAuth(); // Get user for role checks
 
   const fetchClasses = useCallback(async () => {
     setIsLoading(true);
     if (!db) { 
       console.error("Firestore no está inicializado. No se pueden cargar las clases."); 
-      setClasses([]); // Establecer a vacío si no hay DB
+      setClasses([]);
       setIsLoading(false); 
       return; 
     }
@@ -38,7 +40,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       const q = query(classesCollectionRef, limit(1));
       const querySnapshot = await getDocs(q);
 
-      if (querySnapshot.empty) {
+      if (querySnapshot.empty && MOCK_CLASS_SCHEDULES.length > 0) {
         console.log('Colección de clases vacía, poblando con datos mock...');
         const batch = writeBatch(db);
         MOCK_CLASS_SCHEDULES.forEach(cs => {
@@ -46,7 +48,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
           batch.set(docRef, cs);
         });
         await batch.commit();
-        setClasses(MOCK_CLASS_SCHEDULES); // Establecer con mocks después de sembrar
+        setClasses(MOCK_CLASS_SCHEDULES);
       } else {
         const allDocsSnapshot = await getDocs(classesCollectionRef);
         const fetchedClasses = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassSchedule));
@@ -54,7 +56,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       console.error("Error al obtener clases de Firestore:", error);
-      setClasses([]); // Establecer a vacío en caso de error
+      setClasses([]);
     } finally {
       setIsLoading(false);
     }
@@ -65,7 +67,9 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   }, [fetchClasses]);
 
   const addClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
-    if (!db) { console.error("Firestore no inicializado."); return; }
+    if (!db || !user || user.role !== 'admin') { 
+      console.error("Firestore no inicializado o sin permisos de admin."); return; 
+    }
     try {
       const docRef = await addDoc(collection(db, CLASSES_COLLECTION), newClassData);
       setClasses(prevClasses => [...prevClasses, { ...newClassData, id: docRef.id }]);
@@ -75,7 +79,9 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   };
 
   const updateClass = async (updatedClassData: ClassSchedule) => {
-    if (!db) { console.error("Firestore no inicializado."); return; }
+    if (!db || !user || user.role !== 'admin') {
+       console.error("Firestore no inicializado o sin permisos de admin para actualización completa."); return; 
+    }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, updatedClassData.id);
       await updateDoc(classDocRef, updatedClassData);
@@ -86,7 +92,9 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   };
 
   const deleteClass = async (classId: string) => {
-    if (!db) { console.error("Firestore no inicializado."); return; }
+    if (!db || !user || user.role !== 'admin') { 
+      console.error("Firestore no inicializado o sin permisos de admin."); return; 
+    }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, classId);
       await deleteDoc(classDocRef);
@@ -96,16 +104,28 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const updateClassSlots = async (classId: string, newAvailableSlots: number) => {
-    if (!db) { console.error("Firestore no inicializado."); return; }
+  const updateClassSlots = async (classId: string, newAvailableSlots: number): Promise<boolean> => {
+    if (!db) { console.error("Firestore no inicializado."); return false; }
+    if (!user || user.role !== 'member') { // Only members can book this way
+      console.warn("updateClassSlots: Intento de reserva por usuario no miembro o no autenticado.");
+      return false;
+    }
+    
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, classId);
+      // Firestore rules will enforce that newAvailableSlots is currentSlots - 1
+      // and >= 0 for members.
       await updateDoc(classDocRef, { availableSlots: newAvailableSlots });
+      
+      // Optimistically update local state
       setClasses(prevClasses => prevClasses.map(c => 
         c.id === classId ? { ...c, availableSlots: newAvailableSlots } : c
       ));
+      return true;
     } catch (error) {
       console.error("Error al actualizar cupos de clase en Firestore:", error);
+      // Potentially revert optimistic update if needed, or show error to user
+      return false;
     }
   };
 

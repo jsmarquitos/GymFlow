@@ -1,10 +1,10 @@
 
 'use client';
 
-import type { User as AppUserType, UserRole, UserDocument } from '@/types';
+import type { User as AppUserType, UserRole, UserDocument, AdminMember } from '@/types';
 import { useRouter, usePathname } from 'next/navigation';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { auth, db, serverTimestamp } from '@/lib/firebaseConfig'; // Ensure serverTimestamp is imported
+import { auth, db, serverTimestamp } from '@/lib/firebaseConfig';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -12,9 +12,10 @@ import {
   createUserWithEmailAndPassword,
   type User as FirebaseUser
 } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore'; // serverTimestamp comes from firebaseConfig
+import { doc, getDoc, setDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
 
 const USERS_COLLECTION = 'users';
+const MEMBERS_COLLECTION = 'members'; // For gym members
 
 interface AuthContextType {
   user: AppUserType | null;
@@ -26,6 +27,8 @@ interface AuthContextType {
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+console.log('[AuthContext MODULE LEVEL] src/contexts/AuthContext.tsx loaded');
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUserType | null>(null);
@@ -51,10 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.warn(`[AuthContext FETCH_ROLE_WARN] User document not found for UID: ${uid}. Retries left: ${retries}`);
         if (retries > 0) {
           await new Promise(resolve => setTimeout(resolve, delay));
-          return fetchUserRole(uid, retries - 1, delay * 1.5); // Slightly increase delay
+          return fetchUserRole(uid, retries - 1, delay * 1.5);
         } else {
-          // Specific check for admin@gymflow.com bootstrap only if all retries fail
-          const currentAuthUser = auth.currentUser; // Get current Firebase Auth user instance
+          const currentAuthUser = auth.currentUser;
           if (currentAuthUser && currentAuthUser.email === 'admin@gymflow.com' && currentAuthUser.uid === uid) {
               console.log(`[AuthContext FETCH_ROLE_INFO] Admin user ${currentAuthUser.email} document not found after retries, attempting to create it.`);
               try {
@@ -93,24 +95,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Firebase user detected: ${firebaseUser.uid}, Email: ${firebaseUser.email}`);
         const userRole = await fetchUserRole(firebaseUser.uid);
         console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Role fetched for ${firebaseUser.uid} (${firebaseUser.email}): ${userRole}`);
+        
+        let memberIdForAppUser: string | undefined = undefined;
+        if (userRole === 'member') {
+            const userDocRef = doc(db, USERS_COLLECTION, firebaseUser.uid);
+            const userDocSnap = await getDoc(userDocRef);
+            if (userDocSnap.exists()) {
+                memberIdForAppUser = (userDocSnap.data() as UserDocument).memberId;
+            }
+        }
 
         appUserToSet = {
           id: firebaseUser.uid,
           email: firebaseUser.email || '',
           name: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Usuario',
           role: userRole,
+          memberId: memberIdForAppUser,
         };
         
-        console.log(`[AuthContext ON_AUTH_STATE_CHANGED] App user object prepared:`, {id: appUserToSet.id, email: appUserToSet.email, role: appUserToSet.role});
+        console.log(`[AuthContext ON_AUTH_STATE_CHANGED] App user object prepared:`, {id: appUserToSet.id, email: appUserToSet.email, role: appUserToSet.role, memberId: appUserToSet.memberId});
 
-        // Redirection logic moved here to ensure role is available
         if (appUserToSet.role && pathname === '/login') {
             console.log(`[AuthContext ON_AUTH_STATE_CHANGED] User with role ${appUserToSet.role} is on login page. Attempting redirect.`);
             if (appUserToSet.role === 'admin' || appUserToSet.role === 'reception') {
                 router.replace('/admin/members');
                 console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Redirected to /admin/members for role: ${appUserToSet.role}`);
             } else if (appUserToSet.role === 'member') {
-                 router.replace('/');
+                 router.replace('/'); // Members go to home/schedule page
                  console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Redirected to / for role: member`);
             }
         } else if (appUserToSet.role && pathname.startsWith('/admin') && appUserToSet.role !== 'admin' && appUserToSet.role !== 'reception') {
@@ -124,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUser(appUserToSet);
       setIsLoading(false);
-      console.log('[AuthContext ON_AUTH_STATE_CHANGED] Finished processing. isLoading set to: false. User set to:', appUserToSet ? {email: appUserToSet.email, role: appUserToSet.role} : 'null');
+      console.log('[AuthContext ON_AUTH_STATE_CHANGED] Finished processing. isLoading set to: false. User set to:', appUserToSet ? {email: appUserToSet.email, role: appUserToSet.role, memberId: appUserToSet.memberId} : 'null');
     });
 
     return () => {
@@ -132,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router, pathname, fetchUserRole]); // fetchUserRole is stable due to useCallback
+  }, [router, pathname, fetchUserRole]);
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
     if (!password) {
@@ -140,22 +151,86 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     console.log(`[AuthContext LOGIN_ATTEMPT] For email: ${email}`);
     setIsLoading(true);
+
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      // onAuthStateChanged will handle setting user and role, and redirection.
+      // First, try to sign in directly. This handles existing Firebase Auth users (admin, reception, or already converted members).
+      await signInWithEmailAndPassword(auth, email, password);
+      // onAuthStateChanged will handle setting user, role, and redirection.
+      // setIsLoading(false) will be called by onAuthStateChanged.
       return { success: true };
     } catch (error: any) {
-      setIsLoading(false); // Set loading false in catch block too
-      let message = 'Error al iniciar sesión. Verifica tus credenciales.';
-      if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-        message = 'Correo electrónico o contraseña incorrectos.';
-        console.log(`[AuthContext LOGIN_INFO] Handled invalid credential error for email: ${email}. Error code: ${error.code}`);
+      // If direct sign-in fails, check if it's an AdminMember trying to log in for the first time
+      // or if it's genuinely invalid credentials.
+      if (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential') {
+        console.log(`[AuthContext LOGIN_INFO] Direct Firebase Auth login failed for ${email} (Code: ${error.code}). Checking if it's a gym member login...`);
+        if (!db) {
+          setIsLoading(false);
+          return { success: false, message: "Error de conexión con la base de datos." };
+        }
+        try {
+          const membersQuery = query(collection(db, MEMBERS_COLLECTION), where("email", "==", email), limit(1));
+          const memberSnapshot = await getDocs(membersQuery);
+
+          if (memberSnapshot.empty) {
+            setIsLoading(false);
+            console.log(`[AuthContext LOGIN_INFO] No AdminMember record found for email: ${email}.`);
+            return { success: false, message: 'Correo electrónico o DNI incorrecto.' };
+          }
+
+          const adminMemberDoc = memberSnapshot.docs[0];
+          const adminMemberData = adminMemberDoc.data() as AdminMember;
+
+          if (adminMemberData.dni !== password) { // Password here is the DNI
+            setIsLoading(false);
+            console.log(`[AuthContext LOGIN_INFO] AdminMember found for ${email}, but DNI (password) does not match.`);
+            return { success: false, message: 'Correo electrónico o DNI incorrecto.' };
+          }
+
+          // Valid AdminMember, DNI matches. Create Firebase Auth user and role doc.
+          console.log(`[AuthContext LOGIN_INFO] AdminMember ${email} found with matching DNI. Proceeding to create Firebase Auth account and role doc.`);
+          try {
+            const newUserCredential = await createUserWithEmailAndPassword(auth, email, password); // password is DNI
+            const newFirebaseUser = newUserCredential.user;
+            console.log(`[AuthContext LOGIN_SUCCESS_MEMBER_CONVERSION_AUTH] New Firebase Auth user created for member: ${newFirebaseUser.uid}`);
+
+            const userDocData: UserDocument = {
+              email: newFirebaseUser.email!,
+              role: 'member',
+              memberId: adminMemberDoc.id,
+              displayName: adminMemberData.name,
+              createdAt: serverTimestamp(),
+            };
+            await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
+            console.log(`[AuthContext LOGIN_SUCCESS_MEMBER_CONVERSION_FIRESTORE] Firestore user document created for new member: ${newFirebaseUser.uid}`);
+            
+            // signInWithEmailAndPassword after creation is not strictly necessary as createUserWithEmailAndPassword also signs the user in.
+            // onAuthStateChanged will handle the rest.
+            // setIsLoading(false) will be handled by onAuthStateChanged.
+            return { success: true };
+
+          } catch (creationError: any) {
+            setIsLoading(false);
+            console.error("[AuthContext LOGIN_ERROR_MEMBER_CONVERSION] Error during member Firebase Auth/role creation:", creationError);
+            let creationMessage = 'Error al activar la cuenta de miembro.';
+            if (creationError.code === 'auth/email-already-in-use') {
+              // This shouldn't happen if the initial signIn failed with user-not-found, but as a safeguard.
+              creationMessage = 'Este correo ya tiene una cuenta de autenticación. Intenta iniciar sesión directamente.';
+            }
+            return { success: false, message: creationMessage };
+          }
+        } catch (dbError) {
+          setIsLoading(false);
+          console.error("[AuthContext LOGIN_ERROR_MEMBER_DB_QUERY] Error querying AdminMember records:", dbError);
+          return { success: false, message: "Error al verificar datos del miembro." };
+        }
       } else if (error.code === 'auth/invalid-email') {
-        message = 'El formato del correo electrónico no es válido.';
+        setIsLoading(false);
+        return { success: false, message: 'El formato del correo electrónico no es válido.' };
       } else {
+        setIsLoading(false);
         console.error("[AuthContext LOGIN_ERROR] Unexpected Firebase login error:", error.code, error.message);
+        return { success: false, message: 'Error al iniciar sesión. Inténtalo de nuevo.' };
       }
-      return { success: false, message };
     }
   }, []);
 
@@ -189,6 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: role,
           displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
           createdAt: serverTimestamp()
+          // memberId is not set here, as this function is for admin/reception creation
         };
         
         console.log(`[AuthContext CREATE_USER_PRE_FIRESTORE_WRITE_CHECK] 
@@ -224,7 +300,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error: any) {
         console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
         let message = "Error al crear el usuario.";
-        if (error.code) { // Firebase Auth errors
+        if (error.code) {
             switch (error.code) {
                 case 'auth/email-already-in-use':
                   message = 'Este correo electrónico ya está registrado en Firebase Authentication.';
@@ -239,14 +315,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 default:
                   message = `Error de Autenticación: ${error.message || error.code || "Error desconocido."}`;
             }
-        } else if (error.message) { // Custom errors or Firestore errors re-thrown
+        } else if (error.message) {
             message = error.message;
         }
         console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
         return { success: false, message: message };
       }
     },
-    [] // Dependencies for useCallback
+    []
   );
 
   return (
@@ -255,4 +331,3 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
-

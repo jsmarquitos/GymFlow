@@ -4,7 +4,7 @@
 import { ClassCard } from "./ClassCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react"; // useEffect removed as classes come from context
 import type { ClassSchedule } from "@/types";
 import { useClassSchedules } from "@/hooks/useClassSchedules";
 import { Loader2, Search } from "lucide-react";
@@ -27,25 +27,19 @@ export function ScheduleView() {
   const [filterDay, setFilterDay] = useState("all"); 
   const [filterTime, setFilterTime] = useState("all"); 
   
-  // No longer need local displayClasses state if context is the source of truth
-  // const [displayClasses, setDisplayClasses] = useState<ClassSchedule[]>([]);
-  // useEffect(() => {
-  //   if (!isLoadingContext) {
-  //     setDisplayClasses(classesFromContext); // This will cause re-renders if classesFromContext changes
-  //   }
-  // }, [classesFromContext, isLoadingContext]);
-
-  const handleClassBooked = async (classId: string) => { // Make async
+  const handleClassBooked = async (classId: string): Promise<boolean> => {
     const classToBook = classesFromContext.find(c => c.id === classId);
 
     if (classToBook && classToBook.availableSlots > 0) {
       const newAvailableSlots = classToBook.availableSlots - 1;
-      await updateClassSlots(classId, newAvailableSlots); // Await the update
+      // updateClassSlots from context now returns a promise<boolean>
+      return await updateClassSlots(classId, newAvailableSlots);
     }
+    return false; // Indicate booking failure if class not found or no slots
   };
 
   const filteredClasses = useMemo(() => {
-    return classesFromContext.filter(cls => { // Filter directly from context
+    return classesFromContext.filter(cls => {
       const nameMatch = cls.name.toLowerCase().includes(searchTerm.toLowerCase());
       const instructorMatch = cls.instructor.toLowerCase().includes(searchTerm.toLowerCase());
       
@@ -68,13 +62,13 @@ export function ScheduleView() {
 
       return (nameMatch || instructorMatch) && dayMatch && timeOfDayMatch;
     });
-  }, [searchTerm, filterDay, filterTime, classesFromContext]); // Use classesFromContext
+  }, [searchTerm, filterDay, filterTime, classesFromContext]);
 
   if (isLoadingContext) {
     return (
       <div className="flex justify-center items-center min-h-[calc(100vh-300px)]">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="ml-3 text-lg text-muted-foreground">Cargando horarios desde Firestore...</p>
+        <p className="ml-3 text-lg text-muted-foreground">Cargando horarios...</p> 
       </div>
     );
   }
