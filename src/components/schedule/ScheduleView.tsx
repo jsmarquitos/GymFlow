@@ -4,7 +4,7 @@
 import { ClassCard } from "./ClassCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState, useMemo } from "react"; // useEffect removed as classes come from context
+import { useState, useMemo } from "react"; 
 import type { ClassSchedule } from "@/types";
 import { useClassSchedules } from "@/hooks/useClassSchedules";
 import { Loader2, Search } from "lucide-react";
@@ -27,15 +27,10 @@ export function ScheduleView() {
   const [filterDay, setFilterDay] = useState("all"); 
   const [filterTime, setFilterTime] = useState("all"); 
   
-  const handleClassBooked = async (classId: string): Promise<boolean> => {
-    const classToBook = classesFromContext.find(c => c.id === classId);
-
-    if (classToBook && classToBook.availableSlots > 0) {
-      const newAvailableSlots = classToBook.availableSlots - 1;
-      // updateClassSlots from context now returns a promise<boolean>
-      return await updateClassSlots(classId, newAvailableSlots);
-    }
-    return false; // Indicate booking failure if class not found or no slots
+  // Renamed to avoid conflict with classId in map, and pass whole class object
+  const handleBookClassAttempt = async (classIdToBook: string, classObject: ClassSchedule): Promise<boolean> => {
+    // updateClassSlots from context now expects the class object too
+    return await updateClassSlots(classIdToBook, classObject);
   };
 
   const filteredClasses = useMemo(() => {
@@ -117,7 +112,7 @@ export function ScheduleView() {
             <ClassCard 
               key={classInfo.id} 
               classInfo={classInfo} 
-              onBookClass={handleClassBooked} 
+              onBookClass={handleBookClassAttempt} 
             />
           ))}
         </div>

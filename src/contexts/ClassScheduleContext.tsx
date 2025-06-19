@@ -1,13 +1,14 @@
 
 "use client";
 
-import type { ClassSchedule } from "@/types";
+import type { ClassSchedule, ClassBooking } from "@/types"; // Import ClassBooking
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit, onSnapshot } from 'firebase/firestore'; // Added onSnapshot
+import { db, serverTimestamp } from '@/lib/firebaseConfig'; // Import serverTimestamp
+import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Added onSnapshot, runTransaction, arrayUnion
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
+import { toast } from "@/hooks/use-toast";
 
 interface ClassScheduleContextType {
   classes: ClassSchedule[];
@@ -15,23 +16,24 @@ interface ClassScheduleContextType {
   updateClass: (updatedClass: ClassSchedule) => Promise<void>;
   deleteClass: (classId: string) => Promise<void>;
   isLoading: boolean;
-  updateClassSlots: (classId: string, newAvailableSlots: number) => Promise<boolean>;
+  updateClassSlots: (classId: string, classToBook: ClassSchedule) => Promise<boolean>; // Modified signature
 }
 
 export const ClassScheduleContext = createContext<ClassScheduleContextType | undefined>(undefined);
 
 const CLASSES_COLLECTION = 'classes';
+const CLASS_BOOKINGS_COLLECTION = 'classBookings';
 
 export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { user } = useAuth();
+  const { user } = useAuth(); // user role check can be done here or in component
 
   useEffect(() => {
     setIsLoading(true);
     if (!db) {
       console.error("Firestore no está inicializado. No se pueden cargar las clases.");
-      setClasses(MOCK_CLASS_SCHEDULES); // Fallback to mocks
+      setClasses(MOCK_CLASS_SCHEDULES);
       setIsLoading(false);
       return;
     }
@@ -40,10 +42,6 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     
     const unsubscribe = onSnapshot(query(classesCollectionRef), async (snapshot) => {
       if (snapshot.empty && MOCK_CLASS_SCHEDULES.length > 0) {
-        // Check if this is the first load and collection is truly empty
-        // This seeding logic might run multiple times if not careful,
-        // ideally seeding is done once or via a script.
-        // For this prototype, we'll check if classes state is also empty to avoid reseeding on every empty snapshot.
         if (classes.length === 0) { 
             console.log('Colección de clases vacía, poblando con datos mock...');
             const batch = writeBatch(db);
@@ -53,10 +51,9 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
             });
             try {
                 await batch.commit();
-                // Snapshot listener will pick up the changes
             } catch (seedError) {
                 console.error("Error al sembrar clases mock:", seedError);
-                setClasses(MOCK_CLASS_SCHEDULES); // Fallback if seeding fails
+                setClasses(MOCK_CLASS_SCHEDULES);
             }
         }
       } else {
@@ -66,20 +63,19 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
     }, (error) => {
       console.error("Error al obtener clases de Firestore (onSnapshot):", error);
-      setClasses(MOCK_CLASS_SCHEDULES); // Fallback to mocks
+      setClasses(MOCK_CLASS_SCHEDULES);
       setIsLoading(false);
     });
 
-    return () => unsubscribe(); // Cleanup listener on component unmount
-  }, []); // classes dependency removed to avoid re-running seed logic unnecessarily
+    return () => unsubscribe();
+  }, []);
 
   const addClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
     if (!db || !user || user.role !== 'admin') {
       console.error("Firestore no inicializado o sin permisos de admin."); return;
     }
     try {
-      // The onSnapshot listener will update the local state.
-      await addDoc(collection(db, CLASSES_COLLECTION), newClassData);
+      await addDoc(collection(db, CLASSES_COLLECTION), { ...newClassData, bookedByMemberIds: [] }); // Initialize bookedByMemberIds
     } catch (error) {
       console.error("Error al añadir clase a Firestore:", error);
     }
@@ -91,8 +87,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, updatedClassData.id);
-      // The onSnapshot listener will update the local state.
-      await updateDoc(classDocRef, updatedClassData);
+      await updateDoc(classDocRef, { ...updatedClassData, bookedByMemberIds: updatedClassData.bookedByMemberIds || [] });
     } catch (error) {
       console.error("Error al actualizar clase en Firestore:", error);
     }
@@ -104,32 +99,67 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, classId);
-      // The onSnapshot listener will update the local state.
       await deleteDoc(classDocRef);
     } catch (error) {
       console.error("Error al eliminar clase de Firestore:", error);
     }
   };
 
-  const updateClassSlots = async (classId: string, newAvailableSlots: number): Promise<boolean> => {
+  const updateClassSlots = async (classId: string, classToBook: ClassSchedule): Promise<boolean> => {
     if (!db) { console.error("Firestore no inicializado."); return false; }
-    if (!user || user.role !== 'member') {
-      console.warn("updateClassSlots: Intento de reserva por usuario no miembro o no autenticado.");
+    if (!user || user.role !== 'member' || !user.memberId || !user.name) {
+      console.warn("updateClassSlots: Intento de reserva por usuario no miembro, no autenticado, o sin memberId/name.");
+      toast({ title: "Error de Usuario", description: "Tu cuenta de miembro no está completamente configurada para reservas.", variant: "destructive"});
       return false;
     }
     
+    const classDocRef = doc(db, CLASSES_COLLECTION, classId);
+    const bookingDocRef = doc(collection(db, CLASS_BOOKINGS_COLLECTION)); // Auto-generate ID
+
     try {
-      const classDocRef = doc(db, CLASSES_COLLECTION, classId);
-      // Firestore rules will enforce that newAvailableSlots is currentSlots - 1
-      // and >= 0 for members.
-      // The onSnapshot listener will update the local state.
-      await updateDoc(classDocRef, { availableSlots: newAvailableSlots });
-      return true;
+      await runTransaction(db, async (transaction) => {
+        const classSnapshot = await transaction.get(classDocRef);
+        if (!classSnapshot.exists()) {
+          throw new Error("La clase no existe.");
+        }
+        const currentClassData = classSnapshot.data() as ClassSchedule;
+        if (currentClassData.availableSlots <= 0) {
+          throw new Error("No quedan cupos disponibles para esta clase.");
+        }
+
+        // Check if user is already booked (optional, but good for UX)
+        // This would ideally query the classBookings collection or check bookedByMemberIds
+        // For simplicity in this step, we'll assume not booked.
+
+        const newAvailableSlots = currentClassData.availableSlots - 1;
+        transaction.update(classDocRef, { 
+          availableSlots: newAvailableSlots,
+          bookedByMemberIds: arrayUnion(user.memberId) // Add memberId to list
+        });
+
+        const bookingData: ClassBooking = {
+          classId: classId,
+          className: classToBook.name, 
+          userId: user.id, 
+          memberId: user.memberId!,
+          memberName: user.name!,
+          bookingTime: serverTimestamp()
+        };
+        transaction.set(bookingDocRef, bookingData);
+      });
+      console.log(`Reserva para ${user.name} en ${classToBook.name} exitosa. Cupos actualizados y registro de reserva creado.`);
+      return true; // Transaction successful
     } catch (error: any) {
-      console.error("Error al actualizar cupos de clase en Firestore:", error.message, error.code, error.details);
-      return false;
+      console.error("Error en la transacción de reserva de clase:", error.message, error.code, error.details);
+      toast({
+          title: "Error en Reserva (Contexto)",
+          description: error.message || "No se pudo completar la reserva en este momento.",
+          variant: "destructive",
+      });
+      return false; // Transaction failed
     }
   };
+
 
   return (
     <ClassScheduleContext.Provider value={{ classes, addClass, updateClass, deleteClass, isLoading, updateClassSlots }}>

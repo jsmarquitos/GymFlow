@@ -1,6 +1,6 @@
 
 import type { LucideIcon } from 'lucide-react';
-import type { FieldValue } from 'firebase/firestore'; // Import FieldValue
+import type { FieldValue } from 'firebase/firestore'; 
 
 export interface ClassSchedule {
   id: string;
@@ -13,6 +13,7 @@ export interface ClassSchedule {
   description: string;
   iconName?: string; 
   imageUrl?: string;
+  bookedByMemberIds?: string[]; // Opcional: Lista de memberIds que han reservado
 }
 
 export interface NavItemConfig {
@@ -70,7 +71,7 @@ export interface PaymentRecord {
   notes?: string; 
 }
 
-export type UserRole = 'admin' | 'reception' | 'member'; // Added 'member'
+export type UserRole = 'admin' | 'reception' | 'member';
 
 export interface User {
   id: string; // Firebase Auth UID
@@ -185,4 +186,14 @@ export interface UserDocument {
   displayName?: string;
   createdAt: FieldValue; // Use FieldValue for serverTimestamp
   memberId?: string; // For 'member' role, links to AdminMember.id
+}
+
+export interface ClassBooking {
+  id?: string; // Firestore document ID
+  classId: string;
+  className: string; // For easier display if needed
+  userId: string; // Firebase Auth UID of the member
+  memberId: string; // GymFlow Member ID 
+  memberName: string; // Member's name
+  bookingTime: FieldValue; // Server timestamp of when the booking was made
 }
