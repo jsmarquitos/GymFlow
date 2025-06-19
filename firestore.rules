@@ -1,104 +1,116 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if a user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
-    function getUserData(userId) {
-      // Helper to check if user document exists before accessing role
-      // Also ensure request.auth is not null before trying to access request.auth.uid
-      if (userId == null) {
-        return null;
-      }
-      let userDoc = get(/databases/$(database)/documents/users/$(userId));
-      if (!userDoc.exists()) {
-        return null;
-      }
-      return userDoc.data;
+    // Helper function to check if the authenticated user has a specific role
+    // Note: This function assumes the user's document exists in /users/{request.auth.uid}
+    // and contains a 'role' field.
+    function hasRole(roleName) {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == roleName;
     }
 
+    // Specific role checking functions
     function isAdmin() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'admin';
+      // It's safer to check for document existence before accessing .data.role,
+      // especially if a user might be authenticated but their user document isn't created yet.
+      // However, for an admin, we assume their document *must* exist.
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
     function isReception() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'reception';
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'reception';
+    }
+
+    function isMember() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'member';
     }
     
-    function isMember() {
-      let userData = getUserData(request.auth.uid);
-      return isAuthenticated() && userData != null && userData.role == 'member';
+    // Helper function to get a user's document data (used cautiously)
+    function getUserDoc(userId) {
+        return get(/databases/$(database)/documents/users/$(userId));
     }
 
 
+    // Rules for the 'users' collection
     match /users/{userId} {
       allow read: if isAdmin() || isReception() || request.auth.uid == userId;
-      allow create: if
-        (request.auth.uid == userId &&
-          request.resource.data.email == request.auth.token.email &&
-          request.resource.data.role in ['admin', 'reception', 'member'] && 
-          (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
-          (!('memberId' in request.resource.data) || request.resource.data.memberId is string) && 
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
-          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName', 'memberId']))
-        ||
-        (isAdmin() && 
-          request.resource.data.email is string &&
-          request.resource.data.role in ['admin', 'reception', 'member'] &&
-          (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
-          (!('memberId' in request.resource.data) || request.resource.data.memberId is string) &&
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
-          request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName', 'memberId']));
 
-      allow update: if isAdmin() || (request.auth.uid == userId && request.resource.data.keys().hasOnly(['displayName']));
+      // Allow a user to create their own user document.
+      // This is crucial for the sign-up/first-login flow where the member's role document is created.
+      allow create: if request.auth.uid == userId &&
+                       request.resource.data.email == request.auth.token.email &&
+                       request.resource.data.role in ['admin', 'reception', 'member'] && // User can be created with any of these roles
+                       (!('displayName' in request.resource.data) || request.resource.data.displayName is string) &&
+                       (!('memberId' in request.resource.data) || request.resource.data.memberId is string) &&
+                       request.resource.data.createdAt == request.time && // Ensures server timestamp is used
+                       request.resource.data.keys().hasAll(['email', 'role', 'createdAt']) &&
+                       // Allow only these specific fields to be written on create
+                       request.resource.data.keys().hasOnly(['email', 'role', 'createdAt', 'displayName', 'memberId']);
+
+      // Admins can update any user's role or displayName.
+      // Users can update their own displayName.
+      allow update: if (isAdmin() && (
+                        request.resource.data.keys().hasAny(['role', 'displayName']) &&
+                        (request.resource.data.role in ['admin', 'reception']) // Admins can only set these roles
+                      )) ||
+                     (request.auth.uid == userId && request.resource.data.keys().hasOnly(['displayName']));
+
+
       allow delete: if isAdmin();
     }
 
+    // Allow admins and reception to list users.
     match /users/{document=**} {
        allow list: if isAdmin() || isReception();
     }
 
+    // Rules for gym_config
     match /gym_config/{docId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Only admins can write
     }
 
+    // Rules for subscriptionPlans
     match /subscriptionPlans/{planId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Create, update, delete only by admin
     }
      match /subscriptionPlans/{document=**} {
-      allow list: if true;
+      allow list: if true; // Anyone can list plans
     }
 
+    // Rules for classes
     match /classes/{classId} {
-      allow read: if true;
-      allow write: if isAdmin(); 
-      allow update (path /classes/{classId}): if 
-        isMember() &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots']) &&
-        request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
-        request.resource.data.availableSlots >= 0;
+      allow read: if true; // Publicly readable
+      allow create, delete: if isAdmin(); // Admin can create/delete classes
+      // Admin can update all fields. Member can only update availableSlots by decrementing it.
+      allow update: if isAdmin() ||
+                       (isMember() &&
+                        request.resource.data.keys().hasOnly(['availableSlots']) &&
+                        request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
+                        request.resource.data.availableSlots >= 0);
     }
     match /classes/{document=**} {
-      allow list: if true;
+      allow list: if true; // Anyone can list classes
     }
 
+    // Rules for instructors
     match /instructors/{instructorId} {
-      allow read: if true;
-      allow write: if isAdmin();
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin(); // Create, update, delete only by admin
     }
      match /instructors/{document=**} {
-      allow list: if true;
+      allow list: if true; // Anyone can list instructors
     }
 
+    // Rules for hierarchyLevels
     match /hierarchyLevels/{levelId} {
       allow read: if isAdmin() || isReception();
       allow write: if isAdmin();
@@ -109,13 +121,16 @@ service cloud.firestore {
 
     // Rules for members
     match /members/{memberId} {
-      allow read: if isAdmin() || isReception() || (isMember() && getUserData(request.auth.uid).memberId == memberId);
+      // Admin/Reception can read/write. Member can read their own data (if their memberId matches).
+      allow read: if isAdmin() || isReception() || (isMember() && getUserDoc(request.auth.uid).data.memberId == memberId);
       allow create, update, delete: if isAdmin() || isReception();
     }
     match /members/{document=**} {
-      allow list: if isAdmin() || isReception() || request.query.limit <= 1;
+      // Admin/Reception can list all. Others can list if query is limited (for email lookup during login).
+      allow list: if isAdmin() || isReception() || (request.query.limit != null && request.query.limit <= 1);
     }
 
+    // Rules for payments
     match /payments/{paymentId} {
       allow read, write: if isAdmin() || isReception();
     }
@@ -123,25 +138,29 @@ service cloud.firestore {
       allow list: if isAdmin() || isReception();
     }
 
+    // Rules for checkinLogs
     match /checkinLogs/{logId} {
       allow read: if isAdmin() || isReception();
-      allow create: if true;
-      allow update, delete: if false;
+      allow create: if true; // Allow anyone (check-in terminal) to create
+      allow update, delete: if false; // Logs should be immutable
     }
     match /checkinLogs/{document=**} {
       allow list: if isAdmin() || isReception();
     }
     
+    // Rules for adminNotifications
     match /adminNotifications/{notificationId} {
       allow read: if isAdmin();
-      allow create: if true; 
-      allow update: if isAdmin() && request.resource.data.keys().hasOnly(['notifiedAdmin']); 
+      allow create: if true; // Allow check-in client to create
+      // Only admin can mark as notified, and only the 'notifiedAdmin' field can be changed.
+      allow update: if isAdmin() && request.resource.data.keys().hasOnly(['notifiedAdmin']);
       allow delete: if isAdmin();
     }
     match /adminNotifications/{document=**} {
       allow list: if isAdmin();
     }
 
+    // Rules for accountingEntries
     match /accountingEntries/{entryId} {
       allow read, write: if isAdmin();
     }
@@ -150,3 +169,5 @@ service cloud.firestore {
     }
   }
 }
+
+    
