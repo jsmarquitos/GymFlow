@@ -6,16 +6,17 @@ import type { ClassSchedule } from "@/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCaption } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Info } from "lucide-react";
+import { Edit, Trash2, MoreHorizontal, Info, ListChecks } from "lucide-react";
 import { getIconComponent } from "@/lib/icons";
 
 interface ClassesTableProps {
   classes: ClassSchedule[];
   onEdit: (classItem: ClassSchedule) => void;
   onDelete: (classId: string) => void;
+  onViewBookings: (classItem: ClassSchedule) => void;
 }
 
-export function ClassesTable({ classes, onEdit, onDelete }: ClassesTableProps) {
+export function ClassesTable({ classes, onEdit, onDelete, onViewBookings }: ClassesTableProps) {
   if (classes.length === 0) {
     return <p className="text-muted-foreground text-center py-8">No hay clases registradas.</p>;
   }
@@ -61,6 +62,9 @@ export function ClassesTable({ classes, onEdit, onDelete }: ClassesTableProps) {
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => onEdit(classItem)}>
                         <Edit className="mr-2 h-4 w-4" /> Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onViewBookings(classItem)}>
+                        <ListChecks className="mr-2 h-4 w-4" /> Ver Inscripciones
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onDelete(classItem.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
                         <Trash2 className="mr-2 h-4 w-4" /> Eliminar

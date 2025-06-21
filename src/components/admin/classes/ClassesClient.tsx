@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, PlusCircle } from "lucide-react"; // Added Loader2
 import { ClassesTable } from "./ClassesTable";
 import { ClassFormDialog } from "./ClassFormDialog";
+import { ClassBookingsDialog } from "./ClassBookingsDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +26,7 @@ export function ClassesClient() {
     classes, 
     addClass, 
     updateClass, 
-    deleteClass: deleteClassFromContext, // Renamed to avoid conflict
+    deleteClass: deleteClassFromContext,
     isLoading: isLoadingContext 
   } = useClassSchedules();
   const { toast } = useToast();
@@ -33,6 +34,7 @@ export function ClassesClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingClass, setEditingClass] = useState<ClassSchedule | null>(null);
   const [deletingClassId, setDeletingClassId] = useState<string | null>(null);
+  const [viewingBookingsFor, setViewingBookingsFor] = useState<{ id: string, name: string } | null>(null);
 
   const handleAddClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
     try {
@@ -78,6 +80,10 @@ export function ClassesClient() {
     setDeletingClassId(classId);
   };
 
+  const openBookingsDialog = (classItem: ClassSchedule) => {
+    setViewingBookingsFor({ id: classItem.id, name: classItem.name });
+  };
+
   if (isLoadingContext) {
     return (
       <div className="flex justify-center items-center p-8">
@@ -97,9 +103,10 @@ export function ClassesClient() {
       </div>
       
       <ClassesTable
-        classes={classes} // Use classes from context
+        classes={classes}
         onEdit={openFormForEdit}
         onDelete={openDeleteConfirm}
+        onViewBookings={openBookingsDialog}
       />
 
       <ClassFormDialog
@@ -107,6 +114,13 @@ export function ClassesClient() {
         onOpenChange={setIsFormOpen}
         classItem={editingClass}
         onSubmit={editingClass ? handleUpdateClass : handleAddClass}
+      />
+
+      <ClassBookingsDialog
+        isOpen={!!viewingBookingsFor}
+        onOpenChange={(isOpen) => !isOpen && setViewingBookingsFor(null)}
+        classId={viewingBookingsFor?.id || null}
+        className={viewingBookingsFor?.name || null}
       />
 
       <AlertDialog open={!!deletingClassId} onOpenChange={(isOpen) => !isOpen && setDeletingClassId(null)}>
