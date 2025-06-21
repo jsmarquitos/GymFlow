@@ -1,4 +1,3 @@
-
 'use client';
 
 import type { User as AppUserType, UserRole, UserDocument, AdminMember } from '@/types';
@@ -84,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    console.error(`[AuthContext FETCH_USER_DOC_FINAL_ERROR] Failed to find or create document for UID: ${uid}. No role will be assigned.`);
+    console.warn(`[AuthContext FETCH_USER_DOC_FINAL_WARN] Failed to find or create document for UID: ${uid}. No role will be assigned. This might happen on first login; a refresh or re-login may be required.`);
     return null;
   }, []);
 
