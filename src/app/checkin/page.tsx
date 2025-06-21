@@ -120,14 +120,14 @@ export default function CheckinPage() {
           <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} />
         ) : (
           <h1 className={cn(
-            "text-5xl font-extrabold mb-2 tracking-tight",
+            "text-4xl sm:text-5xl font-extrabold mb-2 tracking-tight",
             primaryTextColor
           )}>
             {gymName}
           </h1>
         )}
         <h2 className={cn(
-          "text-4xl font-bold",
+          "text-3xl sm:text-4xl font-bold",
           secondaryTextColor
         )}>
           Ingresá tu DNI

@@ -426,7 +426,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                           inputMode="numeric"
                           pattern="\d*"
                           placeholder="Ingresá tu DNI"
-                          className="text-5xl p-8 text-center h-auto rounded-lg shadow-inner placeholder:text-5xl text-foreground focus:placeholder:text-transparent"
+                          className="text-4xl placeholder:text-4xl sm:text-5xl sm:placeholder:text-5xl p-8 text-center h-auto rounded-lg shadow-inner text-foreground focus:placeholder:text-transparent"
                           {...field}
                           onChange={handleDniChange}
                           maxLength={8}
@@ -439,7 +439,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                 />
                 <Button
                   type="submit"
-                  className="w-full text-2xl py-6 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
+                  className="w-full text-xl sm:text-2xl py-6 rounded-lg font-bold text-primary-foreground bg-primary hover:bg-primary/90"
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? (
@@ -527,4 +527,3 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     </div>
   );
 }
-
