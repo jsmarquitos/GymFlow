@@ -84,33 +84,30 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const updateClass = useCallback(async (updatedClassData: ClassSchedule) => {
-    console.log("[ClassScheduleContext updateClass] Attempting to update class. User object:", JSON.stringify(user, null, 2));
-    console.log("[ClassScheduleContext updateClass] db initialized?", !!db);
-
     if (!db) {
       console.error("[ClassScheduleContext updateClass] Error: Firestore DB not initialized.");
       toast({ title: "Error de Sistema", description: "La base de datos no está disponible para actualizar la clase.", variant: "destructive" });
       return;
     }
-    if (!user) {
-      console.error("[ClassScheduleContext updateClass] Error: User object is null. Cannot perform admin operation.");
-      toast({ title: "Error de Autenticación", description: "No se pudo verificar tu identidad para actualizar la clase.", variant: "destructive" });
-      return;
-    }
-    if (user.role !== 'admin') {
-      console.error(`[ClassScheduleContext updateClass] Error: User role is '${user.role}', not 'admin'. Permission denied for update.`);
+    if (!user || user.role !== 'admin') {
+      console.error(`[ClassScheduleContext updateClass] Error: User role is '${user?.role || 'null'}', not 'admin'. Permission denied for update.`);
       toast({ title: "Permiso Denegado", description: "No tienes permisos de administrador para actualizar esta clase.", variant: "destructive" });
       return;
     }
-
-    console.log("[ClassScheduleContext updateClass] Client-side permissions check passed. Proceeding with Firestore update for class:", updatedClassData.id);
+    
     try {
-      const classDocRef = doc(db, CLASSES_COLLECTION, updatedClassData.id);
-      await updateDoc(classDocRef, { ...updatedClassData, bookedByMemberIds: updatedClassData.bookedByMemberIds || [] });
-      console.log("[ClassScheduleContext updateClass] Firestore update successful for class:", updatedClassData.id);
+      const { id, ...dataToUpdate } = updatedClassData;
+      const classDocRef = doc(db, CLASSES_COLLECTION, id);
+      await updateDoc(classDocRef, {
+        ...dataToUpdate,
+        bookedByMemberIds: dataToUpdate.bookedByMemberIds || [],
+      });
+      console.log("[ClassScheduleContext updateClass] Firestore update successful for class:", id);
     } catch (error) {
       console.error("[ClassScheduleContext updateClass] Error al actualizar clase en Firestore:", error);
       toast({ title: "Error de Actualización", description: "No se pudo guardar los cambios de la clase en la base de datos.", variant: "destructive" });
+      // Rethrow error so the calling function knows it failed
+      throw error;
     }
   }, [user]);
 

@@ -34,14 +34,23 @@ export function ClassesClient() {
   const [editingClass, setEditingClass] = useState<ClassSchedule | null>(null);
   const [deletingClassId, setDeletingClassId] = useState<string | null>(null);
 
-  const handleAddClass = (newClassData: Omit<ClassSchedule, 'id'>) => {
-    addClass(newClassData);
-    toast({ title: "Clase Añadida", description: `La clase "${newClassData.name}" ha sido creada.` });
+  const handleAddClass = async (newClassData: Omit<ClassSchedule, 'id'>) => {
+    try {
+      await addClass(newClassData);
+      toast({ title: "Clase Añadida", description: `La clase "${newClassData.name}" ha sido creada.` });
+    } catch (e) {
+       // Error is already toasted in the context
+    }
   };
 
-  const handleUpdateClass = (updatedClassData: ClassSchedule) => {
-    updateClass(updatedClassData);
-    toast({ title: "Clase Actualizada", description: `La clase "${updatedClassData.name}" ha sido actualizada.` });
+  const handleUpdateClass = async (updatedClassData: ClassSchedule) => {
+    try {
+      await updateClass(updatedClassData);
+      toast({ title: "Clase Actualizada", description: `La clase "${updatedClassData.name}" ha sido actualizada.` });
+    } catch(e) {
+      // Error is already toasted in the context, no need to toast again.
+      console.error("Failed to update class from client component", e);
+    }
   };
 
   const handleDeleteClass = () => {
