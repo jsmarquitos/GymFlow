@@ -29,6 +29,21 @@
         { "fieldPath": "notifiedAdmin", "order": "ASCENDING" },
         { "fieldPath": "timestamp", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "classBookings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "classDate", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "classBookings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "classId", "order": "ASCENDING" },
+        { "fieldPath": "classDate", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
