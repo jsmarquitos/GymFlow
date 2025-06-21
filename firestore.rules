@@ -1,114 +1,85 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions to safely get user data
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-    
-    function getUserRole(userId) {
-      // Safely access role, return null if not found
-      return getUserData(userId).get('role', null);
-    }
-    
-    function getUserMemberId(userId) {
-      // Safely access memberId, return null if not found
-      return getUserData(userId).get('memberId', null);
+    // Helper function to check if a user has a specific role
+    function hasRole(role) {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
     }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isActualMember() {
-      return isSignedIn() && getUserRole(request.auth.uid) == 'member';
-    }
-
-    function isAdminOrReception() {
-      let userRole = getUserRole(request.auth.uid);
-      return isSignedIn() && (userRole == 'admin' || userRole == 'reception');
-    }
-    
-    // --- Rules for collections ---
-
-    match /users/{userId} {
-      allow read, update: if isSignedIn() && request.auth.uid == userId;
-      allow create, delete: if isSignedIn() && isAdminOrReception();
-    }
-    
+    // Members can be read by anyone for check-in purposes, but only created/updated by admin/reception
     match /members/{memberId} {
-      allow read; // Allow reading member data for check-in and other functionalities
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
+      allow read: if true;
+      allow write: if hasRole('admin') || hasRole('reception');
     }
-
+    
+    // Subscription Plans can be read by anyone, but only managed by admins
     match /subscriptionPlans/{planId} {
-      allow read;
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
+      allow read: if true;
+      allow write: if hasRole('admin');
     }
     
-    match /hierarchyLevels/{levelId} {
-      allow read;
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
-    }
-
+    // Class Schedules can be read by anyone, but only managed by admins or reception
     match /classes/{classId} {
-      allow read;
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
+      allow read: if true;
+      allow write: if hasRole('admin') || hasRole('reception');
     }
 
-    match /classBookings/{bookingId} {
-      allow read: if isSignedIn();
-      
-      // Allow a member to create a booking if the data is for themselves.
-      // The business logic (available slots, double booking) is handled client-side in a transaction.
-      // A more robust solution would use a Cloud Function to prevent client-side manipulation/race conditions.
-      allow create: if isActualMember() && isBookingForSelf(request.resource.data);
-      
-      // Only the user who created the booking or an admin can delete it.
-      allow delete: if (isSignedIn() && request.auth.uid == resource.data.userId) || isAdminOrReception();
-      
-      // Bookings are immutable once created by users.
-      allow update: if false;
-    }
-    
-    function isBookingForSelf(bookingData) {
-      // Ensure the booking being created is for the currently authenticated user.
-      return bookingData.userId == request.auth.uid && bookingData.memberId == getUserMemberId(request.auth.uid);
-    }
-
-    match /payments/{paymentId} {
-      allow read;
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
-    }
-    
-    match /accountingEntries/{entryId} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrReception();
-    }
-
-    match /gym_config/{docId} {
-      allow read;
-      allow write: if isSignedIn() && isAdminOrReception();
-    }
-
+    // Instructors can be read by anyone, but only managed by admins
     match /instructors/{instructorId} {
-      allow read;
-      allow create, update, delete: if isSignedIn() && isAdminOrReception();
-    }
-
-    match /checkinLogs/{logId} {
-      allow read: if isSignedIn() && isAdminOrReception();
-      // Allow the checkin client (unauthenticated) to create logs
-      allow create: if true;
+      allow read: if true;
+      allow write: if hasRole('admin');
     }
     
+    // Hierarchy Levels can be read by anyone, but only managed by admins
+    match /hierarchyLevels/{levelId} {
+      allow read: if true;
+      allow write: if hasRole('admin');
+    }
+
+    // Payments can only be managed by admins or reception
+    match /payments/{paymentId} {
+      allow read, write: if hasRole('admin') || hasRole('reception');
+    }
+
+    // Check-in logs can be written by anyone (for the kiosk) but only read by admin/reception
+    match /checkinLogs/{logId} {
+      allow read: if hasRole('admin') || hasRole('reception');
+      allow create: if true; 
+      allow update, delete: if hasRole('admin');
+    }
+    
+    // Admin notifications can be written by anyone (kiosk) but only read/updated by admin
     match /adminNotifications/{notificationId} {
-       // Allow check-in client to create notifications
-      allow create: if true;
-      // Only admin can read and update (to mark as notified)
-      allow read, update: if isSignedIn() && getUserRole(request.auth.uid) == 'admin';
+        allow read, update: if hasRole('admin');
+        allow create: if true;
+        allow delete: if hasRole('admin');
+    }
+
+    // User documents contain roles and can only be read by the user themselves, or by an admin.
+    // Creation is handled by a backend function or special logic.
+    match /users/{userId} {
+      allow get: if request.auth.uid == userId || hasRole('admin');
+      allow list: if hasRole('admin');
+      allow create: if request.auth.uid != null; // Simplification, ideally done from backend
+      allow update: if request.auth.uid == userId || hasRole('admin');
+      allow delete: if hasRole('admin');
+    }
+
+    // Gym settings can be read by anyone but only written by an admin
+    match /gym_config/{docId} {
+      allow read: if true;
+      allow write: if hasRole('admin');
+    }
+    
+    // Accounting entries can only be accessed by admin
+    match /accountingEntries/{entryId} {
+        allow read, write: if hasRole('admin');
+    }
+    
+    match /classBookings/{bookingId} {
+      allow create: if request.auth.uid != null && request.resource.data.userId == request.auth.uid;
+      allow read, delete: if hasRole('admin') || hasRole('reception') || request.resource.data.userId == request.auth.uid;
     }
   }
 }
