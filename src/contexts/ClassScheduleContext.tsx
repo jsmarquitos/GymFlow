@@ -1,10 +1,11 @@
+
 "use client";
 
 import type { ClassSchedule, ClassBooking } from "@/types"; // Import ClassBooking
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db, serverTimestamp } from '@/lib/firebaseConfig'; // Import serverTimestamp
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Added onSnapshot, runTransaction, arrayUnion
+import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Added onSnapshot, runTransaction, arrayUnion
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
