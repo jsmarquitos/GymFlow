@@ -35,7 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const fetchUserDocument = useCallback(async (uid: string): Promise<UserDocument | null> => {
+  const fetchUserDocument = useCallback(async (firebaseUser: FirebaseUser): Promise<UserDocument | null> => {
+    const uid = firebaseUser.uid;
     if (!db) {
       console.error("[AuthContext FETCH_USER_DOC_ERROR] Firestore 'db' is not initialized! Cannot fetch user document.");
       return null;
@@ -62,23 +63,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // If loop finishes, doc was not found. Now check for admin bootstrap case.
-    console.error(`[AuthContext FETCH_USER_DOC_ERROR] User document not found for UID: ${uid} after all retries. Checking for admin bootstrap...`);
+    console.warn(`[AuthContext FETCH_USER_DOC_WARN] User document not found for UID: ${uid} after all retries. Checking for admin bootstrap...`);
     
-    const currentAuthUser = auth.currentUser;
-    if (currentAuthUser && currentAuthUser.email === 'admin@gymflow.com' && currentAuthUser.uid === uid) {
-        console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user ${currentAuthUser.email} document not found, attempting to create it.`);
+    // Use the passed firebaseUser object directly, which is more reliable
+    if (firebaseUser.email === 'admin@gymflow.com') {
+        console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user ${firebaseUser.email} document not found, attempting to create it.`);
         try {
             const adminDoc: UserDocument = {
-                email: currentAuthUser.email,
+                email: firebaseUser.email,
                 role: 'admin',
-                displayName: currentAuthUser.displayName || currentAuthUser.email?.split('@')[0] || 'Admin',
+                displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Admin',
                 createdAt: serverTimestamp()
             };
             await setDoc(userDocRef, adminDoc);
-            console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user document for ${currentAuthUser.email} created successfully during bootstrap.`);
+            console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user document for ${firebaseUser.email} created successfully during bootstrap.`);
             return adminDoc;
         } catch (setDocError: any) {
-            console.error(`[AuthContext FETCH_USER_DOC_ERROR] Failed to create admin user document for ${currentAuthUser.email} during bootstrap: Code: ${setDocError.code}, Message: ${setDocError.message}`, setDocError);
+            console.error(`[AuthContext FETCH_USER_DOC_ERROR] Failed to create admin user document for ${firebaseUser.email} during bootstrap: Code: ${setDocError.code}, Message: ${setDocError.message}`, setDocError);
             return null;
         }
     }
@@ -97,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (firebaseUser) {
         console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Firebase user detected: ${firebaseUser.uid}, Email: ${firebaseUser.email}`);
-        const userDoc = await fetchUserDocument(firebaseUser.uid);
+        const userDoc = await fetchUserDocument(firebaseUser);
         console.log(`[AuthContext ON_AUTH_STATE_CHANGED] Document fetched for ${firebaseUser.uid}:`, userDoc);
 
         appUserToSet = {
