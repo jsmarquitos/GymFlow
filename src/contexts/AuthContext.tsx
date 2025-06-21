@@ -11,7 +11,7 @@ import {
   createUserWithEmailAndPassword,
   type User as FirebaseUser
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, limit, addDoc } from 'firebase/firestore';
 
 const USERS_COLLECTION = 'users';
 const MEMBERS_COLLECTION = 'members'; // For gym members
@@ -21,7 +21,7 @@ interface AuthContextType {
   login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   isLoading: boolean;
-  createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string) => Promise<{ success: boolean; message?: string; userId?: string }>;
+  createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string) => Promise<{ success: boolean; message?: string; userId?: string }>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -242,7 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const createNewUserWithRole = useCallback(
-    async (email: string, password_plain: string, role: UserRole, displayName?: string): Promise<{ success: boolean; message?: string; userId?: string }> => {
+    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string }> => {
       if (!db) {
         console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
         return { success: false, message: "Error: Firestore no está inicializado." };
@@ -259,8 +259,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: role,
           displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
           createdAt: serverTimestamp()
-          // memberId is not set here, as this function is for admin/reception creation
         };
+        
+        if (role === 'member' && memberId) {
+          userDocData.memberId = memberId;
+        }
         
         console.log(`[AuthContext CREATE_USER_PRE_FIRESTORE_WRITE_CHECK] 
           Attempting to write to path: /${USERS_COLLECTION}/${newFirebaseUser.uid}

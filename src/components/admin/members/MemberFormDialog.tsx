@@ -31,7 +31,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
         .regex(/^\d+$/, "El DNI solo debe contener números.")
         .length(8, "El DNI debe tener exactamente 8 dígitos."),
   phone: z.string().max(30, "El teléfono no puede exceder los 30 caracteres.").optional().or(z.literal('')),
-  email: z.string().email({ message: "Formato de email inválido." }).optional().or(z.literal('')), // Made optional
+  email: z.string().email({ message: "Formato de email inválido." }).min(1, "El email es requerido para crear la cuenta de usuario del miembro."),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
@@ -285,6 +285,9 @@ export function MemberFormDialog({
                       <FormControl>
                         <Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} />
                       </FormControl>
+                      <FormDescription>
+                        El DNI se usará como contraseña inicial para que el miembro inicie sesión.
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -307,10 +310,13 @@ export function MemberFormDialog({
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico (Opcional, único si se provee)</FormLabel>
+                      <FormLabel>Correo Electrónico (único)</FormLabel>
                       <FormControl>
                         <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
                       </FormControl>
+                       <FormDescription>
+                        Necesario para crear la cuenta de usuario y que el miembro pueda iniciar sesión.
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

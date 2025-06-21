@@ -12,6 +12,7 @@ import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog"; 
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useMembers } from "@/hooks/useMembers"; 
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useGymSettings } from "@/hooks/useGymSettings";
 import {
@@ -33,25 +34,61 @@ export function MembersClient() {
   const { hierarchyLevels, isLoading: isLoadingHierarchies, getHierarchyLevelById } = useHierarchyLevels();
   const { plans: availablePlans, isLoading: isLoadingPlans, getPlanById } = useSubscriptionPlans();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings();
+  const { createNewUserWithRole } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [paymentPromptMember, setPaymentPromptMember] = useState<AdminMember | null>(null);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false); // State for import dialog
 
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
+    // 1. Add Member to Firestore 'members' collection
     const addedMember = await addMember(memberData);
-    if (addedMember) {
-      toast({ title: "Miembro Añadido", description: `El miembro "${memberData.name}" ha sido creado.` });
-      if (!addedMember.primaryMemberId) {
-        setPaymentPromptMember(addedMember);
-      }
+
+    if (!addedMember) {
+      // Error is handled and toasted in the context, but we stop here.
+      return;
+    }
+
+    toast({
+        title: "Miembro Registrado",
+        description: `El documento del miembro "${memberData.name}" ha sido creado.`,
+    });
+
+    // 2. Create Firebase Auth user and Firestore 'users' document
+    if (addedMember.email && addedMember.dni) {
+        const authResult = await createNewUserWithRole(
+            addedMember.email,
+            addedMember.dni, // Using DNI as initial password
+            'member',
+            addedMember.name,
+            addedMember.id // Pass the new member's ID
+        );
+
+        if (authResult.success) {
+            toast({
+                title: "Cuenta de Usuario Creada",
+                description: `Se ha creado una cuenta de acceso para ${addedMember.email}.`,
+                variant: "default",
+            });
+        } else {
+            // Auth creation failed. Inform the admin.
+            toast({
+                title: "Error al Crear Cuenta de Usuario",
+                description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
+                variant: "destructive",
+                duration: 10000,
+            });
+        }
     } else {
-      // Error already handled by addMember and possibly toasted by it if specific
-      // toast({ title: "Error", description: "No se pudo añadir el miembro.", variant: "destructive" });
+        // This case should be rare now that email is required.
+        toast({
+            title: "Cuenta de Usuario No Creada",
+            description: "No se pudo crear la cuenta de acceso porque falta el email o DNI.",
+            variant: "destructive",
+        });
     }
   };
 
@@ -90,17 +127,6 @@ export function MembersClient() {
     );
   }, [members, searchTerm]);
 
-  const handlePaymentPromptConfirm = () => {
-    if (paymentPromptMember) {
-      router.push(`/admin/payments?newPaymentForMemberId=${paymentPromptMember.id}&newPaymentForMemberName=${encodeURIComponent(paymentPromptMember.name)}`);
-    }
-    setPaymentPromptMember(null);
-  };
-
-  const handlePaymentPromptCancel = () => {
-    setPaymentPromptMember(null);
-  };
-
   const validateMemberData = (data: any, rowIndex: number): { validData: Omit<AdminMember, 'id'> | null; error: string | null } => {
     // Basic validation matching MemberFormDialog (could be more extensive)
     if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido o demasiado corto.` };
@@ -110,7 +136,7 @@ export function MembersClient() {
     if (!data.status || !["Activo", "Inactivo", "Suspendido"].includes(data.status)) return { validData: null, error: `Fila ${rowIndex + 2}: Estado inválido.` };
     
     if (getMemberByDni(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI ${data.dni} ya existe en el sistema.` };
-    if (members.some(m => m.email.toLowerCase() === String(data.email).toLowerCase())) return { validData: null, error: `Fila ${rowIndex + 2}: Email ${data.email} ya existe en el sistema.`};
+    if (members.some(m => m.email && m.email.toLowerCase() === String(data.email).toLowerCase())) return { validData: null, error: `Fila ${rowIndex + 2}: Email ${data.email} ya existe en el sistema.`};
 
     const subscriptionPlanId = data.subscriptionPlanId ? String(data.subscriptionPlanId).trim() : null;
     const primaryMemberDni = data.primaryMemberId ? String(data.primaryMemberId).trim() : null;
@@ -286,24 +312,6 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
-      {paymentPromptMember && (
-        <AlertDialog open={!!paymentPromptMember} onOpenChange={(isOpen) => !isOpen && setPaymentPromptMember(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Registrar Pago</AlertDialogTitle>
-              <AlertDialogDescription>
-                ¿Desea registrar un pago ahora para el miembro "{paymentPromptMember.name}"?
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={handlePaymentPromptCancel}>No, Más Tarde</AlertDialogCancel>
-              <AlertDialogAction onClick={handlePaymentPromptConfirm}>
-                Sí, Registrar Pago
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </div>
   );
 }
