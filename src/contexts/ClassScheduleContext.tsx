@@ -26,9 +26,15 @@ const CLASS_BOOKINGS_COLLECTION = 'classBookings';
 
 export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSchedule[]>([]);
+  const classesRef = useRef(classes); // Create a ref to hold the latest classes state
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth(); // user role check can be done here or in component
   const hasSeeded = useRef(false); // Ref to prevent re-seeding
+
+  // Keep the ref in sync with the state
+  useEffect(() => {
+    classesRef.current = classes;
+  }, [classes]);
 
   useEffect(() => {
     setIsLoading(true);
@@ -131,8 +137,9 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       return false;
     }
     
-    // Pre-transaction check for better UX. The transaction itself also validates this to prevent race conditions.
-    if (classToBook.bookedByMemberIds?.includes(user.memberId)) {
+    // Use the ref to get the most up-to-date class list for the pre-check
+    const currentClassFromState = classesRef.current.find(c => c.id === classId);
+    if (currentClassFromState && currentClassFromState.bookedByMemberIds?.includes(user.memberId)) {
       toast({
         title: "Reserva Duplicada",
         description: "Ya te encuentras registrado en esta clase.",
