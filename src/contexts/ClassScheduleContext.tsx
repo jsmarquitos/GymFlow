@@ -73,8 +73,8 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   }, []); // Empty dependency array is correct for a one-time listener setup
 
   const addClass = useCallback(async (newClassData: Omit<ClassSchedule, 'id'>) => {
-    if (!db || !user || user.role !== 'admin') {
-      console.error("[ClassScheduleContext addClass] Firestore no inicializado o sin permisos de admin."); return;
+    if (!db || !user || (user.role !== 'admin' && user.role !== 'reception')) {
+      console.error("[ClassScheduleContext addClass] Firestore no inicializado o sin permisos de admin/recepción."); return;
     }
     try {
       await addDoc(collection(db, CLASSES_COLLECTION), { ...newClassData, bookedByMemberIds: newClassData.bookedByMemberIds || [] });
@@ -89,10 +89,10 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       toast({ title: "Error de Sistema", description: "La base de datos no está disponible para actualizar la clase.", variant: "destructive" });
       return;
     }
-    if (!user || user.role !== 'admin') {
-      console.error(`[ClassScheduleContext updateClass] Error: User role is '${user?.role || 'null'}', not 'admin'. Permission denied for update.`);
-      toast({ title: "Permiso Denegado", description: "No tienes permisos de administrador para actualizar esta clase.", variant: "destructive" });
-      return;
+    if (!user || (user.role !== 'admin' && user.role !== 'reception')) {
+      console.error(`[ClassScheduleContext updateClass] Error: User role is '${user?.role || 'null'}', not 'admin' or 'reception'. Permission denied for update.`);
+      toast({ title: "Permiso Denegado", description: "No tienes permisos para actualizar esta clase.", variant: "destructive" });
+      throw new Error("Permission denied for updateClass.");
     }
     
     try {
@@ -112,8 +112,8 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const deleteClass = useCallback(async (classId: string) => {
-    if (!db || !user || user.role !== 'admin') {
-      console.error("[ClassScheduleContext deleteClass] Firestore no inicializado o sin permisos de admin."); return;
+    if (!db || !user || (user.role !== 'admin' && user.role !== 'reception')) {
+      console.error("[ClassScheduleContext deleteClass] Firestore no inicializado o sin permisos de admin/recepción."); return;
     }
     try {
       const classDocRef = doc(db, CLASSES_COLLECTION, classId);
