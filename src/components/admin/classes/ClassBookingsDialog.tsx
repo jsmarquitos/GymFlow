@@ -10,12 +10,8 @@ import { Loader2, User, Calendar, Group } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent } from '@/components/ui/card';
-
-// Extended type for client-side use
-interface ClassBookingWithDate extends Omit<ClassBooking, 'bookingTime'> {
-  id: string;
-  bookingTime: Date;
-}
+import { format, parse } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface ClassBookingsDialogProps {
   isOpen: boolean;
@@ -25,7 +21,7 @@ interface ClassBookingsDialogProps {
 }
 
 export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }: ClassBookingsDialogProps) {
-  const [bookings, setBookings] = useState<ClassBookingWithDate[]>([]);
+  const [bookings, setBookings] = useState<ClassBooking[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
@@ -41,13 +37,16 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
           const bookingsQuery = query(
             collection(db, 'classBookings'),
             where('classId', '==', classId),
+            orderBy('classDate', 'desc'),
             orderBy('bookingTime', 'desc')
           );
           const querySnapshot = await getDocs(bookingsQuery);
           const fetchedBookings = querySnapshot.docs.map(doc => {
-            const data = doc.data() as ClassBooking;
-            const bookingTime = (data.bookingTime as Timestamp).toDate();
-            return { ...data, id: doc.id, bookingTime };
+            const data = doc.data();
+            return { 
+              id: doc.id,
+               ...data
+            } as ClassBooking;
           });
           setBookings(fetchedBookings);
         } catch (error) {
@@ -57,18 +56,18 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
       };
       fetchBookings();
     } else {
-      setBookings([]); // Clear bookings when dialog is closed or no classId
+      setBookings([]); 
     }
   }, [isOpen, classId]);
 
   const groupedBookings = bookings.reduce((acc, booking) => {
-    const dateKey = booking.bookingTime.toISOString().split('T')[0]; // YYYY-MM-DD
+    const dateKey = booking.classDate; // YYYY-MM-DD
     if (!acc[dateKey]) {
       acc[dateKey] = [];
     }
     acc[dateKey].push(booking);
     return acc;
-  }, {} as Record<string, ClassBookingWithDate[]>);
+  }, {} as Record<string, ClassBooking[]>);
 
   const sortedDateKeys = Object.keys(groupedBookings).sort((a, b) => b.localeCompare(a));
 
@@ -78,7 +77,7 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
         <DialogHeader>
           <DialogTitle>Inscripciones para: {className}</DialogTitle>
           <DialogDescription>
-            Lista de miembros inscritos en esta clase, agrupados por la fecha en que se realizó la reserva.
+            Lista de miembros inscritos, agrupados por fecha de la clase.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="h-[60vh] pr-4">
@@ -93,17 +92,18 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
                 <div key={dateKey}>
                   <h3 className="text-lg font-semibold my-2 flex items-center">
                     <Calendar className="mr-2 h-5 w-5 text-primary" />
-                    Reservas del {new Date(dateKey + 'T00:00:00').toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    Clase del: {format(parse(dateKey, 'yyyy-MM-dd', new Date()), "EEEE, dd 'de' MMMM 'de' yyyy", { locale: es })}
                   </h3>
                   <Card>
                     <CardContent className="p-3">
+                       <p className="text-sm text-muted-foreground mb-2">Total inscritos: {groupedBookings[dateKey].length}</p>
                       <ul className="space-y-2">
                         {groupedBookings[dateKey].map(booking => (
                           <li key={booking.id} className="flex items-center text-sm p-2 bg-muted/50 rounded-md">
                             <User className="mr-2 h-4 w-4 text-muted-foreground" />
                             <span className="font-medium">{booking.memberName || 'Nombre Desconocido'}</span>
                             <span className="text-xs text-muted-foreground ml-auto">
-                              Reservado a las {booking.bookingTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                              Reservado a las {(booking.bookingTime as Timestamp)?.toDate().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) || 'N/A'}
                             </span>
                           </li>
                         ))}

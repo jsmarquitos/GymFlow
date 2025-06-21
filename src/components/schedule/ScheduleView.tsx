@@ -5,7 +5,6 @@ import { ClassCard } from "./ClassCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useMemo } from "react"; 
-import type { ClassSchedule } from "@/types";
 import { useClassSchedules } from "@/hooks/useClassSchedules";
 import { Loader2, Search } from "lucide-react";
 
@@ -21,18 +20,12 @@ const dayOptions = [
 ];
 
 export function ScheduleView() {
-  const { classes: classesFromContext, isLoading: isLoadingContext, updateClassSlots } = useClassSchedules();
+  const { classes: classesFromContext, isLoading: isLoadingContext } = useClassSchedules();
   
   const [searchTerm, setSearchTerm] = useState("");
   const [filterDay, setFilterDay] = useState("all"); 
   const [filterTime, setFilterTime] = useState("all"); 
   
-  // Renamed to avoid conflict with classId in map, and pass whole class object
-  const handleBookClassAttempt = async (classIdToBook: string, classObject: ClassSchedule): Promise<boolean> => {
-    // updateClassSlots from context now expects the class object too
-    return await updateClassSlots(classIdToBook, classObject);
-  };
-
   const filteredClasses = useMemo(() => {
     return classesFromContext.filter(cls => {
       const nameMatch = cls.name.toLowerCase().includes(searchTerm.toLowerCase());
@@ -112,7 +105,6 @@ export function ScheduleView() {
             <ClassCard 
               key={classInfo.id} 
               classInfo={classInfo} 
-              onBookClass={handleBookClassAttempt} 
             />
           ))}
         </div>

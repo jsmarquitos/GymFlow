@@ -32,7 +32,7 @@ export function ClassesTable({ classes, onEdit, onDelete, onViewBookings }: Clas
             <TableHead>Instructor</TableHead>
             <TableHead>Horario</TableHead>
             <TableHead>Duración</TableHead>
-            <TableHead className="text-center">Cupos (Disp/Total)</TableHead>
+            <TableHead className="text-center">Capacidad Total</TableHead>
             <TableHead className="text-right w-[100px]">Acciones</TableHead>
           </TableRow>
         </TableHeader>
@@ -50,7 +50,7 @@ export function ClassesTable({ classes, onEdit, onDelete, onViewBookings }: Clas
                 <TableCell>{classItem.instructor}</TableCell>
                 <TableCell>{classItem.time}</TableCell>
                 <TableCell>{classItem.duration}</TableCell>
-                <TableCell className="text-center">{`${classItem.availableSlots}/${classItem.totalSlots}`}</TableCell>
+                <TableCell className="text-center">{classItem.totalSlots}</TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>

@@ -8,12 +8,10 @@ export interface ClassSchedule {
   instructor: string; 
   time: string; 
   duration: string; 
-  availableSlots: number;
   totalSlots: number;
   description: string;
   iconName?: string; 
   imageUrl?: string;
-  bookedByMemberIds?: string[]; // Opcional: Lista de memberIds que han reservado
 }
 
 export interface NavItemConfig {
@@ -191,6 +189,7 @@ export interface UserDocument {
 export interface ClassBooking {
   id?: string; // Firestore document ID
   classId: string;
+  classDate: string; // YYYY-MM-DD format
   className: string; // For easier display if needed
   userId: string; // Firebase Auth UID of the member
   memberId: string; // GymFlow Member ID 

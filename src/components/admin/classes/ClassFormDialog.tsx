@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useEffect, useMemo } from "react"; // Added React and useMemo
+import React, { useEffect, useMemo } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,15 +19,10 @@ const classFormSchema = z.object({
   instructor: z.string().min(3, "El instructor debe tener al menos 3 caracteres.").max(100),
   time: z.string().min(5, "El horario es requerido.").max(100),
   duration: z.string().min(3, "La duración es requerida.").max(50),
-  availableSlots: z.coerce.number().int().min(0, "Los cupos disponibles no pueden ser negativos."),
   totalSlots: z.coerce.number().int().min(0, "Los cupos totales no pueden ser negativos."),
   description: z.string().max(500, "La descripción no puede exceder los 500 caracteres.").optional(),
   iconName: z.string().optional(),
   imageUrl: z.string().url("Debe ser una URL válida.").optional().or(z.literal('')),
-  // imageHint: z.string().max(50, "La pista no puede exceder 50 caracteres.").optional(), // Removed AI hint
-}).refine(data => data.availableSlots <= data.totalSlots, {
-  message: "Los cupos disponibles no pueden exceder los cupos totales.",
-  path: ["availableSlots"], 
 });
 
 type ClassFormValues = z.infer<typeof classFormSchema>;
@@ -40,8 +35,8 @@ interface ClassFormDialogProps {
 }
 
 export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: ClassFormDialogProps) {
-  const initialIconName = useMemo(() => iconOptions[0]?.value || "", []); // Memoize initial icon
-  const initialTotalSlots = 10; // Constant
+  const initialIconName = useMemo(() => iconOptions[0]?.value || "", []);
+  const initialTotalSlots = 10;
 
   const form = useForm<ClassFormValues>({
     resolver: zodResolver(classFormSchema),
@@ -50,12 +45,10 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
       instructor: "",
       time: "",
       duration: "",
-      availableSlots: 0,
       totalSlots: initialTotalSlots,
       description: "",
       iconName: initialIconName,
       imageUrl: "",
-      // imageHint: "", // Removed AI hint
     },
   });
 
@@ -67,12 +60,10 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
           instructor: classItem.instructor,
           time: classItem.time,
           duration: classItem.duration,
-          availableSlots: classItem.availableSlots,
           totalSlots: classItem.totalSlots,
           description: classItem.description || "",
           iconName: classItem.iconName || initialIconName,
           imageUrl: classItem.imageUrl || "",
-          // imageHint: classItem.imageHint || "", // Removed AI hint
         });
       } else {
         form.reset({
@@ -80,16 +71,14 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
           instructor: "",
           time: "",
           duration: "",
-          availableSlots: 0,
           totalSlots: initialTotalSlots, 
           description: "",
           iconName: initialIconName,
           imageUrl: "",
-          // imageHint: "", // Removed AI hint
         });
       }
     }
-  }, [classItem, isOpen, form.reset, initialIconName]); // Use form.reset and memoized initialIconName
+  }, [classItem, isOpen, form, initialIconName, initialTotalSlots]);
 
   const handleSubmit: SubmitHandler<ClassFormValues> = (data) => {
     if (classItem) {
@@ -157,30 +146,17 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                 )}
               />
             </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="availableSlots"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Cupos Disponibles</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="totalSlots"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Cupos Totales</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+             <FormField
+              control={form.control}
+              name="totalSlots"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Capacidad Total (Cupos)</FormLabel>
+                  <FormControl><Input type="number" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="description"
@@ -227,20 +203,6 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                 </FormItem>
               )}
             />
-            {/* Removed imageHint field 
-             <FormField
-              control={form.control}
-              name="imageHint"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Pista para IA de Imagen (Opcional)</FormLabel>
-                  <FormControl><Input placeholder="Ej: clase yoga amanecer" {...field} /></FormControl>
-                  <FormDescription>Palabras clave para la imagen (máx. 2 palabras).</FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            */}
             <DialogFooter>
                <DialogClose asChild>
                 <Button type="button" variant="outline">Cancelar</Button>
