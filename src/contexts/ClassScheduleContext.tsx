@@ -1,11 +1,10 @@
-
 "use client";
 
 import type { ClassSchedule, ClassBooking } from "@/types"; // Import ClassBooking
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db, serverTimestamp } from '@/lib/firebaseConfig'; // Import serverTimestamp
-import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Added onSnapshot, runTransaction, arrayUnion
+import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Removed unused limit import
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -28,6 +27,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
   const [classes, setClasses] = useState<ClassSchedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user } = useAuth(); // user role check can be done here or in component
+  const hasSeeded = useRef(false); // Ref to prevent re-seeding
 
   useEffect(() => {
     setIsLoading(true);
@@ -41,26 +41,27 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     const classesCollectionRef = collection(db, CLASSES_COLLECTION);
     
     const unsubscribe = onSnapshot(query(classesCollectionRef), async (snapshot) => {
-      if (snapshot.empty && MOCK_CLASS_SCHEDULES.length > 0) {
-        if (classes.length === 0) { 
-            console.log('[ClassScheduleContext] Colección de clases vacía, poblando con datos mock...');
-            const batch = writeBatch(db);
-            MOCK_CLASS_SCHEDULES.forEach(cs => {
-              const docRef = doc(db, CLASSES_COLLECTION, cs.id || uuidv4());
-              batch.set(docRef, cs);
-            });
-            try {
-                await batch.commit();
-            } catch (seedError) {
-                console.error("Error al sembrar clases mock:", seedError);
-                setClasses(MOCK_CLASS_SCHEDULES);
-            }
+      if (snapshot.empty && MOCK_CLASS_SCHEDULES.length > 0 && !hasSeeded.current) {
+        hasSeeded.current = true; // Set flag immediately to prevent race conditions
+        console.log('[ClassScheduleContext] Colección de clases vacía, poblando con datos mock...');
+        const batch = writeBatch(db);
+        MOCK_CLASS_SCHEDULES.forEach(cs => {
+          const docRef = doc(db, CLASSES_COLLECTION, cs.id || uuidv4());
+          batch.set(docRef, cs);
+        });
+        try {
+            await batch.commit();
+            // The listener will be re-triggered by the commit, so no need to set state here.
+        } catch (seedError) {
+            console.error("Error al sembrar clases mock:", seedError);
+            setClasses(MOCK_CLASS_SCHEDULES); // Fallback on seed error
+            setIsLoading(false);
         }
       } else {
         const fetchedClasses = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClassSchedule));
         setClasses(fetchedClasses);
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }, (error) => {
       console.error("Error al obtener clases de Firestore (onSnapshot):", error);
       setClasses(MOCK_CLASS_SCHEDULES);
@@ -68,7 +69,7 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, []);
+  }, []); // Empty dependency array is correct for a one-time listener setup
 
   const addClass = useCallback(async (newClassData: Omit<ClassSchedule, 'id'>) => {
     if (!db || !user || user.role !== 'admin') {
