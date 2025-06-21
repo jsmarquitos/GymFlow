@@ -35,52 +35,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const fetchUserDocument = useCallback(async (uid: string, retries = 3, delay = 600): Promise<UserDocument | null> => {
+  const fetchUserDocument = useCallback(async (uid: string): Promise<UserDocument | null> => {
     if (!db) {
       console.error("[AuthContext FETCH_USER_DOC_ERROR] Firestore 'db' is not initialized! Cannot fetch user document.");
       return null;
     }
-    console.log(`[AuthContext FETCH_USER_DOC_ATTEMPT] Attempting to fetch document for UID: ${uid}, Retries left: ${retries}`);
-    try {
-      const userDocRef = doc(db, USERS_COLLECTION, uid);
-      const userDocSnap = await getDoc(userDocRef);
+    const userDocRef = doc(db, USERS_COLLECTION, uid);
 
-      if (userDocSnap.exists()) {
-        const userData = userDocSnap.data() as UserDocument;
-        console.log(`[AuthContext FETCH_USER_DOC_SUCCESS] UID: ${uid}, Role: ${userData.role}, Name: ${userData.displayName}`);
-        return userData;
-      } else {
-        console.warn(`[AuthContext FETCH_USER_DOC_WARN] User document not found for UID: ${uid}. Retries left: ${retries}`);
-        if (retries > 0) {
-          await new Promise(resolve => setTimeout(resolve, delay));
-          return fetchUserDocument(uid, retries - 1, delay * 1.5);
-        } else {
-          const currentAuthUser = auth.currentUser;
-          if (currentAuthUser && currentAuthUser.email === 'admin@gymflow.com' && currentAuthUser.uid === uid) {
-              console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user ${currentAuthUser.email} document not found after retries, attempting to create it.`);
-              try {
-                  const adminDoc: UserDocument = {
-                      email: currentAuthUser.email,
-                      role: 'admin',
-                      displayName: currentAuthUser.displayName || currentAuthUser.email?.split('@')[0] || 'Admin',
-                      createdAt: serverTimestamp()
-                  };
-                  await setDoc(userDocRef, adminDoc);
-                  console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user document for ${currentAuthUser.email} created successfully during bootstrap.`);
-                  return adminDoc;
-              } catch (setDocError: any) {
-                  console.error(`[AuthContext FETCH_USER_DOC_ERROR] Failed to create admin user document for ${currentAuthUser.email} during bootstrap: Code: ${setDocError.code}, Message: ${setDocError.message}`, setDocError);
-                  return null;
-              }
-          }
-          console.error(`[AuthContext FETCH_USER_DOC_ERROR] User document not found for UID: ${uid} after all retries. No role assigned.`);
-          return null;
+    // Loop-based retry mechanism to solve race condition on user creation
+    for (let i = 0; i < 5; i++) {
+      try {
+        const userDocSnap = await getDoc(userDocRef);
+        if (userDocSnap.exists()) {
+          console.log(`[AuthContext FETCH_USER_DOC_SUCCESS] Found doc for UID: ${uid} on attempt ${i + 1}`);
+          return userDocSnap.data() as UserDocument;
         }
+        // If doc doesn't exist, wait and retry
+        const delay = 750 * Math.pow(1.5, i); // Exponential backoff
+        console.warn(`[AuthContext FETCH_USER_DOC_WARN] Doc not found for UID: ${uid} on attempt ${i + 1}. Retrying in ${Math.round(delay)}ms...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      } catch (error: any) {
+        console.error(`[AuthContext FETCH_USER_DOC_ERROR] Error during getDoc attempt ${i + 1} for UID ${uid}:`, error);
+        // Add a small delay here before retrying on error as well
+        await new Promise(resolve => setTimeout(resolve, 500));
       }
-    } catch (error: any) {
-      console.error(`[AuthContext FETCH_USER_DOC_ERROR] Error fetching user document from Firestore for UID ${uid}: Code: ${error.code}, Message: ${error.message}`, error);
-      return null;
     }
+
+    // If loop finishes, doc was not found. Now check for admin bootstrap case.
+    console.error(`[AuthContext FETCH_USER_DOC_ERROR] User document not found for UID: ${uid} after all retries. Checking for admin bootstrap...`);
+    
+    const currentAuthUser = auth.currentUser;
+    if (currentAuthUser && currentAuthUser.email === 'admin@gymflow.com' && currentAuthUser.uid === uid) {
+        console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user ${currentAuthUser.email} document not found, attempting to create it.`);
+        try {
+            const adminDoc: UserDocument = {
+                email: currentAuthUser.email,
+                role: 'admin',
+                displayName: currentAuthUser.displayName || currentAuthUser.email?.split('@')[0] || 'Admin',
+                createdAt: serverTimestamp()
+            };
+            await setDoc(userDocRef, adminDoc);
+            console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user document for ${currentAuthUser.email} created successfully during bootstrap.`);
+            return adminDoc;
+        } catch (setDocError: any) {
+            console.error(`[AuthContext FETCH_USER_DOC_ERROR] Failed to create admin user document for ${currentAuthUser.email} during bootstrap: Code: ${setDocError.code}, Message: ${setDocError.message}`, setDocError);
+            return null;
+        }
+    }
+
+    console.error(`[AuthContext FETCH_USER_DOC_FINAL_ERROR] Failed to find or create document for UID: ${uid}. No role will be assigned.`);
+    return null;
   }, []);
 
 
