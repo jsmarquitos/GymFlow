@@ -56,7 +56,7 @@ export function BookingDateSelectionDialog({ isOpen, onOpenChange, classInfo }: 
   const [isBooking, setIsBooking] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const { user } = useAuth();
-  const { getBookingCountForClassDate, bookClassForDate, isMemberBookedForClassDate } = useClassSchedules();
+  const { getBookingCountForClassDate, bookClassForDate, isMemberBookedForClassDate, isLoading: isLoadingBookings } = useClassSchedules();
 
   const upcomingDates = useMemo(() => getUpcomingClassDates(classInfo.time, 5), [classInfo.time]);
   
@@ -98,7 +98,12 @@ export function BookingDateSelectionDialog({ isOpen, onOpenChange, classInfo }: 
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-4">
-            {upcomingDates.map(date => {
+            {isLoadingBookings ? (
+              <div className="flex items-center justify-center p-4">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <p className="ml-2 text-muted-foreground">Cargando disponibilidad...</p>
+              </div>
+            ) : upcomingDates.map(date => {
               const dateString = format(date, 'yyyy-MM-dd');
               const bookingCount = getBookingCountForClassDate(classInfo.id, dateString);
               const availableSlots = classInfo.totalSlots - bookingCount;
@@ -137,7 +142,7 @@ export function BookingDateSelectionDialog({ isOpen, onOpenChange, classInfo }: 
           </div>
           <DialogFooter>
             <DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose>
-            <Button onClick={handleConfirmBooking} disabled={!selectedDate || isBooking}>
+            <Button onClick={handleConfirmBooking} disabled={!selectedDate || isBooking || isLoadingBookings}>
               {isBooking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CalendarPlus className="mr-2 h-4 w-4" />}
               Confirmar Reserva
             </Button>
