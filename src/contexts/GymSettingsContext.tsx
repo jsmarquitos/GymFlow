@@ -3,7 +3,7 @@
 
 import type { GymSettings } from '@/types';
 import { MOCK_GYM_SETTINGS } from '@/lib/constants';
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig'; 
 import { doc, setDoc, onSnapshot } from 'firebase/firestore'; 
 
@@ -21,6 +21,7 @@ const FIRESTORE_DOC_ID = 'main_settings';
 export function GymSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<GymSettings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -40,13 +41,16 @@ export function GymSettingsProvider({ children }: { children: ReactNode }) {
         if (docSnap.exists()) {
           setSettings(docSnap.data() as GymSettings);
         } else {
-          console.log('No se encontró configuración en Firestore, inicializando con MOCK_GYM_SETTINGS.');
-          try {
-            await setDoc(settingsDocRef, MOCK_GYM_SETTINGS);
-            // setSettings(MOCK_GYM_SETTINGS); // Listener will pick this up
-          } catch (seedError) {
-            console.error("Error al sembrar configuración inicial:", seedError);
-            setSettings(MOCK_GYM_SETTINGS); // Fallback to mock on seed error
+          if (!hasSeeded.current) {
+            hasSeeded.current = true;
+            console.log('No se encontró configuración en Firestore, inicializando con MOCK_GYM_SETTINGS.');
+            try {
+              await setDoc(settingsDocRef, MOCK_GYM_SETTINGS);
+              // Listener will pick this up
+            } catch (seedError) {
+              console.error("Error al sembrar configuración inicial:", seedError);
+              setSettings(MOCK_GYM_SETTINGS); // Fallback to mock on seed error
+            }
           }
         }
         setIsLoading(false); // Set loading false after first snapshot or seeding attempt
@@ -64,7 +68,7 @@ export function GymSettingsProvider({ children }: { children: ReactNode }) {
 
   const updateSettings = useCallback(async (newSettings: GymSettings) => {
     if (!db) {
-      console.error("Firestore no está inicializado. No se pueden guardar los cambios.");
+      console.error("Firestore no inicializado. No se pueden guardar los cambios.");
       return;
     }
     // isLoading state will be handled by the onSnapshot listener if it causes a state update.
