@@ -4,7 +4,7 @@
 import { useState, useEffect } from "react";
 import type { UserProfile, UserRole } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Loader2, PlusCircle } from "lucide-react";
+import { Loader2, PlusCircle, RefreshCw } from "lucide-react"; // Import RefreshCw
 import { UserFormDialog } from "./UserFormDialog";
 import { UsersTable } from "./UsersTable";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,21 +29,22 @@ const USERS_COLLECTION = 'users';
 export function UsersManagementClient() {
   const { createNewUserWithRole } = useAuth();
   const { toast } = useToast();
-  const { members, isLoading: isLoadingMembers } = useMembers();
+  const { members, isLoading: isLoadingMembers } = useMembers(); // Get members
 
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true); // Renamed for clarity
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [deletingUser, setDeletingUser] = useState<UserProfile | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false); // State for sync button
 
   useEffect(() => {
     if (!db) {
       console.error("Firestore no inicializado. No se pueden cargar usuarios.");
-      setIsLoading(false);
+      setIsLoadingUsers(false);
       return;
     }
-    setIsLoading(true);
+    setIsLoadingUsers(true);
     const usersCollectionRef = collection(db, USERS_COLLECTION);
     const unsubscribe = onSnapshot(usersCollectionRef,
       (snapshot) => {
@@ -52,12 +53,12 @@ export function UsersManagementClient() {
           ...docSnap.data(),
         } as UserProfile));
         setUsers(fetchedUsers);
-        setIsLoading(false);
+        setIsLoadingUsers(false);
       },
       (error) => {
         console.error("Error al obtener usuarios de Firestore:", error);
         toast({ title: "Error al Cargar Usuarios", description: "No se pudieron cargar los usuarios.", variant: "destructive" });
-        setIsLoading(false);
+        setIsLoadingUsers(false);
       }
     );
     return () => unsubscribe();
@@ -91,7 +92,7 @@ export function UsersManagementClient() {
           }
         }
       } else {
-        dataToUpdate.memberId = null;
+        dataToUpdate.memberId = null; // Remove memberId if role is not 'member'
       }
       
       await updateDoc(userDocRef, dataToUpdate);
@@ -114,6 +115,43 @@ export function UsersManagementClient() {
     }
     setDeletingUser(null);
   };
+  
+  const handleSyncMembers = async () => {
+    setIsSyncing(true);
+    let successCount = 0;
+    let skippedCount = 0;
+    let errorCount = 0;
+    
+    const existingUserEmails = new Set(users.map(u => u.email).filter(Boolean));
+
+    for (const member of members) {
+      if (!member.email || !member.dni) {
+        skippedCount++;
+        continue;
+      }
+      
+      if (existingUserEmails.has(member.email)) {
+        skippedCount++;
+        continue;
+      }
+
+      const result = await createNewUserWithRole(member.email, member.dni, 'member', member.name, member.id);
+      if (result.success) {
+        successCount++;
+      } else {
+        errorCount++;
+        console.error(`Error creando usuario para miembro ${member.name} (${member.email}): ${result.message}`);
+      }
+    }
+    
+    toast({
+      title: "Sincronización Completada",
+      description: `${successCount} nuevo(s) usuario(s) creado(s). ${skippedCount} miembro(s) omitido(s) (ya existentes o sin datos). ${errorCount} error(es).`,
+      duration: 8000
+    });
+    
+    setIsSyncing(false);
+  };
 
   const openFormForAdd = () => {
     setEditingUser(null);
@@ -129,18 +167,26 @@ export function UsersManagementClient() {
     setDeletingUser(userToDelete);
   };
 
-  if (isLoading || isLoadingMembers) {
+  if (isLoadingUsers || isLoadingMembers) {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="ml-2 text-muted-foreground">Cargando usuarios del sistema...</p>
+        <p className="ml-2 text-muted-foreground">Cargando datos del sistema...</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button onClick={handleSyncMembers} variant="outline" disabled={isSyncing}>
+          {isSyncing ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="mr-2 h-4 w-4" />
+          )}
+          Sincronizar Miembros
+        </Button>
         <Button onClick={openFormForAdd}>
           <PlusCircle className="mr-2 h-4 w-4" />
           Añadir Nuevo Usuario
