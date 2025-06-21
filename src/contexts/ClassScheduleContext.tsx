@@ -1,10 +1,11 @@
+
 "use client";
 
 import type { ClassSchedule, ClassBooking } from "@/types"; // Import ClassBooking
 import { MOCK_CLASS_SCHEDULES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db, serverTimestamp } from '@/lib/firebaseConfig'; // Import serverTimestamp
-import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, onSnapshot, runTransaction, arrayUnion } from 'firebase/firestore'; // Removed unused limit import
+import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, onSnapshot, runTransaction } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -147,16 +148,17 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
           throw new Error("No quedan cupos disponibles para esta clase.");
         }
         
-        const memberAlreadyBooked = currentClassData.bookedByMemberIds?.includes(user.memberId!);
-        if (memberAlreadyBooked) {
+        const currentBookedIds = currentClassData.bookedByMemberIds || [];
+        if (currentBookedIds.includes(user.memberId!)) {
             throw new Error("Ya estás inscripto en esta clase.");
         }
-
-
+        const newBookedIds = [...currentBookedIds, user.memberId!];
+        
         const newAvailableSlots = currentClassData.availableSlots - 1;
+        
         transaction.update(classDocRef, { 
           availableSlots: newAvailableSlots,
-          bookedByMemberIds: arrayUnion(user.memberId) 
+          bookedByMemberIds: newBookedIds
         });
 
         const bookingData: ClassBooking = {
