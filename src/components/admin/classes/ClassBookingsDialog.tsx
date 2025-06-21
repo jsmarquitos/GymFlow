@@ -54,9 +54,9 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh]">
         <DialogHeader>
-          <DialogTitle>Inscripciones para: {className}</DialogTitle>
+          <DialogTitle>Inscriptos para: {className}</DialogTitle>
           <DialogDescription>
-            Lista de miembros inscritos, agrupados por fecha de la clase.
+            Lista de miembros inscriptos, agrupados por fecha de la clase.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="h-[60vh] pr-4">
@@ -64,7 +64,7 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
             {isLoading ? (
               <div className="flex justify-center items-center h-40">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="ml-2">Cargando inscripciones...</p>
+                <p className="ml-2">Cargando inscriptos...</p>
               </div>
             ) : sortedDateKeys.length > 0 ? (
               sortedDateKeys.map(dateKey => (
@@ -75,7 +75,7 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
                   </h3>
                   <Card>
                     <CardContent className="p-3">
-                       <p className="text-sm text-muted-foreground mb-2">Total inscritos: {groupedBookings[dateKey].length}</p>
+                       <p className="text-sm text-muted-foreground mb-2">Total inscriptos: {groupedBookings[dateKey].length}</p>
                       <ul className="space-y-2">
                         {groupedBookings[dateKey].map(booking => (
                           <li key={booking.id} className="flex items-center text-sm p-2 bg-muted/50 rounded-md">
@@ -94,7 +94,7 @@ export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }
             ) : (
               <div className="text-center py-10">
                 <Group className="mx-auto h-12 w-12 text-muted-foreground" />
-                <p className="mt-4 text-muted-foreground">No hay inscripciones para esta clase.</p>
+                <p className="mt-4 text-muted-foreground">No hay inscriptos para esta clase.</p>
               </div>
             )}
           </div>

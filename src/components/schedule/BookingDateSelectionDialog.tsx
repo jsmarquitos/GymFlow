@@ -128,7 +128,7 @@ export function BookingDateSelectionDialog({ isOpen, onOpenChange, classInfo }: 
                         isFull && !isAlreadyBooked ? "text-destructive" : "text-muted-foreground"
                     )}>
                       {isAlreadyBooked 
-                        ? <span className="flex items-center text-green-600"><UserCheck className="h-4 w-4 mr-1"/> Ya estás inscrito</span>
+                        ? <span className="flex items-center text-green-600"><UserCheck className="h-4 w-4 mr-1"/> Ya estás inscripto</span>
                         : isFull 
                         ? <span className="flex items-center text-destructive"><XCircle className="h-4 w-4 mr-1"/> Clase llena</span>
                         : <span className="flex items-center"><Users className="h-4 w-4 mr-1"/> {availableSlots} de {classInfo.totalSlots} cupos disponibles</span>

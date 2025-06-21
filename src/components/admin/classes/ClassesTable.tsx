@@ -64,7 +64,7 @@ export function ClassesTable({ classes, onEdit, onDelete, onViewBookings }: Clas
                         <Edit className="mr-2 h-4 w-4" /> Editar
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onViewBookings(classItem)}>
-                        <ListChecks className="mr-2 h-4 w-4" /> Ver Inscripciones
+                        <ListChecks className="mr-2 h-4 w-4" /> Ver Inscriptos
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onDelete(classItem.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
                         <Trash2 className="mr-2 h-4 w-4" /> Eliminar
