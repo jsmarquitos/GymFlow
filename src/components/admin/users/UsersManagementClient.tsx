@@ -1,20 +1,17 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import type { UserProfile, UserRole } from "@/types"; // UserProfile is like User but role is guaranteed for display
+import { useState, useEffect } from "react";
+import type { UserProfile, UserRole } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Loader2, PlusCircle, UserCog } from "lucide-react";
+import { Loader2, PlusCircle } from "lucide-react";
 import { UserFormDialog } from "./UserFormDialog";
 import { UsersTable } from "./UsersTable";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebaseConfig";
-import { collection, getDocs, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
-import {
-  // To delete Firebase Auth user, we'd need Admin SDK on backend or careful client-side re-auth
-  // For now, we'll just delete from Firestore. Auth user deletion is more complex and risky from client.
-} from 'firebase/auth';
+import { collection, onSnapshot, doc, deleteDoc, updateDoc } from "firebase/firestore";
+import { useMembers } from "@/hooks/useMembers";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +29,7 @@ const USERS_COLLECTION = 'users';
 export function UsersManagementClient() {
   const { createNewUserWithRole } = useAuth();
   const { toast } = useToast();
+  const { members, isLoading: isLoadingMembers } = useMembers();
 
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,7 +50,7 @@ export function UsersManagementClient() {
         const fetchedUsers = snapshot.docs.map(docSnap => ({
           id: docSnap.id,
           ...docSnap.data(),
-        } as UserProfile)); // Assuming doc.data() matches UserProfile structure after role fetch
+        } as UserProfile));
         setUsers(fetchedUsers);
         setIsLoading(false);
       },
@@ -65,11 +63,10 @@ export function UsersManagementClient() {
     return () => unsubscribe();
   }, [toast]);
 
-  const handleAddUserSubmit = async (userData: { email: string; password_plain: string; role: UserRole; displayName?: string }) => {
+  const handleAddUserSubmit = async (userData: { email: string; password_plain: string; role: 'admin' | 'reception'; displayName?: string }) => {
     const result = await createNewUserWithRole(userData.email, userData.password_plain, userData.role, userData.displayName);
     if (result.success) {
       toast({ title: "Usuario Creado", description: `El usuario ${userData.email} ha sido creado con el rol ${userData.role}.` });
-      // Firestore onSnapshot will update the table.
     } else {
       console.log("[UsersManagementClient] Attempting to show error toast for user creation failure. Message:", result.message);
       toast({ title: "Error al Crear Usuario", description: result.message, variant: "destructive" });
@@ -80,27 +77,37 @@ export function UsersManagementClient() {
     if (!db) return;
     try {
       const userDocRef = doc(db, USERS_COLLECTION, userId);
-      await updateDoc(userDocRef, { role: newRole });
+      const dataToUpdate: { role: UserRole; memberId?: string | null } = { role: newRole };
+
+      const userToUpdate = users.find(u => u.id === userId);
+      
+      if (newRole === 'member') {
+        if (userToUpdate?.email) {
+          const memberRecord = members.find(m => m.email?.toLowerCase() === userToUpdate.email!.toLowerCase());
+          if (memberRecord) {
+            dataToUpdate.memberId = memberRecord.id;
+          } else {
+            toast({ title: "Advertencia", description: `No se encontró un registro de miembro para el correo ${userToUpdate.email}. El rol se cambió, pero no se pudo vincular.`, variant: "destructive", duration: 8000 });
+          }
+        }
+      } else {
+        dataToUpdate.memberId = null;
+      }
+      
+      await updateDoc(userDocRef, dataToUpdate);
       toast({ title: "Rol Actualizado", description: `El rol del usuario ha sido cambiado a ${newRole}.` });
-      // Firestore onSnapshot will update the table.
     } catch (error) {
       console.error("Error actualizando rol de usuario:", error);
       toast({ title: "Error al Actualizar Rol", description: "No se pudo cambiar el rol del usuario.", variant: "destructive" });
     }
   };
 
-
   const handleDeleteUser = async () => {
     if (!deletingUser || !db) return;
-
-    // Deleting Firestore user document. Firebase Auth user deletion is complex from client.
-    // For a full solution, you'd typically use Firebase Admin SDK on a backend/function.
-    // This action will NOT delete the Firebase Authentication user.
     try {
       const userDocRef = doc(db, USERS_COLLECTION, deletingUser.id);
       await deleteDoc(userDocRef);
       toast({ title: "Documento de Usuario Eliminado", description: `El documento de rol para ${deletingUser.email} ha sido eliminado de Firestore. La cuenta de autenticación de Firebase aún existe.`, variant: "default" });
-      // onSnapshot will update the table.
     } catch (error) {
       console.error("Error al eliminar documento de usuario de Firestore:", error);
       toast({ title: "Error al Eliminar Documento", description: "No se pudo eliminar el documento de rol del usuario de Firestore.", variant: "destructive" });
@@ -108,14 +115,13 @@ export function UsersManagementClient() {
     setDeletingUser(null);
   };
 
-
   const openFormForAdd = () => {
     setEditingUser(null);
     setIsFormOpen(true);
   };
 
   const openFormForEdit = (userToEdit: UserProfile) => {
-    setEditingUser(userToEdit); // We'll primarily use this for role editing for now.
+    setEditingUser(userToEdit);
     setIsFormOpen(true);
   };
 
@@ -123,8 +129,7 @@ export function UsersManagementClient() {
     setDeletingUser(userToDelete);
   };
 
-
-  if (isLoading) {
+  if (isLoading || isLoadingMembers) {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -144,7 +149,7 @@ export function UsersManagementClient() {
 
       <UsersTable
         users={users}
-        onEditRole={openFormForEdit} // Re-purpose edit for role changes for now
+        onEditRole={openFormForEdit}
         onDelete={openDeleteConfirm}
       />
 
@@ -179,4 +184,3 @@ export function UsersManagementClient() {
     </div>
   );
 }
-
