@@ -20,12 +20,25 @@ import { AccountingProvider } from '@/contexts/AccountingContext';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react'; 
+import { useGymSettings } from '@/hooks/useGymSettings';
 
 const poppins = Poppins({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
 });
+
+function PageTitleManager() {
+  const { settings, isLoading } = useGymSettings();
+  const defaultTitle = "Sistema de Gimnasio";
+  const gymName = !isLoading && settings?.gymName ? settings.gymName : defaultTitle;
+
+  useEffect(() => {
+    document.title = gymName;
+  }, [gymName]);
+
+  return null;
+}
 
 export default function RootLayout({
   children,
@@ -43,14 +56,14 @@ export default function RootLayout({
     return (
       <html lang="es" suppressHydrationWarning>
         <head>
-          <title>GymFlow</title>
+          <title>Sistema de Gimnasio</title>
           <meta name="description" content="Sistema Completo de Gestión de Gimnasios" />
           <meta name="robots" content="noindex, nofollow" />
         </head>
         <body className={cn("min-h-screen bg-background font-sans antialiased", poppins.variable)}>
           <div className="fixed inset-0 flex flex-col justify-center items-center bg-background z-[9999]">
             <Loader2 className="h-16 w-16 animate-spin text-primary mb-4" />
-            <p className="text-xl text-primary font-semibold">Cargando GymFlow...</p>
+            <p className="text-xl text-primary font-semibold">Cargando Sistema...</p>
           </div>
         </body>
       </html>
@@ -88,7 +101,7 @@ export default function RootLayout({
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <title>GymFlow</title>
+        {/* The title will be dynamically set by PageTitleManager */}
         <meta name="description" content="Sistema Completo de Gestión de Gimnasios" />
         <meta name="robots" content="noindex, nofollow" />
       </head>
@@ -108,6 +121,7 @@ export default function RootLayout({
                             enableSystem
                             disableTransitionOnChange
                           >
+                            <PageTitleManager />
                             {bodyContent}
                             <Toaster />
                           </ThemeProvider>

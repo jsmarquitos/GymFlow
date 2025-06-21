@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
+import { useGymSettings } from '@/hooks/useGymSettings';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { settings, isLoading: isLoadingSettings } = useGymSettings();
 
   useEffect(() => {
     // Only attempt redirection if auth is not loading and user state is definitive
@@ -57,6 +59,8 @@ export default function LoginPage() {
     setIsSubmitting(false);
   };
 
+  const gymName = isLoadingSettings || !settings?.gymName ? "el sistema" : settings.gymName;
+
   // Step 1: If auth is still loading, always show the primary loader.
   // This should be consistent between server and initial client render.
   if (authIsLoading) {
@@ -85,7 +89,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold text-primary">Iniciar Sesión</CardTitle>
-          <CardDescription>Ingresa tus credenciales para acceder a GymFlow.</CardDescription>
+          <CardDescription>Ingresa tus credenciales para acceder a {gymName}.</CardDescription>
         </CardHeader>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <CardContent className="space-y-6">

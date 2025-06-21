@@ -1,3 +1,4 @@
+
 "use server";
 
 import { suggestWorkoutRoutine, type SuggestWorkoutRoutineInput, type SuggestWorkoutRoutineOutput } from '@/ai/flows/suggest-workout-routine';
@@ -16,7 +17,8 @@ export async function getAIWorkoutSuggestion(input: SuggestWorkoutRoutineInput):
 
 export async function sendWorkoutByEmail(
   workoutRoutine: string,
-  userEmail: string
+  userEmail: string,
+  gymName: string
 ): Promise<SendEmailOutput | { error: string }> {
   if (!userEmail) {
     return { error: "No se pudo obtener el correo electrónico del usuario para enviar la rutina." };
@@ -24,17 +26,17 @@ export async function sendWorkoutByEmail(
   try {
     const emailInput: SendEmailInput = {
       to: userEmail,
-      subject: "Tu Rutina de Entrenamiento Personalizada de GymFlow",
+      subject: `Tu Rutina de Entrenamiento Personalizada de ${gymName}`,
       body: `
         <html>
           <body style="font-family: Arial, sans-serif; line-height: 1.6;">
             <h2 style="color: #42C2FF;">¡Hola!</h2>
-            <p>Aquí tienes tu rutina de entrenamiento sugerida por la IA de GymFlow:</p>
+            <p>Aquí tienes tu rutina de entrenamiento sugerida por la IA de ${gymName}:</p>
             <div style="background-color: #f9f9f9; border: 1px solid #eee; padding: 15px; border-radius: 5px;">
               <pre style="white-space: pre-wrap; font-family: 'Courier New', Courier, monospace; font-size: 14px;">${workoutRoutine}</pre>
             </div>
             <p>¡Disfruta tu entrenamiento!</p>
-            <p><em>El equipo de GymFlow</em></p>
+            <p><em>El equipo de ${gymName}</em></p>
           </body>
         </html>
       `,

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { getAIWorkoutSuggestion, sendWorkoutByEmail } from "@/app/workout-ai/actions";
 import type { SuggestWorkoutRoutineOutput } from "@/ai/flows/suggest-workout-routine";
 import { useAuth } from "@/hooks/useAuth";
+import { useGymSettings } from "@/hooks/useGymSettings";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ export function WorkoutAIClient() {
   const [emailSendMessage, setEmailSendMessage] = useState<string | null>(null);
 
   const { user } = useAuth();
+  const { settings } = useGymSettings();
 
   const form = useForm<WorkoutFormValues>({
     resolver: zodResolver(workoutFormSchema),
@@ -75,7 +77,8 @@ export function WorkoutAIClient() {
     setIsSendingEmail(true);
     setEmailSendMessage(null);
 
-    const result = await sendWorkoutByEmail(suggestion.workoutRoutine, user.email);
+    const gymName = settings?.gymName || "Tu Gimnasio";
+    const result = await sendWorkoutByEmail(suggestion.workoutRoutine, user.email, gymName);
 
     if ("error" in result || (result && !result.success)) {
       setEmailSendStatus('error');

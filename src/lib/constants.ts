@@ -347,13 +347,13 @@ export const PAYMENT_METHODS: PaymentMethod[] = ['Efectivo', 'Tarjeta de Crédit
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'];
 
 export const MOCK_GYM_SETTINGS: GymSettings = {
-  gymName: "GymFlow",
+  gymName: "Gimnasio Genérico",
   address: "Calle Falsa 123, Ciudad Ejemplo, País",
   phone: "+1 (555) 123-4567",
-  email: "info@gymflow.com",
-  instagramUrl: "https://instagram.com/gymflow",
-  facebookUrl: "https://facebook.com/gymflow",
-  twitterUrl: "https://twitter.com/gymflow",
+  email: "info@gimnasio.com",
+  instagramUrl: "https://instagram.com/tugimnasio",
+  facebookUrl: "https://facebook.com/tugimnasio",
+  twitterUrl: "https://twitter.com/tugimnasio",
   maxFamilyDependents: 2, 
 };
 
