@@ -3,110 +3,62 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-    function userExists(userId) {
-      return exists(/databases/$(database)/documents/users/$(userId));
-    }
-
-    function getUserData(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-
-    function getUserRole(userId) {
-      return userExists(userId) ? getUserData(userId).role : '';
-    }
-
-    function getUserMemberId(userId) {
-      // Use .get() for safe access in case 'memberId' field doesn't exist
-      return userExists(userId) ? getUserData(userId).get('memberId', null) : null;
-    }
-
-    function getUserDisplayName(userId) {
-      return userExists(userId) ? getUserData(userId).get('displayName', null) : null;
-    }
-
+    // --- HELPER FUNCTIONS ---
     function isSignedIn() {
       return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Safely gets user data document
+    function getUserDoc(userId) {
+      return get(/databases/$(database)/documents/users/$(userId));
+    }
+    
+    // Safely gets user data, returns null if document does not exist
+    function getUserData(userId) {
+      return getUserDoc(userId).data;
+    }
+
+    // Safely gets a user's role, returns null if document/role does not exist
+    function getUserRole(userId) {
+      let userData = getUserData(userId);
+      return userData != null ? userData.role : null;
+    }
+    
+    // Safely gets a user's member ID, returns null if document/memberId does not exist
+    function getUserMemberId(userId) {
+        let userData = getUserData(userId);
+        return userData != null ? userData.memberId : null;
     }
 
     function isAdmin() {
       return isSignedIn() && getUserRole(request.auth.uid) == 'admin';
     }
-
+    
     function isReception() {
       return isSignedIn() && getUserRole(request.auth.uid) == 'reception';
     }
 
-    function isMember() {
-      return isSignedIn() && getUserRole(request.auth.uid) == 'member';
-    }
-
     function isActualMember() {
-      return isMember() && getUserMemberId(request.auth.uid) != null;
+      return isSignedIn() && getUserRole(request.auth.uid) == 'member' && getUserMemberId(request.auth.uid) != null;
     }
-
-    // --- Collection Rules ---
+    
+    // --- COLLECTION RULES ---
 
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if (
-        // An admin can create system users (admin/reception)
-        (isAdmin() && request.resource.data.role != 'member') ||
-        // A user can create their own 'member' document upon first login/conversion
-        (request.auth.uid == userId && request.resource.data.role == 'member')
-      );
-      allow update: if isAdmin(); // Only admin can change roles
-      allow delete: if isAdmin();
+      allow read: if isAdmin() || isUser(userId);
+      allow write: if isAdmin();
+      allow create: if isUser(userId) &&
+                       request.resource.data.email == request.auth.token.email &&
+                       request.resource.data.role == 'member' &&
+                       request.resource.data.keys().hasAll(['email', 'role', 'memberId', 'displayName', 'createdAt']);
     }
 
-    match /classes/{classId} {
-      allow read;
-
-      allow create, delete: if isAdmin();
-
-      // Admin can update any field. Member can only update to book a class.
-      allow update: if isAdmin() || (
-        isActualMember() &&
-        // Pre-conditions for booking:
-        // 1. The class must have had available slots.
-        resource.data.availableSlots > 0 &&
-        // 2. The member must not have been already booked.
-        !(getUserMemberId(request.auth.uid) in resource.data.get('bookedByMemberIds', [])) &&
-
-        // Post-conditions (validating the requested changes):
-        // 3. The only fields that can be changed are these two.
-        // `hasOnly` checks for exact field names, preventing other modifications.
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availableSlots', 'bookedByMemberIds']) &&
-        // 4. availableSlots must have decreased by exactly one.
-        request.resource.data.availableSlots == resource.data.availableSlots - 1 &&
-        // 5. The new bookedByMemberIds list must be the old list plus the current user's memberId.
-        // This is a very secure way to validate an "array-union" from the client.
-        request.resource.data.bookedByMemberIds == resource.data.get('bookedByMemberIds', []).concat([getUserMemberId(request.auth.uid)])
-      );
-    }
-    
-    match /classBookings/{bookingId} {
-      allow read: if isAdmin() || isReception();
-      allow create: if (
-        isActualMember() &&
-        request.resource.data.userId == request.auth.uid &&
-        request.resource.data.memberId == getUserMemberId(request.auth.uid) &&
-        request.resource.data.memberName == getUserDisplayName(request.auth.uid) &&
-        // Ensure required fields exist
-        'classId' in request.resource.data &&
-        'className' in request.resource.data &&
-        'bookingTime' in request.resource.data && request.resource.data.bookingTime == request.time
-      );
-      allow update, delete: if isAdmin();
-    }
-    
     match /members/{memberId} {
-      allow read: if isSignedIn();
-      allow write: if isAdmin() || isReception();
-    }
-    
-    match /payments/{paymentId} {
-      allow read: if isSignedIn();
+      allow read;
       allow write: if isAdmin() || isReception();
     }
     
@@ -115,39 +67,74 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    match /instructors/{instructorId} {
-      allow read;
-      allow write: if isAdmin();
-    }
-    
     match /hierarchyLevels/{levelId} {
         allow read;
         allow write: if isAdmin();
     }
+    
+    match /instructors/{instructorId} {
+        allow read;
+        allow write: if isAdmin() || isReception();
+    }
 
-    match /gym_config/{docId} {
+    match /gym_config/main_settings {
       allow read;
       allow write: if isAdmin();
     }
     
-    match /checkinLogs/{logId} {
-      // Allow the checkin client (unauthenticated) to write logs.
-      // This is a security trade-off for usability. Could be tightened with a Cloud Function.
-      allow create;
-      // Only admin/reception can read all logs.
-      allow read, delete: if isAdmin() || isReception();
-      allow update: if false; // Logs are immutable
-    }
-
-    match /adminNotifications/{notifId} {
-      // Checkin client can create.
-      allow create;
-      // Admin/reception can read and update (to mark as notified).
-      allow read, update, delete: if isAdmin() || isReception();
+    match /payments/{paymentId} {
+        allow read: if isAdmin() || isReception();
+        allow write: if isAdmin() || isReception();
     }
     
     match /accountingEntries/{entryId} {
-      allow read, write: if isAdmin();
+        allow read: if isAdmin();
+        allow write: if isAdmin();
+    }
+
+    match /checkinLogs/{logId} {
+      allow create;
+      allow read: if isAdmin() || isReception();
+      allow update, delete: if false; 
+    }
+    
+    match /adminNotifications/{notificationId} {
+      allow create;
+      allow read, update: if isAdmin();
+      allow delete: if false;
+    }
+    
+    match /classes/{classId} {
+      allow read;
+      
+      allow create, delete: if isAdmin() || isReception();
+      
+      allow update: if (isAdmin() || isReception()) || 
+                       (isActualMember() && isBookingClass(classId));
+    }
+    
+    function isBookingClass(classId) {
+        let requestData = request.resource.data;
+        let existingData = resource.data;
+        let memberId = getUserMemberId(request.auth.uid);
+        
+        let oldBookedIds = existingData.get('bookedByMemberIds', []);
+        let expectedNewBookedIds = oldBookedIds.append(memberId);
+        
+        return existingData.availableSlots > 0 &&
+               !(memberId in oldBookedIds) &&
+               requestData.availableSlots == existingData.availableSlots - 1 &&
+               requestData.bookedByMemberIds == expectedNewBookedIds &&
+               requestData.diff(existingData).affectedKeys().hasOnly(['availableSlots', 'bookedByMemberIds']);
+    }
+
+    match /classBookings/{bookingId} {
+      allow read: if isUser(request.resource.data.userId) || isAdmin() || isReception();
+      allow create: if isActualMember() && 
+                       request.resource.data.userId == request.auth.uid &&
+                       request.resource.data.memberId == getUserMemberId(request.auth.uid);
+      allow delete: if isUser(resource.data.userId) || isAdmin() || isReception();
+      allow update: if false; 
     }
   }
 }
