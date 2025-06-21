@@ -21,7 +21,7 @@ interface AuthContextType {
   login: (email: string, password?: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   isLoading: boolean;
-  createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string) => Promise<{ success: boolean; message?: string; userId?: string }>;
+  createNewUserWithRole: (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string) => Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string; }>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -242,7 +242,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const createNewUserWithRole = useCallback(
-    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string }> => {
+    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string }> => {
       if (!db) {
         console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
         return { success: false, message: "Error: Firestore no está inicializado." };
@@ -317,7 +317,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             message = error.message;
         }
         console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
-        return { success: false, message: message };
+        return { success: false, message: message, errorCode: error.code };
       }
     },
     []

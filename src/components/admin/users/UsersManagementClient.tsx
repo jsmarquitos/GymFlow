@@ -139,14 +139,19 @@ export function UsersManagementClient() {
       if (result.success) {
         successCount++;
       } else {
-        errorCount++;
-        console.error(`Error creando usuario para miembro ${member.name} (${member.email}): ${result.message}`);
+        if (result.errorCode === 'auth/email-already-in-use') {
+          skippedCount++;
+          console.warn(`Sync warning for ${member.email}: Auth user already exists but was not in the initial user list. Skipping.`);
+        } else {
+          errorCount++;
+          console.error(`Error creando usuario para miembro ${member.name} (${member.email}): ${result.message}`);
+        }
       }
     }
     
     toast({
       title: "Sincronización Completada",
-      description: `${successCount} nuevo(s) usuario(s) creado(s). ${skippedCount} miembro(s) omitido(s) (ya existentes o sin datos). ${errorCount} error(es).`,
+      description: `${successCount} nuevo(s) usuario(s) creado(s). ${skippedCount} miembro(s) omitido(s). ${errorCount} error(es).`,
       duration: 8000
     });
     
