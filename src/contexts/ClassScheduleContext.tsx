@@ -131,6 +131,16 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
       return false;
     }
     
+    // Pre-transaction check for better UX. The transaction itself also validates this to prevent race conditions.
+    if (classToBook.bookedByMemberIds?.includes(user.memberId)) {
+      toast({
+        title: "Reserva Duplicada",
+        description: "Ya te encuentras registrado en esta clase.",
+        variant: "destructive",
+      });
+      return false;
+    }
+
     const classDocRef = doc(db, CLASSES_COLLECTION, classId);
     const bookingDocRef = doc(collection(db, CLASS_BOOKINGS_COLLECTION)); 
 
@@ -146,8 +156,8 @@ export function ClassScheduleProvider({ children }: { children: ReactNode }) {
         }
         
         const currentBookedIds = currentClassData.bookedByMemberIds || [];
-        if (currentBookedIds.includes(user.memberId!)) {
-            throw new Error("Ya estás inscripto en esta clase.");
+        if (currentBookedIds.includes(user.memberId!)) { // This check remains as a safeguard for race conditions
+            throw new Error("Ya te encuentras registrado en esta clase.");
         }
         const newBookedIds = [...currentBookedIds, user.memberId!];
         
