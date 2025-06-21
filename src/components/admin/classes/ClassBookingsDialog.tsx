@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import type { ClassBooking } from '@/types';
-import { db } from '@/lib/firebaseConfig';
-import { collection, query, where, getDocs, orderBy, Timestamp } from 'firebase/firestore';
+import { useClassSchedules } from '@/hooks/useClassSchedules';
+import type { Timestamp } from 'firebase/firestore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog';
 import { Loader2, User, Calendar, Group } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,55 +21,34 @@ interface ClassBookingsDialogProps {
 }
 
 export function ClassBookingsDialog({ isOpen, onOpenChange, classId, className }: ClassBookingsDialogProps) {
-  const [bookings, setBookings] = useState<ClassBooking[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const { bookings: allBookings, isLoading } = useClassSchedules();
 
-  useEffect(() => {
-    if (isOpen && classId) {
-      const fetchBookings = async () => {
-        setIsLoading(true);
-        if (!db) {
-          console.error("Firestore not initialized");
-          setIsLoading(false);
-          return;
-        }
-        try {
-          const bookingsQuery = query(
-            collection(db, 'classBookings'),
-            where('classId', '==', classId),
-            orderBy('classDate', 'desc'),
-            orderBy('bookingTime', 'desc')
-          );
-          const querySnapshot = await getDocs(bookingsQuery);
-          const fetchedBookings = querySnapshot.docs.map(doc => {
-            const data = doc.data();
-            return { 
-              id: doc.id,
-               ...data
-            } as ClassBooking;
-          });
-          setBookings(fetchedBookings);
-        } catch (error) {
-          console.error("Error fetching class bookings:", error);
-        }
-        setIsLoading(false);
-      };
-      fetchBookings();
-    } else {
-      setBookings([]); 
-    }
-  }, [isOpen, classId]);
+  const classSpecificBookings = useMemo(() => {
+    if (!classId) return [];
+    // Sort bookings by date and then by booking time for consistent display
+    return allBookings
+      .filter(b => b.classId === classId)
+      .sort((a, b) => {
+        const dateComparison = b.classDate.localeCompare(a.classDate);
+        if (dateComparison !== 0) return dateComparison;
+        const timeA = (a.bookingTime as Timestamp)?.toDate().getTime() || 0;
+        const timeB = (b.bookingTime as Timestamp)?.toDate().getTime() || 0;
+        return timeB - timeA;
+      });
+  }, [classId, allBookings]);
 
-  const groupedBookings = bookings.reduce((acc, booking) => {
-    const dateKey = booking.classDate; // YYYY-MM-DD
-    if (!acc[dateKey]) {
-      acc[dateKey] = [];
-    }
-    acc[dateKey].push(booking);
-    return acc;
-  }, {} as Record<string, ClassBooking[]>);
+  const groupedBookings = useMemo(() => {
+    return classSpecificBookings.reduce((acc, booking) => {
+      const dateKey = booking.classDate; // YYYY-MM-DD
+      if (!acc[dateKey]) {
+        acc[dateKey] = [];
+      }
+      acc[dateKey].push(booking);
+      return acc;
+    }, {} as Record<string, ClassBooking[]>);
+  }, [classSpecificBookings]);
 
-  const sortedDateKeys = Object.keys(groupedBookings).sort((a, b) => b.localeCompare(a));
+  const sortedDateKeys = Object.keys(groupedBookings); // Already sorted from classSpecificBookings memo
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
