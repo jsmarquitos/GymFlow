@@ -1,85 +1,85 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if a user has a specific role
-    function hasRole(role) {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+    // Helper function to check if a user is an admin or reception
+    function isAdminOrReception() {
+      return request.auth.uid != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'reception'];
     }
 
-    // Members can be read by anyone for check-in purposes, but only created/updated by admin/reception
-    match /members/{memberId} {
-      allow read: if true;
-      allow write: if hasRole('admin') || hasRole('reception');
-    }
-    
-    // Subscription Plans can be read by anyone, but only managed by admins
-    match /subscriptionPlans/{planId} {
-      allow read: if true;
-      allow write: if hasRole('admin');
-    }
-    
-    // Class Schedules can be read by anyone, but only managed by admins or reception
-    match /classes/{classId} {
-      allow read: if true;
-      allow write: if hasRole('admin') || hasRole('reception');
-    }
-
-    // Instructors can be read by anyone, but only managed by admins
-    match /instructors/{instructorId} {
-      allow read: if true;
-      allow write: if hasRole('admin');
-    }
-    
-    // Hierarchy Levels can be read by anyone, but only managed by admins
-    match /hierarchyLevels/{levelId} {
-      allow read: if true;
-      allow write: if hasRole('admin');
-    }
-
-    // Payments can only be managed by admins or reception
-    match /payments/{paymentId} {
-      allow read, write: if hasRole('admin') || hasRole('reception');
-    }
-
-    // Check-in logs can be written by anyone (for the kiosk) but only read by admin/reception
-    match /checkinLogs/{logId} {
-      allow read: if hasRole('admin') || hasRole('reception');
-      allow create: if true; 
-      allow update, delete: if hasRole('admin');
-    }
-    
-    // Admin notifications can be written by anyone (kiosk) but only read/updated by admin
-    match /adminNotifications/{notificationId} {
-        allow read, update: if hasRole('admin');
-        allow create: if true;
-        allow delete: if hasRole('admin');
-    }
-
-    // User documents contain roles and can only be read by the user themselves, or by an admin.
-    // Creation is handled by a backend function or special logic.
+    // Rules for 'users' collection
     match /users/{userId} {
-      allow get: if request.auth.uid == userId || hasRole('admin');
-      allow list: if hasRole('admin');
-      allow create: if request.auth.uid != null; // Simplification, ideally done from backend
-      allow update: if request.auth.uid == userId || hasRole('admin');
-      allow delete: if hasRole('admin');
+      allow get: if request.auth.uid == userId || isAdminOrReception();
+      allow list: if isAdminOrReception();
+      allow create, update, delete: if isAdminOrReception();
     }
 
-    // Gym settings can be read by anyone but only written by an admin
-    match /gym_config/{docId} {
-      allow read: if true;
-      allow write: if hasRole('admin');
+    // Rules for 'members' collection
+    match /members/{memberId} {
+      allow read, list: if request.auth != null; // Any authenticated user can read member list
+      allow create, update, delete: if isAdminOrReception();
+    }
+
+    // Rules for 'subscriptionPlans' collection
+    match /subscriptionPlans/{planId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdminOrReception();
+    }
+
+    // Rules for 'hierarchyLevels' collection
+    match /hierarchyLevels/{levelId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdminOrReception();
     }
     
-    // Accounting entries can only be accessed by admin
+    // Rules for 'classes' collection (class templates)
+    match /classes/{classId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdminOrReception();
+    }
+
+    // Rules for 'instructors' collection
+    match /instructors/{instructorId} {
+      allow read: if request.auth != null;
+      allow write: if isAdminOrReception();
+    }
+
+    // Rules for 'gym_config' collection
+    match /gym_config/{configId} {
+        allow read: if true; // Publicly readable
+        allow write: if isAdminOrReception();
+    }
+
+    // Rules for 'payments' collection
+    match /payments/{paymentId} {
+        allow read, list, create, update, delete: if isAdminOrReception();
+    }
+
+    // Rules for 'accountingEntries' collection
     match /accountingEntries/{entryId} {
-        allow read, write: if hasRole('admin');
+        allow read, list, create, update, delete: if isAdminOrReception();
     }
     
+    // Rules for 'checkinLogs' collection
+    match /checkinLogs/{logId} {
+        allow read: if isAdminOrReception();
+        allow create: if true; // Check-in kiosk needs to write without auth
+    }
+
+    // Rules for 'adminNotifications' collection
+    match /adminNotifications/{notifId} {
+        allow read, update: if isAdminOrReception();
+        allow create: if true; // Check-in kiosk needs to write without auth
+    }
+
+    // Rules for 'classBookings' collection
     match /classBookings/{bookingId} {
-      allow create: if request.auth.uid != null && request.resource.data.userId == request.auth.uid;
-      allow read, delete: if hasRole('admin') || hasRole('reception') || request.resource.data.userId == request.auth.uid;
+      allow read: if request.auth != null; // Any authenticated user can read bookings (for counts)
+      allow create: if request.auth.uid == request.resource.data.userId &&
+                       request.resource.data.memberId != null &&
+                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId == request.resource.data.memberId;
+      allow delete: if request.auth.uid == resource.data.userId || isAdminOrReception();
     }
   }
 }
