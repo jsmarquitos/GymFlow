@@ -3,9 +3,9 @@
 
 import type { SubscriptionPlan } from "@/types";
 import { MOCK_SUBSCRIPTION_PLANS } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit, onSnapshot } from 'firebase/firestore';
+import { collection, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, onSnapshot } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 
 interface SubscriptionPlanContextType {
@@ -24,11 +24,12 @@ const PLANS_COLLECTION = 'subscriptionPlans';
 export function SubscriptionPlanProvider({ children }: { children: ReactNode }) {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
 
-    const setupSubscriptionPlansListener = async () => {
+    const setupSubscriptionPlansListener = () => {
       setIsLoading(true);
       if (!db) {
         console.error("[SubscriptionPlanContext] Firestore not initialized. Falling back to mocks.");
@@ -38,48 +39,37 @@ export function SubscriptionPlanProvider({ children }: { children: ReactNode }) 
         return;
       }
 
-      try {
-        const plansCollectionRef = collection(db, PLANS_COLLECTION);
-        // Check for emptiness and seed only if necessary, once.
-        const initialCheckSnapshot = await getDocs(query(plansCollectionRef, limit(1)));
-
-        if (initialCheckSnapshot.empty && MOCK_SUBSCRIPTION_PLANS.length > 0) {
+      const plansCollectionRef = collection(db, PLANS_COLLECTION);
+      const q = query(plansCollectionRef);
+      
+      unsubscribe = onSnapshot(q, async (snapshot) => {
+        if (snapshot.empty && MOCK_SUBSCRIPTION_PLANS.length > 0 && !hasSeeded.current) {
+          hasSeeded.current = true;
           console.log('[SubscriptionPlanContext] Firestore collection empty, seeding mocks...');
           const batch = writeBatch(db);
           MOCK_SUBSCRIPTION_PLANS.forEach(plan => {
-            // Ensure mock plans have IDs, or generate them if missing
             const planId = plan.id || uuidv4();
             const planData = { ...plan, id: planId, isFamilyPlan: plan.isFamilyPlan === true };
             const docRef = doc(db, PLANS_COLLECTION, planData.id);
             batch.set(docRef, planData);
           });
           await batch.commit();
-          console.log('[SubscriptionPlanContext] Mocks seeded.');
-          // The listener below will pick up the seeded data.
-        }
-
-        const q = query(plansCollectionRef);
-        unsubscribe = onSnapshot(q, (snapshot) => {
+          // Listener will fire again with seeded data.
+        } else {
           const fetchedPlans = snapshot.docs.map(d => ({
             id: d.id,
             ...d.data(),
             isFamilyPlan: d.data().isFamilyPlan === true
           } as SubscriptionPlan));
           setPlans(fetchedPlans);
-          setIsLoading(false); // Set loading to false after first snapshot
-        }, (error) => {
-          console.error("[SubscriptionPlanContext] Error fetching/subscribing to plans:", error);
-          const mockPlansOnError = MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}));
-          setPlans(mockPlansOnError); // Fallback to mocks on error
           setIsLoading(false);
-        });
-
-      } catch (error) {
-        console.error("[SubscriptionPlanContext] Error in setupSubscriptionPlansListener:", error);
+        }
+      }, (error) => {
+        console.error("[SubscriptionPlanContext] Error fetching/subscribing to plans:", error);
         const mockPlansOnError = MOCK_SUBSCRIPTION_PLANS.map(p => ({...p, isFamilyPlan: p.isFamilyPlan === true}));
-        setPlans(mockPlansOnError);
+        setPlans(mockPlansOnError); // Fallback to mocks on error
         setIsLoading(false);
-      }
+      });
     };
 
     setupSubscriptionPlansListener();

@@ -3,9 +3,9 @@
 
 import type { AccountingEntry } from "@/types";
 import { MOCK_ACCOUNTING_ENTRIES } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, limit as firestoreQueryLimit, getDocs } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast"; 
@@ -28,11 +28,12 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<AccountingEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: authIsLoading } = useAuth();
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
 
-    const loadAccountingEntries = async () => {
+    const loadAccountingEntries = () => {
       if (!db) { 
         console.error("Firestore no está inicializado (AccountingContext)."); 
         setEntries([]); 
@@ -40,10 +41,12 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         return; 
       }
       
-      try {
-        const accountingCollectionRef = collection(db, ACCOUNTING_COLLECTION);
-        const initialCheckSnapshot = await getDocs(query(accountingCollectionRef, firestoreQueryLimit(1)));
-        if (initialCheckSnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0) {
+      const accountingCollectionRef = collection(db, ACCOUNTING_COLLECTION);
+      const q = query(accountingCollectionRef, orderBy('date', 'desc'));
+      
+      unsubscribe = onSnapshot(q, async (querySnapshot) => {
+        if (querySnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0 && !hasSeeded.current) {
+          hasSeeded.current = true;
           console.log('[AccountingContext] Firestore collection empty, seeding mocks...');
           const batch = writeBatch(db);
           MOCK_ACCOUNTING_ENTRIES.forEach(entry => {
@@ -52,28 +55,20 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
             batch.set(docRef, { ...entry, id: entryId });
           });
           await batch.commit();
-          console.log('[AccountingContext] Mocks seeded.');
-        }
-
-        const q = query(accountingCollectionRef, orderBy('date', 'desc'));
-        unsubscribe = onSnapshot(q, (querySnapshot) => {
+          // Listener will fire again with seeded data.
+        } else {
           const fetchedEntries = querySnapshot.docs.map(doc => ({ 
             id: doc.id, 
             ...doc.data() 
           } as AccountingEntry));
           setEntries(fetchedEntries);
-          setIsLoading(false); 
-        }, (error) => {
-          console.error("Error al obtener movimientos contables de Firestore (AccountingContext):", error);
-          setEntries(MOCK_ACCOUNTING_ENTRIES); 
           setIsLoading(false);
-        });
-
-      } catch (error) {
-        console.error("[AccountingContext] Error in loadAccountingEntries:", error);
-        setEntries(MOCK_ACCOUNTING_ENTRIES);
+        }
+      }, (error) => {
+        console.error("Error al obtener movimientos contables de Firestore (AccountingContext):", error);
+        setEntries(MOCK_ACCOUNTING_ENTRIES); 
         setIsLoading(false);
-      }
+      });
     };
 
     if (!authIsLoading) {
