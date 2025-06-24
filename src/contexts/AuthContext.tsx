@@ -61,10 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    // If loop finishes, doc was not found. Now check for admin bootstrap case.
-    console.warn(`[AuthContext FETCH_USER_DOC_WARN] User document not found for UID: ${uid} after all retries. Checking for admin bootstrap...`);
+    // If loop finishes, doc was not found. Now check for self-healing or admin bootstrap cases.
+    console.warn(`[AuthContext FETCH_USER_DOC_WARN] User document not found for UID: ${uid} after all retries. Checking for self-healing and admin bootstrap...`);
     
-    // Use the passed firebaseUser object directly, which is more reliable
+    // Case 1: Admin bootstrap
     if (firebaseUser.email === 'admin@gymflow.com') {
         console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user ${firebaseUser.email} document not found, attempting to create it.`);
         try {
@@ -82,6 +82,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return null;
         }
     }
+
+    // Case 2: Member self-heal. If a member has an auth account but the user document is missing.
+    if (firebaseUser.email) {
+      console.log(`[AuthContext SELF_HEAL] Attempting to find matching member record for email: ${firebaseUser.email} to create missing user document.`);
+      try {
+        const membersQuery = query(collection(db, MEMBERS_COLLECTION), where("email", "==", firebaseUser.email), limit(1));
+        const memberSnapshot = await getDocs(membersQuery);
+        
+        if (!memberSnapshot.empty) {
+          const memberDoc = memberSnapshot.docs[0];
+          const memberData = memberDoc.data() as AdminMember;
+          console.log(`[AuthContext SELF_HEAL] Found matching member: ${memberData.name}. Creating user document to heal orphaned auth user.`);
+          
+          const userDocToCreate: UserDocument = {
+            email: firebaseUser.email,
+            role: 'member',
+            memberId: memberDoc.id,
+            displayName: memberData.name,
+            createdAt: serverTimestamp(),
+          };
+          
+          await setDoc(userDocRef, userDocToCreate);
+          console.log(`[AuthContext SELF_HEAL] Successfully created user document for UID: ${uid}.`);
+          return userDocToCreate;
+        } else {
+           console.log(`[AuthContext SELF_HEAL] No matching member record found for email: ${firebaseUser.email}. Cannot self-heal.`);
+        }
+      } catch (e) {
+        console.error(`[AuthContext SELF_HEAL_ERROR] Error during self-heal attempt for ${firebaseUser.email}:`, e);
+      }
+    }
+
 
     console.warn(`[AuthContext FETCH_USER_DOC_FINAL_WARN] Failed to find or create document for UID: ${uid}. No role will be assigned. This might happen on first login; a refresh or re-login may be required.`);
     return null;
