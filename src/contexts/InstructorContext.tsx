@@ -3,11 +3,11 @@
 
 import type { Instructor } from "@/types";
 import { MOCK_INSTRUCTORS } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, addDoc, doc, updateDoc, deleteDoc, writeBatch, query, limit as firestoreQueryLimit } from 'firebase/firestore'; // Renamed limit to firestoreQueryLimit
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth"; 
 
 interface InstructorContextType {
   instructors: Instructor[];
@@ -25,63 +25,63 @@ const INSTRUCTORS_COLLECTION = 'instructors';
 export function InstructorProvider({ children }: { children: ReactNode }) {
   const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const { user, isLoading: authIsLoading } = useAuth(); // Get user and auth loading state
-
-  const fetchInstructors = useCallback(async () => {
-    // setIsLoading(true) is handled by the useEffect that calls this
-    if (!db) {
-      console.error("Firestore no está inicializado. No se pueden cargar los instructores.");
-      setInstructors([]);
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const instructorsCollectionRef = collection(db, INSTRUCTORS_COLLECTION);
-      const q = query(instructorsCollectionRef, firestoreQueryLimit(1)); // Check emptiness using renamed limit
-      const querySnapshot = await getDocs(q);
-
-      if (querySnapshot.empty && MOCK_INSTRUCTORS.length > 0) {
-        console.log('Colección de instructores vacía, poblando con datos mock...');
-        const batch = writeBatch(db);
-        MOCK_INSTRUCTORS.forEach(instructor => {
-          const docRef = doc(db, INSTRUCTORS_COLLECTION, instructor.id || uuidv4());
-          batch.set(docRef, instructor);
-        });
-        await batch.commit();
-        setInstructors(MOCK_INSTRUCTORS);
-      } else {
-        const allDocsSnapshot = await getDocs(instructorsCollectionRef);
-        const fetchedInstructors = allDocsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Instructor));
-        setInstructors(fetchedInstructors);
-      }
-    } catch (error) {
-      console.error("Error al obtener instructores de Firestore:", error);
-      setInstructors([]); // Fallback to empty on error
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const { user, isLoading: authIsLoading } = useAuth();
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
-    if (!authIsLoading) { // Wait for auth to resolve
-      if (user && user.role === 'admin') { // Only fetch if admin user is confirmed
-        setIsLoading(true); // Set loading true before fetching
-        fetchInstructors();
+    let unsubscribe = () => {};
+
+    const setupListener = () => {
+      if (!db) {
+        console.error("Firestore no está inicializado. No se pueden cargar los instructores.");
+        setInstructors([]);
+        setIsLoading(false);
+        return;
+      }
+      const instructorsCollectionRef = collection(db, INSTRUCTORS_COLLECTION);
+      const q = query(instructorsCollectionRef);
+
+      unsubscribe = onSnapshot(q, async (snapshot) => {
+        if (snapshot.empty && MOCK_INSTRUCTORS.length > 0 && !hasSeeded.current) {
+          hasSeeded.current = true;
+          console.log('Colección de instructores vacía, poblando con datos mock...');
+          const batch = writeBatch(db);
+          MOCK_INSTRUCTORS.forEach(instructor => {
+            const docRef = doc(db, INSTRUCTORS_COLLECTION, instructor.id || uuidv4());
+            batch.set(docRef, instructor);
+          });
+          await batch.commit();
+        } else {
+          const fetchedInstructors = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Instructor));
+          setInstructors(fetchedInstructors);
+        }
+        setIsLoading(false);
+      }, (error) => {
+        console.error("Error al obtener instructores de Firestore:", error);
+        setInstructors([]);
+        setIsLoading(false);
+      });
+    };
+
+    if (!authIsLoading) {
+      if (user && user.role === 'admin') {
+        setIsLoading(true);
+        setupListener();
       } else {
-        // Not an admin or no user, so clear data and stop loading
         setInstructors([]);
         setIsLoading(false);
       }
+    } else {
+      setIsLoading(true);
     }
-  }, [user, authIsLoading, fetchInstructors]); // Depend on user and authIsLoading
+    
+    return () => unsubscribe();
+  }, [user, authIsLoading]);
 
   const addInstructor = async (newInstructorData: Omit<Instructor, 'id'>) => {
     if (!db || !(user && user.role === 'admin')) { console.error("Firestore no inicializado o sin permisos de admin."); return; }
     try {
       const docRef = await addDoc(collection(db, INSTRUCTORS_COLLECTION), newInstructorData);
-      // State will be updated by Firestore listener if active, or by refetch if not.
-      // For immediate UI update if no listener approach:
-      // setInstructors(prevInstructors => [...prevInstructors, { ...newInstructorData, id: docRef.id }]);
     } catch (error) {
       console.error("Error al añadir instructor a Firestore:", error);
     }
@@ -92,7 +92,6 @@ export function InstructorProvider({ children }: { children: ReactNode }) {
     try {
       const instructorDocRef = doc(db, INSTRUCTORS_COLLECTION, updatedInstructorData.id);
       await updateDoc(instructorDocRef, updatedInstructorData);
-      // setInstructors(prevInstructors => prevInstructors.map(i => i.id === updatedInstructorData.id ? updatedInstructorData : i));
     } catch (error) {
       console.error("Error al actualizar instructor en Firestore:", error);
     }
@@ -103,7 +102,6 @@ export function InstructorProvider({ children }: { children: ReactNode }) {
     try {
       const instructorDocRef = doc(db, INSTRUCTORS_COLLECTION, instructorId);
       await deleteDoc(instructorDocRef);
-      // setInstructors(prevInstructors => prevInstructors.filter(i => i.id !== instructorId));
     } catch (error) {
       console.error("Error al eliminar instructor de Firestore:", error);
     }
