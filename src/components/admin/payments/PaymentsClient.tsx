@@ -66,23 +66,28 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
   const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
 
+  const newPaymentMemberId = searchParams.get('newPaymentForMemberId');
+  const newPaymentMemberName = searchParams.get('newPaymentForMemberName');
+
   const openFormForAdd = useCallback((prefillMember?: { id: string; name: string }) => {
     setEditingPayment(null);
     setInitialMemberForForm(prefillMember || null);
     setIsFormOpen(true);
   }, []);
 
-  // Extract values from searchParams outside useEffect
-  const memberIdQuery = searchParams.get('newPaymentForMemberId');
-  const memberNameQuery = searchParams.get('newPaymentForMemberName');
-
   useEffect(() => {
-    if (memberIdQuery && memberNameQuery) {
-      openFormForAdd({ id: memberIdQuery, name: decodeURIComponent(memberNameQuery) });
-      router.replace(currentPathname, { scroll: false }); 
+    if (newPaymentMemberId && newPaymentMemberName) {
+      openFormForAdd({ id: newPaymentMemberId, name: decodeURIComponent(newPaymentMemberName) });
     }
-  // Use extracted values in dependency array
-  }, [memberIdQuery, memberNameQuery, router, openFormForAdd, currentPathname]);
+  }, [newPaymentMemberId, newPaymentMemberName, openFormForAdd]);
+
+  const handleFormOpenChange = (isOpen: boolean) => {
+    setIsFormOpen(isOpen);
+    // If the dialog is closing AND it was opened via query param, clean the URL.
+    if (!isOpen && newPaymentMemberId) {
+        router.replace(currentPathname, { scroll: false });
+    }
+  };
 
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
@@ -277,7 +282,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
       <PaymentFormDialog 
         isOpen={isFormOpen} 
-        onOpenChange={setIsFormOpen} 
+        onOpenChange={handleFormOpenChange}
         paymentItem={editingPayment} 
         members={members} 
         onSubmit={editingPayment ? handleUpdatePaymentSubmit : handleAddPaymentSubmit}
