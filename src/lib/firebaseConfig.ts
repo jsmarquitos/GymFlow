@@ -4,7 +4,7 @@ import { getFirestore, serverTimestamp as firestoreServerTimestamp } from 'fireb
 import { getStorage } from 'firebase/storage';
 import { getAuth } from 'firebase/auth';
 
-const firebaseConfig: FirebaseOptions = {
+export const firebaseConfig: FirebaseOptions = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -41,4 +41,4 @@ const storage = getStorage(app);
 const auth = getAuth(app);
 const serverTimestamp = firestoreServerTimestamp; // Export serverTimestamp
 
-export { app, db, storage, auth, serverTimestamp };
+export { app, db, storage, auth, serverTimestamp, firebaseConfig };

@@ -3,15 +3,16 @@
 import type { User as AppUserType, UserRole, UserDocument, AdminMember } from '@/types';
 import { useRouter, usePathname } from 'next/navigation';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { auth, db, serverTimestamp } from '@/lib/firebaseConfig';
+import { auth, db, serverTimestamp, firebaseConfig } from '@/lib/firebaseConfig';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
-  createUserWithEmailAndPassword,
   type User as FirebaseUser
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, collection, query, where, getDocs, limit, addDoc } from 'firebase/firestore';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth as getTempAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 
 const USERS_COLLECTION = 'users';
 const MEMBERS_COLLECTION = 'members'; // For gym members
@@ -215,36 +216,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
           // Valid AdminMember, DNI matches. Create Firebase Auth user and role doc.
           console.log(`[AuthContext LOGIN_INFO] AdminMember ${email} found with matching DNI. Proceeding to create Firebase Auth account and role doc.`);
-          try {
-            const newUserCredential = await createUserWithEmailAndPassword(auth, email, password); // password is DNI
-            const newFirebaseUser = newUserCredential.user;
-            console.log(`[AuthContext LOGIN_SUCCESS_MEMBER_CONVERSION_AUTH] New Firebase Auth user created for member: ${newFirebaseUser.uid}`);
+          const result = await createNewUserWithRole(email, password, 'member', adminMemberData.name, adminMemberDoc.id);
 
-            const userDocData: UserDocument = {
-              email: newFirebaseUser.email!,
-              role: 'member',
-              memberId: adminMemberDoc.id,
-              displayName: adminMemberData.name,
-              createdAt: serverTimestamp(),
-            };
-            await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
-            console.log(`[AuthContext LOGIN_SUCCESS_MEMBER_CONVERSION_FIRESTORE] Firestore user document created for new member: ${newFirebaseUser.uid}`);
-            
-            // signInWithEmailAndPassword after creation is not strictly necessary as createUserWithEmailAndPassword also signs the user in.
-            // onAuthStateChanged will handle the rest.
-            // setIsLoading(false) will be handled by onAuthStateChanged.
+          if(result.success) {
+            // After creating, we need to sign them in.
+            await signInWithEmailAndPassword(auth, email, password);
             return { success: true };
-
-          } catch (creationError: any) {
-            setIsLoading(false);
-            console.error("[AuthContext LOGIN_ERROR_MEMBER_CONVERSION] Error during member Firebase Auth/role creation:", creationError);
-            let creationMessage = 'Error al activar la cuenta de miembro.';
-            if (creationError.code === 'auth/email-already-in-use') {
-              // This shouldn't happen if the initial signIn failed with user-not-found, but as a safeguard.
-              creationMessage = 'Este correo ya tiene una cuenta de autenticación. Intenta iniciar sesión directamente.';
-            }
-            return { success: false, message: creationMessage };
+          } else {
+             setIsLoading(false);
+             return { success: false, message: result.message || 'Error al activar la cuenta de miembro.' };
           }
+          
         } catch (dbError) {
           setIsLoading(false);
           console.error("[AuthContext LOGIN_ERROR_MEMBER_DB_QUERY] Error querying AdminMember records:", dbError);
@@ -259,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { success: false, message: 'Error al iniciar sesión. Inténtalo de nuevo.' };
       }
     }
-  }, []);
+  }, [createNewUserWithRole]);
 
   const logout = useCallback(async () => {
     console.log('[AuthContext LOGOUT] Attempting sign out.');
@@ -273,87 +255,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [router]);
 
-  const createNewUserWithRole = useCallback(
+ const createNewUserWithRole = useCallback(
     async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string }> => {
-      if (!db) {
-        console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
-        return { success: false, message: "Error: Firestore no está inicializado." };
-      }
-      console.log(`[AuthContext CREATE_USER_ATTEMPT] Email: ${email}, Role: ${role}`);
-      let newFirebaseUser: FirebaseUser | null = null;
-      try {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password_plain);
-        newFirebaseUser = userCredential.user;
-        console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Firebase Auth user created: ${newFirebaseUser.uid}, Email: ${newFirebaseUser.email}`);
-
-        const userDocData: UserDocument = {
-          email: newFirebaseUser.email!,
-          role: role,
-          displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
-          createdAt: serverTimestamp()
-        };
-        
-        if (role === 'member' && memberId) {
-          userDocData.memberId = memberId;
+        if (!db) {
+            console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
+            return { success: false, message: "Error: Firestore no está inicializado." };
         }
-        
-        console.log(`[AuthContext CREATE_USER_PRE_FIRESTORE_WRITE_CHECK] 
-          Attempting to write to path: /${USERS_COLLECTION}/${newFirebaseUser.uid}
-          Data to write: ${JSON.stringify(userDocData)}
-          Current auth.currentUser on client *before setDoc*: 
-            UID: ${auth.currentUser?.uid} 
-            Email: ${auth.currentUser?.email}
-          newFirebaseUser (from createUserWithEmailAndPassword) on client:
-            UID: ${newFirebaseUser.uid}
-            Email: ${newFirebaseUser.email}
-          Is auth.currentUser.uid === newFirebaseUser.uid? ${auth.currentUser?.uid === newFirebaseUser.uid}
-        `);
+        console.log(`[AuthContext CREATE_USER_ATTEMPT] Using isolated app for: Email: ${email}, Role: ${role}`);
+
+        const tempAppName = `auth-worker-${Date.now()}`;
+        const tempApp = initializeApp(firebaseConfig, tempAppName);
+        const tempAuth = getTempAuth(tempApp);
 
         try {
+            const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password_plain);
+            const newFirebaseUser = userCredential.user;
+            console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Isolated Firebase Auth user created: ${newFirebaseUser.uid}`);
+            
+            const userDocData: UserDocument = {
+                email: newFirebaseUser.email!,
+                role: role,
+                displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
+                createdAt: serverTimestamp()
+            };
+            
+            if (role === 'member' && memberId) {
+                userDocData.memberId = memberId;
+            }
+            
             await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
             console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
-        } catch (firestoreError: any) {
-            console.error(`[AuthContext CREATE_USER_ERROR_FIRESTORE_DETAILED] Firestore setDoc failed for UID ${newFirebaseUser?.uid}. Path: /${USERS_COLLECTION}/${newFirebaseUser?.uid}. Error Code: ${firestoreError.code}, Message: ${firestoreError.message}`, firestoreError);
-            if (newFirebaseUser) {
-                console.warn(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Attempting to delete orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
-                try {
-                    await newFirebaseUser.delete();
-                    console.log(`[AuthContext CREATE_USER_ROLLBACK_AUTH] Successfully deleted orphaned Firebase Auth user: ${newFirebaseUser.uid}`);
-                } catch (deleteAuthUserError: any) {
-                    console.error(`[AuthContext CREATE_USER_ROLLBACK_AUTH_ERROR] CRITICAL: Failed to delete orphaned Firebase Auth user ${newFirebaseUser.uid}. Manual cleanup required. Error Code: ${deleteAuthUserError.code}, Message: ${deleteAuthUserError.message}`, deleteAuthUserError);
-                }
-            }
-            throw new Error(`Error al guardar el rol del usuario en Firestore: ${firestoreError.message || 'Error desconocido de Firestore.'}`);
-        }
-        return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
 
-      } catch (error: any) {
-        console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
-        let message = "Error al crear el usuario.";
-        if (error.code) {
-            switch (error.code) {
-                case 'auth/email-already-in-use':
-                  message = 'Este correo electrónico ya está registrado en Firebase Authentication.';
-                  console.error(`[AuthContext CREATE_USER_ERROR_FIREBASE_AUTH] Firebase Authentication reports: email "${email}" is already in use. The user needs to check the Firebase Authentication console to remove it if they wish to re-create it through this app. Error Code: ${error.code}`);
-                  break;
-                case 'auth/weak-password':
-                  message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
-                  break;
-                case 'auth/invalid-email':
-                  message = 'El formato del correo electrónico no es válido.';
-                  break;
-                default:
-                  message = `Error de Autenticación: ${error.message || error.code || "Error desconocido."}`;
+            return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
+
+        } catch (error: any) {
+            console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
+            let message = "Error al crear el usuario.";
+            if (error.code) {
+                switch (error.code) {
+                    case 'auth/email-already-in-use':
+                        message = 'Este correo electrónico ya está registrado.';
+                        break;
+                    case 'auth/weak-password':
+                        message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
+                        break;
+                    case 'auth/invalid-email':
+                        message = 'El formato del correo electrónico no es válido.';
+                        break;
+                    default:
+                        message = `Error de Autenticación: ${error.message || error.code || "Error desconocido."}`;
+                }
+            } else if (error.message) {
+                message = error.message;
             }
-        } else if (error.message) {
-            message = error.message;
+            console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
+            return { success: false, message: message, errorCode: error.code };
+        } finally {
+            // IMPORTANT: Clean up the temporary app instance to avoid memory leaks
+            await deleteApp(tempApp);
+            console.log(`[AuthContext CREATE_USER_CLEANUP] Isolated app instance ${tempAppName} deleted.`);
         }
-        console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
-        return { success: false, message: message, errorCode: error.code };
-      }
     },
     []
-  );
+);
 
   return (
     <AuthContext.Provider value={{ user, login, logout, isLoading, createNewUserWithRole }}>
