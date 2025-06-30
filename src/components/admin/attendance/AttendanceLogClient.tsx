@@ -1,15 +1,13 @@
-
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import type { CheckinLogEntry } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RotateCcw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
-import { collection, getDocs, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
+import { collection, query, orderBy, limit as firestoreLimit, onSnapshot } from 'firebase/firestore';
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 const LOGS_FETCH_LIMIT = 100; 
@@ -20,7 +18,7 @@ export function AttendanceLogClient() {
   const [searchTerm, setSearchTerm] = useState("");
   const { toast } = useToast();
 
-  const fetchLogs = useCallback(async (fetchLimit = LOGS_FETCH_LIMIT) => {
+  useEffect(() => {
     setIsLoading(true);
     if (!db) {
       toast({
@@ -32,27 +30,32 @@ export function AttendanceLogClient() {
       setIsLoading(false);
       return;
     }
-    try {
-      const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
-      const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(fetchLimit));
-      const querySnapshot = await getDocs(q);
-      const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
-      setLogs(fetchedLogs);
-    } catch (error) {
-      console.error("Error obteniendo registros de check-in desde Firestore", error);
-      setLogs([]);
-      toast({
-        title: "Error al Cargar Registros",
-        description: "No se pudieron cargar los registros de asistencia desde Firestore.",
-        variant: "destructive",
-      });
-    }
-    setIsLoading(false);
+
+    const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
+    const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+
+    const unsubscribe = onSnapshot(q, 
+      (querySnapshot) => {
+        const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
+        setLogs(fetchedLogs);
+        setIsLoading(false);
+      },
+      (error) => {
+        console.error("Error obteniendo registros de check-in en tiempo real desde Firestore", error);
+        setLogs([]);
+        setIsLoading(false);
+        toast({
+          title: "Error al Cargar Registros",
+          description: "No se pudieron cargar los registros de asistencia en tiempo real.",
+          variant: "destructive",
+        });
+      }
+    );
+
+    // Cleanup function to unsubscribe from the listener when the component unmounts
+    return () => unsubscribe();
   }, [toast]);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
 
   const filteredLogs = useMemo(() => {
     if (!searchTerm.trim()) {
@@ -80,10 +83,7 @@ export function AttendanceLogClient() {
               className="pl-10 w-full"
             />
           </div>
-          <Button onClick={() => fetchLogs()} variant="outline" size="sm" disabled={isLoading} className="w-full sm:w-auto">
-            <RotateCcw className="mr-2 h-4 w-4" />
-            Recargar Registros
-          </Button>
+          {/* Refresh button is removed as the data is now real-time */}
         </div>
         <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} />
       </div>
