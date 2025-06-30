@@ -4,7 +4,7 @@
 import type { AdminMember } from "@/types";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs, where, limit } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth"; 
 
 interface MemberContextType {
@@ -21,6 +21,7 @@ interface MemberContextType {
 export const MemberContext = createContext<MemberContextType | undefined>(undefined);
 
 const MEMBERS_COLLECTION = 'members';
+const USERS_COLLECTION = 'users';
 
 export function MemberProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<AdminMember[]>([]);
@@ -106,14 +107,43 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteMember = useCallback(async (memberId: string) => {
-    if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
+    if (!db) {
+      console.error("Firestore no inicializado (MemberContext).");
+      return;
+    }
     try {
+      const batch = writeBatch(db);
+
+      // 1. Delete the member document
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
-      await deleteDoc(memberDocRef);
+      batch.delete(memberDocRef);
+      console.log(`[MemberContext] Member ${memberId} queued for deletion.`);
+
+      // 2. Find and delete the corresponding user document from the 'users' collection
+      const usersCollectionRef = collection(db, USERS_COLLECTION);
+      const q = query(usersCollectionRef, where("memberId", "==", memberId), limit(1));
+      
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        const userDoc = querySnapshot.docs[0];
+        batch.delete(userDoc.ref);
+        console.log(`[MemberContext] User document ${userDoc.id} (linked to member ${memberId}) queued for deletion.`);
+      } else {
+        console.log(`[MemberContext] No user document found linked to member ${memberId}. No user doc to delete.`);
+      }
+
+      // 3. Commit the batch
+      await batch.commit();
+      console.log(`[MemberContext] Deletion batch for member ${memberId} committed successfully.`);
+      
+      // The onSnapshot listeners will update the local state automatically.
+
     } catch (error) {
-      console.error("Error al eliminar miembro de Firestore (MemberContext):", error);
+      console.error("Error al eliminar miembro y/o usuario de Firestore (MemberContext):", error);
     }
   }, []);
+
 
   const getMemberById = useCallback((memberId: string): AdminMember | undefined => {
     return members.find(member => member.id === memberId);
