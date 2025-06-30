@@ -1,97 +1,205 @@
+rules_version = '2';
 
-{
-  "rules": {
-    "//": "Default to private access",
-    "databases": {
-      "database": {
-        "documents": {
-          "match": "/{document=**}" : {
-            "allow read, write": "if false;"
-          },
+service cloud.firestore {
+  match /databases/{database}/documents {
+  
+    // Helper functions to check user roles from the 'users' collection
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+    
+    function isUserAuthenticated() {
+      return request.auth != null;
+    }
 
-          "//": "Helper functions",
-          "function isAuthenticated()": "return request.auth != null;",
-          "function isOwner(userId)": "return request.auth.uid == userId;",
-          "function getRole()": "return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;",
-          "function isAdmin()": "return getRole() == 'admin';",
-          "function isReception()": "return getRole() == 'reception';",
-          "function isMember()": "return getRole() == 'member';",
-          "function getMemberId()": "return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId;",
-          
-          "//": "Users collection",
-          "match": "/users/{userId}" : {
-            "allow read": "if isAuthenticated();",
-            "allow create": "if (isOwner(userId)) || ((isAdmin() || isReception()) && request.resource.data.role == 'member');",
-            "allow update": "if isAdmin() || isReception();",
-            "allow delete": "if isAdmin();"
-          },
-          
-          "//": "Gym settings collection: public read, admin write",
-          "match": "/gym_config/{docId}": {
-            "allow read": "if true;",
-            "allow write": "if isAdmin();"
-          },
+    function isOwner(userId) {
+      return isUserAuthenticated() && request.auth.uid == userId;
+    }
 
-          "//": "Subscription plans: public read, admin write",
-          "match": "/subscriptionPlans/{planId}": {
-            "allow read": "if true;",
-            "allow write": "if isAdmin();"
-          },
+    function isAdmin() {
+      return isUserAuthenticated() && getUserRole(request.auth.uid) == 'admin';
+    }
+    
+    function isReception() {
+        return isUserAuthenticated() && getUserRole(request.auth.uid) == 'reception';
+    }
 
-          "//": "Instructors: public read, admin write",
-          "match": "/instructors/{instructorId}": {
-            "allow read": "if true;",
-            "allow write": "if isAdmin();"
-          },
-          
-          "//": "Classes collection: public read, admin/reception write",
-          "match": "/classes/{classId}": {
-            "allow read": "if true;",
-            "allow write": "if isAdmin() || isReception();"
-          },
+    function isMember() {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid));
+      // A member must have a role of 'member' AND a valid memberId linked in their user profile.
+      return isUserAuthenticated() 
+             && userDoc.data.role == 'member'
+             && 'memberId' in userDoc.data
+             && userDoc.data.memberId != null;
+    }
+    
+    // --- Collection: users ---
+    // Stores user roles and links to other data (like member profiles)
+    match /users/{userId} {
+      // READ:
+      // - Admins can read any user document.
+      // - Logged-in users can read their own document.
+      allow read: if isAdmin() || isOwner(userId);
+      
+      // UPDATE:
+      // - Admins can update any user document (e.g., to change roles).
+      allow update: if isAdmin();
+      
+      // CREATE: 
+      // - A new user can create their own document (critical for signup race condition).
+      // - Admin/Reception can create new 'member' users.
+      allow create: if isOwner(userId) ||
+                       ((isAdmin() || isReception()) && request.resource.data.role == 'member');
 
-          "//": "Class bookings: members can create their own, admins/reception can read all",
-          "match": "/classBookings/{bookingId}": {
-            "allow read": "if isAdmin() || isReception();",
-            "allow create": "if isMember() && request.resource.data.memberId != null && request.resource.data.memberId == getMemberId();"
-          },
+      // DELETE:
+      // - Admins can delete user documents.
+      allow delete: if isAdmin();
+    }
+    
+    // --- Collection: members ---
+    // Stores the gym member's profile information
+    match /members/{memberId} {
+        // READ:
+        // - Admin/Reception can read all member data.
+        // - Any authenticated user can read member data (needed for check-in by DNI lookup, etc).
+        allow read: if isUserAuthenticated();
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admin/Reception can manage member records.
+        allow write: if isAdmin() || isReception();
+    }
+    
+    // --- Collection: classes ---
+    // Stores the templates/definitions for each class offered.
+    match /classes/{classId} {
+        // READ:
+        // - Anyone can read the class schedule.
+        allow read: if true;
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admin/Reception can manage the class schedules.
+        allow write: if isAdmin() || isReception();
+    }
 
-          "//": "Hierarchy levels: admin/reception read, admin write",
-          "match": "/hierarchyLevels/{levelId}": {
-            "allow read": "if isAdmin() || isReception();",
-            "allow write": "if isAdmin();"
-          },
-          
-          "//": "Members collection: admin/reception read/write, public read for check-in purposes",
-          "match": "/members/{memberId}": {
-            "allow read": "if isAdmin() || isReception() || request.auth == null;",
-            "allow create, update": "if isAdmin() || isReception();",
-            "allow delete": "if isAdmin();"
-          },
+    // --- Collection: classBookings ---
+    // Individual records of a member booking a spot in a class for a specific date.
+    match /classBookings/{bookingId} {
+        // READ:
+        // - Admin/Reception can see all bookings.
+        // - A member can read their own bookings.
+        allow read: if isAdmin() || isReception() || 
+                       (isMember() && resource.data.userId == request.auth.uid);
+                       
+        // CREATE:
+        // - A member can create a booking for themselves.
+        //   Security checks:
+        //   1. Must have 'member' role and a valid 'memberId' in their user profile.
+        //   2. The 'userId' in the booking must match their auth UID.
+        //   3. The 'memberId' in the booking must match their profile's memberId.
+        allow create: if isMember() && 
+                         request.resource.data.userId == request.auth.uid &&
+                         request.resource.data.memberId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId;
+                         
+        // UPDATE / DELETE:
+        // - A member can only cancel (delete) their own booking. No updates allowed for simplicity.
+        // - Admin/Reception can delete any booking.
+        allow update: if false; // No updates allowed.
+        allow delete: if isAdmin() || isReception() || 
+                         (isMember() && resource.data.userId == request.auth.uid);
+    }
+    
+    // --- Collection: subscriptionPlans ---
+    // Stores the different subscription plans available.
+    match /subscriptionPlans/{planId} {
+        // READ:
+        // - Anyone can read the available plans.
+        allow read: if true;
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admins can manage subscription plans.
+        allow write: if isAdmin();
+    }
+    
+    // --- Collection: hierarchyLevels ---
+    // Stores the hierarchy levels for members (Beginner, Advanced, etc.).
+    match /hierarchyLevels/{levelId} {
+        // READ:
+        // - Admin/Reception need to read these to assign them to members.
+        allow read: if isAdmin() || isReception();
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admins can manage hierarchy levels.
+        allow write: if isAdmin();
+    }
+    
+    // --- Collection: instructors ---
+    // Stores instructor profiles.
+    match /instructors/{instructorId} {
+        // READ:
+        // - Anyone can see the list of instructors.
+        allow read: if true;
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admins can manage instructors.
+        allow write: if isAdmin();
+    }
+    
+    // --- Collection: payments ---
+    // Stores payment records for members.
+    match /payments/{paymentId} {
+        // READ/WRITE:
+        // - Only Admin/Reception can manage payment records.
+        allow read, write: if isAdmin() || isReception();
+    }
+    
+    // --- Collection: gym_config ---
+    // Stores general gym settings.
+    match /gym_config/{configId} {
+        // READ:
+        // - Anyone can read the gym settings (name, address, etc.).
+        allow read: if true;
+        
+        // WRITE (CREATE, UPDATE, DELETE):
+        // - Only Admins can change the gym settings.
+        allow write: if isAdmin();
+    }
 
-          "//": "Payments collection: admin/reception read/write",
-          "match": "/payments/{paymentId}": {
-            "allow read, write": "if isAdmin() || isReception();"
-          },
+    // --- Collection: checkinLogs ---
+    // Stores a log of every check-in attempt.
+    match /checkinLogs/{logId} {
+        // READ:
+        // - Admin/Reception can read the logs.
+        allow read: if isAdmin() || isReception();
 
-          "//": "Accounting collection: admin read/write",
-          "match": "/accountingEntries/{entryId}": {
-            "allow read, write": "if isAdmin();"
-          },
-          
-          "//": "Check-in logs: Public can write (check-in screen), admin/reception can read",
-          "match": "/checkinLogs/{logId}": {
-             "allow read": "if isAdmin() || isReception();",
-             "allow create": "if true;"
-          },
+        // CREATE:
+        // - Anyone can create a log entry (check-in kiosk is unauthenticated).
+        allow create: if true;
 
-          "//": "Admin notifications: Public can write (check-in screen), admin/reception can read/update",
-          "match": "/adminNotifications/{notifId}": {
-            "allow read, update": "if isAdmin() || isReception();",
-            "allow create": "if true;"
-          }
-        }
-      }
+        // No updates or deletes allowed on logs.
+        allow update, delete: if false;
+    }
+
+    // --- Collection: adminNotifications ---
+    // Stores notifications for admins (e.g., check-in issues).
+    match /adminNotifications/{notificationId} {
+        // READ/UPDATE:
+        // - Admins can read/update notifications (e.g., mark as read).
+        allow read, update: if isAdmin();
+
+        // CREATE:
+        // - Anyone can create a notification (check-in kiosk).
+        allow create: if true;
+
+        // No deletes allowed on notifications.
+        allow delete: if false;
+    }
+    
+    // --- Collection: accountingEntries ---
+    // Stores accounting entries (income/expenses).
+    match /accountingEntries/{entryId} {
+        // READ/WRITE:
+        // - Only Admins can manage accounting records.
+        allow read, write: if isAdmin();
     }
   }
 }
