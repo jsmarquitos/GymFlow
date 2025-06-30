@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -62,7 +61,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       memberId: "",
       paymentDate: today,
       amount: 0,
-      paymentMethod: "Efectivo" as PaymentMethod,
+      paymentMethod: "Transferencia Bancaria" as PaymentMethod,
       coveredPeriodStart: today,
       coveredPeriodEnd: new Date(today.getFullYear(), today.getMonth() + 1, today.getDate()),
       status: "Pagado" as PaymentStatus,
@@ -388,8 +387,3 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     </Dialog>
   );
 }
-
-    
-
-    
-
