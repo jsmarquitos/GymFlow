@@ -35,13 +35,13 @@ const daysOfWeek = [
 ];
 
 const chartConfig = {
+  Domingo: { label: "Domingo", color: "hsl(var(--chart-7))" }, 
   Lunes: { label: "Lunes", color: "hsl(var(--chart-1))" },
   Martes: { label: "Martes", color: "hsl(var(--chart-2))" },
   Miércoles: { label: "Miércoles", color: "hsl(var(--chart-3))" },
   Jueves: { label: "Jueves", color: "hsl(var(--chart-4))" },
   Viernes: { label: "Viernes", color: "hsl(var(--chart-5))" },
-  Sábado: { label: "Sábado", color: "hsl(var(--color-orange, 24 9.8% 70%))" }, 
-  Domingo: { label: "Domingo", color: "hsl(var(--color-purple, 262 83.3% 57.8%))" }, 
+  Sábado: { label: "Sábado", color: "hsl(var(--chart-6))" }, 
 } satisfies ChartConfig;
 
 // Custom Legend Component

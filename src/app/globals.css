@@ -42,6 +42,8 @@
     --chart-3: 12 76% 61%;  /* orange */
     --chart-4: 173 58% 39%; /* green */
     --chart-5: 43 74% 66%;  /* yellow */
+    --chart-6: 220 84% 63%; /* blue */
+    --chart-7: 340 82% 52%; /* pink */
 
     --radius: 0.5rem;
 
@@ -94,6 +96,8 @@
     --chart-3: 30 90% 65%;  /* bright orange */
     --chart-4: 140 60% 60%; /* sea green */
     --chart-5: 50 95% 60%;  /* bright yellow */
+    --chart-6: 210 100% 65%; /* bright blue */
+    --chart-7: 330 85% 65%; /* bright pink */
 
     /* Sidebar specific colors for dark mode */
     --sidebar-background: 208 20% 12%; /* Even darker for sidebar */
