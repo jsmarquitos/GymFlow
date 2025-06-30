@@ -72,7 +72,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     };
 
     if (!authIsLoading) {
-      if (user && user.role === 'admin') {
+      if (user && (user.role === 'admin' || user.role === 'reception')) {
         setIsLoading(true);
         loadAccountingEntries();
       } else {
