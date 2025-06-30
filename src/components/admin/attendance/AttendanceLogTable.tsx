@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { CheckinLogEntry } from "@/types";
@@ -42,6 +41,16 @@ export function AttendanceLogTable({ logs, isLoading }: AttendanceLogTableProps)
       case 'error': return <AlertCircle className="mr-1.5 h-3.5 w-3.5 text-destructive-foreground" />;
       case 'info': return <Fingerprint className="mr-1.5 h-3.5 w-3.5" />;
       default: return null;
+    }
+  };
+
+  const translateStatus = (status: CheckinLogEntry['statusShown']): string => {
+    switch (status) {
+      case 'success': return 'Éxito';
+      case 'warning': return 'Advertencia';
+      case 'error': return 'Error';
+      case 'info': return 'Informativo';
+      default: return status.charAt(0).toUpperCase() + status.slice(1);
     }
   };
 
@@ -109,7 +118,7 @@ export function AttendanceLogTable({ logs, isLoading }: AttendanceLogTableProps)
                     )}
                   >
                     {getStatusIcon(log.statusShown)}
-                    {log.statusShown.charAt(0).toUpperCase() + log.statusShown.slice(1)}
+                    {translateStatus(log.statusShown)}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-xs max-w-xs truncate" title={log.messageShown}>{log.messageShown}</TableCell>
