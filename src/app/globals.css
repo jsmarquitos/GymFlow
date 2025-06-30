@@ -5,40 +5,40 @@
 
 @layer base {
   :root {
-    /* Light Theme Variables (Inspired by the provided image) */
-    --background: 210 20% 98%; /* Very light gray, almost white */
-    --foreground: 210 15% 25%; /* Dark gray/blue text */
+    /* Light Theme Variables (Burgundy & Gray) */
+    --background: 0 0% 98%;      /* Almost white */
+    --foreground: 215 10% 15%;   /* Dark, cool gray for text */
 
-    --card: 0 0% 100%;       /* White for cards, tables */
-    --card-foreground: 210 15% 25%; /* Dark gray/blue text for cards */
+    --card: 0 0% 100%;          /* White for cards, tables */
+    --card-foreground: 215 10% 15%;
 
-    --popover: 0 0% 100%;    /* White for popovers */
-    --popover-foreground: 210 15% 25%; /* Dark gray/blue text for popovers */
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 10% 15%;
 
-    /* Primary: Vibrant Cyan, adjusted darker (original: 199 100% 63%) */
-    --primary: 199 100% 53%; 
-    --primary-foreground: 210 20% 5%; /* Darker text for cyan */
+    /* Primary: Deep Burgundy #820134 -> HSL 335 98% 26% (adjusted for UI) */
+    --primary: 335 98% 30%;
+    --primary-foreground: 0 0% 100%; /* White text on primary */
 
-    --secondary: 210 15% 92%; /* Light gray for secondary buttons */
-    --secondary-foreground: 210 15% 35%; /* Darker gray text for secondary buttons */
+    --secondary: 210 15% 92%;    /* Very light gray for secondary buttons */
+    --secondary-foreground: 215 10% 25%;
 
-    --muted: 210 15% 92%;     /* Light gray for muted elements (can be same as secondary bg) */
-    --muted-foreground: 210 15% 55%; /* Medium gray for muted text */
+    --muted: 210 15% 92%;
+    --muted-foreground: 215 10% 45%;
 
-    /* Accent: Electric Purple #BE79DF (approx HSL: 278 56% 67%) for light theme */
-    --accent: 278 56% 67%;   
+    /* Accent: Cool Gray #798081 -> HSL 192 4% 49% */
+    --accent: 192 4% 49%;
     --accent-foreground: 0 0% 100%; /* White text on accent */
 
-    --destructive: 0 80% 50%; /* Red for destructive actions */
-    --destructive-foreground: 0 0% 100%; /* White for text on destructive */
+    --destructive: 0 80% 50%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 210 15% 90%;    /* Light gray border for tables, cards */
-    --input: 210 15% 85%;     /* Light gray for input borders (input bg is card/white) */
-    --ring: 199 100% 53%;     /* Primary color for rings (adjusted to match new primary) */
+    --border: 210 15% 90%;
+    --input: 210 15% 85%;
+    --ring: 335 98% 30%;
     
-    /* Chart colors for light theme - can be adjusted */
-    --chart-1: 199 100% 53%; /* primary (adjusted) */
-    --chart-2: 278 56% 67%; /* accent */
+    /* Chart colors for light theme */
+    --chart-1: 335 98% 30%; /* primary */
+    --chart-2: 192 4% 49%;  /* accent */
     --chart-3: 12 76% 61%;  /* orange */
     --chart-4: 173 58% 39%; /* green */
     --chart-5: 43 74% 66%;  /* yellow */
@@ -48,51 +48,49 @@
     --radius: 0.5rem;
 
     /* Sidebar specific colors for light theme */
-    --sidebar-background: 210 20% 97%; /* Very light gray, slightly different from main bg */
-    --sidebar-foreground: 210 15% 20%;   /* Dark text for contrast */
-    --sidebar-accent: 278 56% 67%; /* Purple for sidebar accent */
-    --sidebar-accent-foreground: 0 0% 100%; /* White text on purple accent */
-    --sidebar-border: 210 15% 88%;    /* Light gray border for sidebar */
-    --sidebar-ring: 278 56% 67%;      /* Purple for rings */
+    --sidebar-background: 210 20% 97%;
+    --sidebar-foreground: 215 10% 15%;
+    --sidebar-accent: 335 98% 30%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 210 15% 88%;
+    --sidebar-ring: 335 98% 30%;
   }
 
   .dark {
-    /* Dark Theme Variables (GymFlow Specific Colors) */
-    /* Background: Dark Gray #222831 (approx HSL: 208 19% 16%) */
-    --background: 208 19% 16%;   
-    --foreground: 210 10% 85%;   /* Light gray text for contrast */
+    /* Dark Theme Variables (Burgundy & Gray) */
+    --background: 192 5% 12%;   /* Dark version of the gray */
+    --foreground: 192 5% 85%;   /* Light version of the gray */
 
-    --card: 208 18% 20%;          /* Slightly lighter dark gray for cards */
-    --card-foreground: 210 10% 85%; 
+    --card: 192 5% 16%;
+    --card-foreground: 192 5% 85%; 
 
-    --popover: 208 20% 14%;       /* Darker gray for popovers */
-    --popover-foreground: 210 10% 85%;
+    --popover: 192 5% 10%;
+    --popover-foreground: 192 5% 85%;
 
-    /* Primary: Vibrant Cyan #42C2FF (approx HSL: 199 100% 63%) */
-    --primary: 199 100% 63%;       
-    --primary-foreground: 210 20% 10%; /* Dark text on cyan for accessibility */
+    /* Primary: Brighter Burgundy for dark mode */
+    --primary: 335 80% 55%;
+    --primary-foreground: 0 0% 100%;
 
-    /* Secondary for dark theme - can be a muted version of accent or a different gray */
-    --secondary: 208 15% 25%;    
-    --secondary-foreground: 210 10% 80%;
+    --secondary: 192 5% 25%;
+    --secondary-foreground: 192 5% 80%;
 
-    --muted: 208 15% 25%;         
-    --muted-foreground: 210 10% 60%; 
+    --muted: 192 5% 25%;
+    --muted-foreground: 192 5% 55%; 
 
-    /* Accent: Electric Purple #BE79DF (approx HSL: 278 56% 67%) */
-    --accent: 278 56% 67%;        
-    --accent-foreground: 0 0% 100%; /* White text on purple */
+    /* Accent: Cool Gray #798081 */
+    --accent: 192 4% 49%;
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 70% 55%;     
+    --destructive: 0 70% 55%;
     --destructive-foreground: 0 0% 95%;
 
-    --border: 208 15% 28%;        
-    --input: 208 15% 30%;         
-    --ring: 199 100% 63%; /* Primary Cyan for rings */
+    --border: 192 5% 20%;
+    --input: 192 5% 28%;
+    --ring: 335 80% 55%;
     
-    /* Chart colors for dark theme - ensure good contrast */
-    --chart-1: 199 100% 63%; /* primary cyan */
-    --chart-2: 278 56% 67%; /* accent purple */
+    /* Chart colors for dark theme */
+    --chart-1: 335 80% 55%; /* primary */
+    --chart-2: 192 4% 49%;  /* accent */
     --chart-3: 30 90% 65%;  /* bright orange */
     --chart-4: 140 60% 60%; /* sea green */
     --chart-5: 50 95% 60%;  /* bright yellow */
@@ -100,12 +98,12 @@
     --chart-7: 330 85% 65%; /* bright pink */
 
     /* Sidebar specific colors for dark mode */
-    --sidebar-background: 208 20% 12%; /* Even darker for sidebar */
-    --sidebar-foreground: 0 0% 96%;   
-    --sidebar-accent: 278 56% 70%; /* Lighter purple for sidebar accent */
+    --sidebar-background: 192 5% 10%;
+    --sidebar-foreground: 192 5% 90%;
+    --sidebar-accent: 335 80% 55%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 208 15% 20%;    
-    --sidebar-ring: 278 56% 70%;
+    --sidebar-border: 192 5% 15%;
+    --sidebar-ring: 335 80% 55%;
   }
 }
 
