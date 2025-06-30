@@ -120,6 +120,69 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }, []);
 
+  const createNewUserWithRole = useCallback(
+    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string }> => {
+        if (!db) {
+            console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
+            return { success: false, message: "Error: Firestore no está inicializado." };
+        }
+        console.log(`[AuthContext CREATE_USER_ATTEMPT] Using isolated app for: Email: ${email}, Role: ${role}`);
+
+        const tempAppName = `auth-worker-${Date.now()}`;
+        const tempApp = initializeApp(firebaseConfig, tempAppName);
+        const tempAuth = getTempAuth(tempApp);
+
+        try {
+            const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password_plain);
+            const newFirebaseUser = userCredential.user;
+            console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Isolated Firebase Auth user created: ${newFirebaseUser.uid}`);
+            
+            const userDocData: UserDocument = {
+                email: newFirebaseUser.email!,
+                role: role,
+                displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
+                createdAt: serverTimestamp()
+            };
+            
+            if (role === 'member' && memberId) {
+                userDocData.memberId = memberId;
+            }
+            
+            await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
+            console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
+
+            return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
+
+        } catch (error: any) {
+            console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
+            let message = "Error al crear el usuario.";
+            if (error.code) {
+                switch (error.code) {
+                    case 'auth/email-already-in-use':
+                        message = 'Este correo electrónico ya está registrado.';
+                        break;
+                    case 'auth/weak-password':
+                        message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
+                        break;
+                    case 'auth/invalid-email':
+                        message = 'El formato del correo electrónico no es válido.';
+                        break;
+                    default:
+                        message = `Error de Autenticación: ${error.message || error.code || "Error desconocido."}`;
+                }
+            } else if (error.message) {
+                message = error.message;
+            }
+            console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
+            return { success: false, message: message, errorCode: error.code };
+        } finally {
+            // IMPORTANT: Clean up the temporary app instance to avoid memory leaks
+            await deleteApp(tempApp);
+            console.log(`[AuthContext CREATE_USER_CLEANUP] Isolated app instance ${tempAppName} deleted.`);
+        }
+    },
+    []
+);
 
   useEffect(() => {
     console.log('[AuthContext SUBSCRIBER_EFFECT] Setting up onAuthStateChanged listener. Pathname:', pathname);
@@ -254,70 +317,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error("[AuthContext LOGOUT_ERROR] Error during sign out:", error);
     }
   }, [router]);
-
- const createNewUserWithRole = useCallback(
-    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string }> => {
-        if (!db) {
-            console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
-            return { success: false, message: "Error: Firestore no está inicializado." };
-        }
-        console.log(`[AuthContext CREATE_USER_ATTEMPT] Using isolated app for: Email: ${email}, Role: ${role}`);
-
-        const tempAppName = `auth-worker-${Date.now()}`;
-        const tempApp = initializeApp(firebaseConfig, tempAppName);
-        const tempAuth = getTempAuth(tempApp);
-
-        try {
-            const userCredential = await createUserWithEmailAndPassword(tempAuth, email, password_plain);
-            const newFirebaseUser = userCredential.user;
-            console.log(`[AuthContext CREATE_USER_SUCCESS_AUTH] Isolated Firebase Auth user created: ${newFirebaseUser.uid}`);
-            
-            const userDocData: UserDocument = {
-                email: newFirebaseUser.email!,
-                role: role,
-                displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
-                createdAt: serverTimestamp()
-            };
-            
-            if (role === 'member' && memberId) {
-                userDocData.memberId = memberId;
-            }
-            
-            await setDoc(doc(db, USERS_COLLECTION, newFirebaseUser.uid), userDocData);
-            console.log(`[AuthContext CREATE_USER_SUCCESS_FIRESTORE] Firestore document created for UID: ${newFirebaseUser.uid}`);
-
-            return { success: true, message: "Usuario creado exitosamente.", userId: newFirebaseUser.uid };
-
-        } catch (error: any) {
-            console.error("[AuthContext CREATE_USER_ERROR_DETAILED] Detailed error in createNewUserWithRole:", error);
-            let message = "Error al crear el usuario.";
-            if (error.code) {
-                switch (error.code) {
-                    case 'auth/email-already-in-use':
-                        message = 'Este correo electrónico ya está registrado.';
-                        break;
-                    case 'auth/weak-password':
-                        message = 'La contraseña es demasiado débil. Debe tener al menos 6 caracteres.';
-                        break;
-                    case 'auth/invalid-email':
-                        message = 'El formato del correo electrónico no es válido.';
-                        break;
-                    default:
-                        message = `Error de Autenticación: ${error.message || error.code || "Error desconocido."}`;
-                }
-            } else if (error.message) {
-                message = error.message;
-            }
-            console.error(`[AuthContext CREATE_USER_ERROR_FINAL_MESSAGE] Displaying error: ${message}`);
-            return { success: false, message: message, errorCode: error.code };
-        } finally {
-            // IMPORTANT: Clean up the temporary app instance to avoid memory leaks
-            await deleteApp(tempApp);
-            console.log(`[AuthContext CREATE_USER_CLEANUP] Isolated app instance ${tempAppName} deleted.`);
-        }
-    },
-    []
-);
 
   return (
     <AuthContext.Provider value={{ user, login, logout, isLoading, createNewUserWithRole }}>
