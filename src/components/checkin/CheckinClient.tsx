@@ -111,17 +111,11 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [form, onVipCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
-    if (!memberDisplayInfo && !error && !isSubmitting) {
-      focusDniInput();
-    }
-  }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
-
-  useEffect(() => {
     if (memberDisplayInfo || error) {
       clearResetTimer();
       resetTimerRef.current = setTimeout(() => {
         handleClear();
-      }, 7000);
+      }, 4000);
     }
     return () => {
       clearResetTimer();
