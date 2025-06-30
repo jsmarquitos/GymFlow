@@ -109,10 +109,10 @@ export function MembersClient() {
     await deleteMember(memberId);
     if (memberToDelete) {
       toast({ 
-        title: "Miembro Eliminado de la Base de Datos", 
-        description: `El miembro "${memberToDelete.name}" y su rol han sido eliminados. Para liberar el email, elimina el usuario desde la sección "Authentication" en la Consola de Firebase.`, 
+        title: "Miembro Eliminado", 
+        description: `El miembro "${memberToDelete.name}" y sus datos asociados han sido eliminados.`, 
         variant: "destructive",
-        duration: 10000 
+        duration: 5000 
       });
     }
   };
