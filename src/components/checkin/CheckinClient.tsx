@@ -14,7 +14,7 @@ import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, File
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, MemberDisplayInfo, AdminNotificationEntry, AdminNotificationStatus } from "@/types";
 import { cn } from "@/lib/utils";
-import { useMembers } from "@/hooks/useMembers";
+import { findMemberByDni, findMemberById } from "@/app/checkin/actions";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { usePayments } from "@/hooks/usePayments";
 import { db } from '@/lib/firebaseConfig';
@@ -78,7 +78,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
   const dniInputRef = useRef<HTMLInputElement>(null);
 
-  const { getMemberByDni, getMemberById, isLoading: isLoadingMembers } = useMembers();
   const { plans, isLoading: isLoadingPlans, getPlanById } = useSubscriptionPlans();
   const { getPaymentsByMemberId, isLoading: isLoadingPayments } = usePayments();
 
@@ -155,7 +154,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
     await new Promise(resolve => setTimeout(resolve, 700));
 
-    const member = getMemberByDni(data.dni);
+    const member = await findMemberByDni(data.dni);
 
     if (!member) {
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
@@ -195,7 +194,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     }
 
     if (!isVipMember && member.primaryMemberId) {
-        const primaryMember = getMemberById(member.primaryMemberId);
+        const primaryMember = await findMemberById(member.primaryMemberId);
         if (primaryMember) {
             primaryMemberNameForVipDependent = primaryMember.name;
             if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
@@ -230,7 +229,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         primaryMemberName: isVipDependent ? primaryMemberNameForVipDependent : undefined,
       };
     } else if (member.primaryMemberId) {
-      const primaryMember = getMemberById(member.primaryMemberId);
+      const primaryMember = await findMemberById(member.primaryMemberId);
       if (primaryMember) {
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
 
@@ -398,7 +397,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     }
   };
 
-  if (isLoadingMembers || isLoadingPlans || isLoadingPayments) {
+  if (isLoadingPlans || isLoadingPayments) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
