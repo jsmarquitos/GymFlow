@@ -24,24 +24,21 @@ interface GymOccupancyChartProps {
   fetchLimit?: number; // To display in the info message
 }
 
-const daysOfWeek = [
-  "Domingo", 
-  "Lunes",   
-  "Martes",  
-  "Miércoles",
-  "Jueves",  
-  "Viernes", 
-  "Sábado",  
+// Full week for mapping getDay() result
+const daysOfWeekMap = [
+  "Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado",
 ];
 
+// Days to actually display in the chart
+const businessDays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes"];
+
+
 const chartConfig = {
-  Domingo: { label: "Domingo", color: "hsl(var(--chart-7))" }, 
   Lunes: { label: "Lunes", color: "hsl(var(--chart-1))" },
   Martes: { label: "Martes", color: "hsl(var(--chart-2))" },
   Miércoles: { label: "Miércoles", color: "hsl(var(--chart-3))" },
   Jueves: { label: "Jueves", color: "hsl(var(--chart-4))" },
   Viernes: { label: "Viernes", color: "hsl(var(--chart-5))" },
-  Sábado: { label: "Sábado", color: "hsl(var(--chart-6))" }, 
 } satisfies ChartConfig;
 
 // Custom Legend Component
@@ -103,11 +100,14 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
 
   const chartData = React.useMemo(() => {
     const hourlyData: { [hour: string]: { [day: string]: number } } = {};
+    const startHour = 6;
+    const endHour = 22; // Last hour for check-ins is 22:00-22:59
 
-    for (let i = 0; i < 24; i++) {
+    // Initialize data structure for business hours and days
+    for (let i = startHour; i <= endHour; i++) {
       const hourStr = i.toString().padStart(2, "0") + ":00";
       hourlyData[hourStr] = {};
-      daysOfWeek.forEach(day => {
+      businessDays.forEach(day => {
         hourlyData[hourStr][day] = 0;
       });
     }
@@ -115,10 +115,15 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
     logs.forEach(log => {
       try {
         const date = parseISO(log.timestamp);
-        const dayOfWeek = getDay(date); 
+        const dayOfWeekIndex = getDay(date); // 0=Sun, 1=Mon, ..., 6=Sat
         const hour = getHours(date);
         
-        const dayName = daysOfWeek[dayOfWeek];
+        // Filter out logs outside of business hours/days
+        if (hour < startHour || hour > endHour || dayOfWeekIndex < 1 || dayOfWeekIndex > 5) {
+            return;
+        }
+        
+        const dayName = daysOfWeekMap[dayOfWeekIndex];
         const hourStr = hour.toString().padStart(2, "0") + ":00";
 
         if (hourlyData[hourStr] && dayName) {
@@ -150,7 +155,7 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
   }
   
   const hasData = chartData.some(hourData => 
-    daysOfWeek.some(day => (hourData[day as keyof typeof hourData] as number) > 0)
+    businessDays.some(day => (hourData[day as keyof typeof hourData] as number) > 0)
   );
 
   return (
@@ -189,7 +194,7 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
                   />
                 )}
               />
-              {daysOfWeek.map((day) => (
+              {businessDays.map((day) => (
                 <Bar
                   key={day}
                   dataKey={day}
@@ -203,7 +208,7 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
         ) : (
           <div className="flex flex-col justify-center items-center text-center" style={{ minHeight: chartHeight }}>
             <p className="text-xl text-muted-foreground">No hay suficientes datos de asistencia para generar el gráfico.</p>
-            <p className="text-sm text-muted-foreground">Se necesitan más registros de check-in.</p>
+            <p className="text-sm text-muted-foreground">Se necesitan más registros de check-in dentro del horario comercial.</p>
              <div className="flex items-center text-xs text-muted-foreground mt-2">
                 <Info className="h-3 w-3 mr-1" />
                 Basado en los {logs.length} registros más recientes (límite actual: {fetchLimit}).
