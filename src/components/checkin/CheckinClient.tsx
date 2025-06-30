@@ -239,7 +239,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
             .filter(p => p.status === "Pagado")
             .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
           const latestPrimaryValidPayment = primaryMemberPayments.length > 0 ? primaryMemberPayments[0] : null;
-          const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd) : null;
+          const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
           const today = new Date(); today.setHours(0, 0, 0, 0);
 
           if (primaryMember.status === "Activo" && primaryPaidUntilDate && primaryPaidUntilDate >= today) {
@@ -268,7 +268,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
              let reason = "";
              if (primaryMember.status !== "Activo") reason = `El titular (${primaryMember.name}) no está activo.`;
              else if (!primaryPaidUntilDate) reason = `El titular (${primaryMember.name}) no tiene pagos registrados.`;
-             else reason = `El pago del titular (${primaryMember.name}) expiró el ${formatDate(primaryPaidUntilDate.toISOString())}.`;
+             else reason = `El pago del titular (${primaryMember.name}) expiró el ${formatDate(latestPrimaryValidPayment!.coveredPeriodEnd)}.`;
 
             displayInfo = {
               name: member.name,
@@ -310,7 +310,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
         .sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
       const latestValidPayment = memberPayments.length > 0 ? memberPayments[0] : null;
       const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
-      const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd) : null;
+      const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
       const today = new Date(); today.setHours(0, 0, 0, 0);
 
       let message: string;
