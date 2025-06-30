@@ -52,9 +52,10 @@ export function MembersClient() {
       return;
     }
 
+    // This is the primary success message. It will be followed by a warning if the auth user exists.
     toast({
-        title: "Miembro Registrado",
-        description: `El miembro "${addedMember.name}" ha sido creado. Serás redirigido para registrar su primer pago.`,
+        title: "Miembro Creado en Base de Datos",
+        description: `El miembro "${addedMember.name}" ha sido registrado. A continuación se creará su cuenta de acceso.`,
         duration: 4000,
     });
 
@@ -69,9 +70,15 @@ export function MembersClient() {
         );
 
         if (!authResult.success) {
-            // Don't show an error toast if the user just already existed in Auth.
-            if (authResult.errorCode !== 'auth/email-already-in-use') {
+            if (authResult.errorCode === 'auth/email-already-in-use') {
                 toast({
+                    title: "Advertencia: Cuenta de Usuario Existente",
+                    description: `El miembro se creó, pero ya existe una cuenta con el email ${addedMember.email}. El miembro deberá usar su contraseña anterior.`,
+                    variant: "destructive", // Use destructive to make it visible
+                    duration: 15000, // Long duration
+                });
+            } else {
+                 toast({
                     title: "Error al Crear Cuenta de Usuario",
                     description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
                     variant: "destructive",
@@ -80,15 +87,15 @@ export function MembersClient() {
             }
         }
     } else {
-        // This case should be rare now that email is required.
         toast({
             title: "Cuenta de Usuario No Creada",
-            description: "No se pudo crear la cuenta de acceso porque falta el email o DNI.",
+            description: "No se pudo crear la cuenta de acceso del miembro porque falta el email o DNI en su registro.",
             variant: "destructive",
+            duration: 8000,
         });
     }
     
-    // 3. Redirect to payments page to register the first payment
+    // 3. Redirect to payments page regardless of auth user creation outcome
     router.push(`/admin/payments?newPaymentForMemberId=${addedMember.id}&newPaymentForMemberName=${encodeURIComponent(addedMember.name)}`);
   };
 
