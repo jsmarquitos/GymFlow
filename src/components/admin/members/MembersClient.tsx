@@ -5,10 +5,10 @@ import { useState, useMemo } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Loader2, Search, UploadCloud } from "lucide-react"; // Added UploadCloud
+import { PlusCircle, Loader2, Search, UploadCloud } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
-import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog"; // Import new dialog
+import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog";
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useMembers } from "@/hooks/useMembers"; 
@@ -41,7 +41,10 @@ export function MembersClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false); // State for import dialog
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  // State for the post-creation payment prompt
+  const [showPaymentPrompt, setShowPaymentPrompt] = useState<AdminMember | null>(null);
+
 
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
     // 1. Add Member to Firestore 'members' collection
@@ -95,8 +98,8 @@ export function MembersClient() {
         });
     }
     
-    // 3. Redirect to payments page regardless of auth user creation outcome
-    router.push(`/admin/payments?newPaymentForMemberId=${addedMember.id}&newPaymentForMemberName=${encodeURIComponent(addedMember.name)}`);
+    // 3. Show prompt to register payment instead of redirecting
+    setShowPaymentPrompt(addedMember);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
@@ -324,6 +327,31 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
+
+      {/* Payment prompt dialog */}
+      <AlertDialog open={!!showPaymentPrompt} onOpenChange={(isOpen) => !isOpen && setShowPaymentPrompt(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Miembro Creado Exitosamente</AlertDialogTitle>
+            <AlertDialogDescription>
+              El miembro "{showPaymentPrompt?.name}" ha sido añadido. ¿Deseas registrar su primer pago ahora?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setShowPaymentPrompt(null)}>
+              Más Tarde
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (showPaymentPrompt) {
+                router.push(`/admin/payments?newPaymentForMemberId=${showPaymentPrompt.id}&newPaymentForMemberName=${encodeURIComponent(showPaymentPrompt.name)}`);
+              }
+              setShowPaymentPrompt(null);
+            }}>
+              Registrar Pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
