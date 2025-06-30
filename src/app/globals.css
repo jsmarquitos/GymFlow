@@ -15,8 +15,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 215 10% 15%;
 
-    /* Primary: Deep Burgundy #820134 -> HSL 335 98% 26% (adjusted for UI) */
-    --primary: 335 98% 30%;
+    /* Primary: Deep Burgundy #4f0220 -> HSL 335 93% 16% (adjusted for UI) */
+    --primary: 335 93% 20%;
     --primary-foreground: 0 0% 100%; /* White text on primary */
 
     --secondary: 210 15% 92%;    /* Very light gray for secondary buttons */
@@ -34,10 +34,10 @@
 
     --border: 210 15% 90%;
     --input: 210 15% 85%;
-    --ring: 335 98% 30%;
+    --ring: 335 93% 20%;
     
     /* Chart colors for light theme */
-    --chart-1: 335 98% 30%; /* primary */
+    --chart-1: 335 93% 20%; /* primary */
     --chart-2: 192 4% 49%;  /* accent */
     --chart-3: 12 76% 61%;  /* orange */
     --chart-4: 173 58% 39%; /* green */
@@ -50,10 +50,10 @@
     /* Sidebar specific colors for light theme */
     --sidebar-background: 210 20% 97%;
     --sidebar-foreground: 215 10% 15%;
-    --sidebar-accent: 335 98% 30%;
+    --sidebar-accent: 335 93% 20%;
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 210 15% 88%;
-    --sidebar-ring: 335 98% 30%;
+    --sidebar-ring: 335 93% 20%;
   }
 
   .dark {
@@ -68,7 +68,7 @@
     --popover-foreground: 192 5% 85%;
 
     /* Primary: Brighter Burgundy for dark mode */
-    --primary: 335 80% 55%;
+    --primary: 335 75% 45%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 192 5% 25%;
@@ -86,10 +86,10 @@
 
     --border: 192 5% 20%;
     --input: 192 5% 28%;
-    --ring: 335 80% 55%;
+    --ring: 335 75% 45%;
     
     /* Chart colors for dark theme */
-    --chart-1: 335 80% 55%; /* primary */
+    --chart-1: 335 75% 45%; /* primary */
     --chart-2: 192 4% 49%;  /* accent */
     --chart-3: 30 90% 65%;  /* bright orange */
     --chart-4: 140 60% 60%; /* sea green */
@@ -100,10 +100,10 @@
     /* Sidebar specific colors for dark mode */
     --sidebar-background: 192 5% 10%;
     --sidebar-foreground: 192 5% 90%;
-    --sidebar-accent: 335 80% 55%;
+    --sidebar-accent: 335 75% 45%;
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 192 5% 15%;
-    --sidebar-ring: 335 80% 55%;
+    --sidebar-ring: 335 75% 45%;
   }
 }
 
