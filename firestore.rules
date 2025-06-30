@@ -1,85 +1,93 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if a user is an admin or reception
-    function isAdminOrReception() {
-      return request.auth.uid != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'reception'];
-    }
-
-    // Rules for 'users' collection
-    match /users/{userId} {
-      allow get: if request.auth.uid == userId || isAdminOrReception();
-      allow list: if isAdminOrReception();
-      allow create, update, delete: if isAdminOrReception();
-    }
-
-    // Rules for 'members' collection
-    match /members/{memberId} {
-      allow read, list: if request.auth != null; // Any authenticated user can read member list
-      allow create, update, delete: if isAdminOrReception();
-    }
-
-    // Rules for 'subscriptionPlans' collection
-    match /subscriptionPlans/{planId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdminOrReception();
-    }
-
-    // Rules for 'hierarchyLevels' collection
-    match /hierarchyLevels/{levelId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdminOrReception();
-    }
     
-    // Rules for 'classes' collection (class templates)
+    // Unauthenticated access is disallowed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // GIMNASIO: PUBLIC-READ, ADMIN-WRITE
+    match /gym_config/{docId} {
+      allow read: if true;
+      allow write: if request.auth.token.role == 'admin';
+    }
+
+    // CLASES: PUBLIC-READ, ADMIN/RECEPTION-WRITE
     match /classes/{classId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdminOrReception();
-    }
-
-    // Rules for 'instructors' collection
-    match /instructors/{instructorId} {
-      allow read: if request.auth != null;
-      allow write: if isAdminOrReception();
-    }
-
-    // Rules for 'gym_config' collection
-    match /gym_config/{configId} {
-        allow read: if true; // Publicly readable
-        allow write: if isAdminOrReception();
-    }
-
-    // Rules for 'payments' collection
-    match /payments/{paymentId} {
-        allow read, list, create, update, delete: if isAdminOrReception();
-    }
-
-    // Rules for 'accountingEntries' collection
-    match /accountingEntries/{entryId} {
-        allow read, list, create, update, delete: if isAdminOrReception();
+      allow read: if true;
+      allow write: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
     }
     
-    // Rules for 'checkinLogs' collection
-    match /checkinLogs/{logId} {
-        allow read: if isAdminOrReception();
-        allow create: if true; // Check-in kiosk needs to write without auth
-    }
-
-    // Rules for 'adminNotifications' collection
-    match /adminNotifications/{notifId} {
-        allow read, update: if isAdminOrReception();
-        allow create: if true; // Check-in kiosk needs to write without auth
-    }
-
-    // Rules for 'classBookings' collection
+    // CLASS BOOKINGS: MEMBER-CREATE (for self), ADMIN/RECEPTION-READ
     match /classBookings/{bookingId} {
-      allow read: if request.auth != null; // Any authenticated user can read bookings (for counts)
-      allow create: if request.auth.uid == request.resource.data.userId &&
+      allow read: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+      allow create: if request.auth != null &&
+                       request.resource.data.userId == request.auth.uid &&
                        request.resource.data.memberId != null &&
-                       get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId == request.resource.data.memberId;
-      allow delete: if request.auth.uid == resource.data.userId || isAdminOrReception();
+                       request.resource.data.memberId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId;
+    }
+
+    // INSTRUCTORS: PUBLIC-READ, ADMIN-WRITE
+    match /instructors/{instructorId} {
+        allow read: if true;
+        allow write: if request.auth.token.role == 'admin';
+    }
+
+    // SUBSCRIPTION PLANS: PUBLIC-READ, ADMIN-WRITE
+    match /subscriptionPlans/{planId} {
+        allow read: if true;
+        allow write: if request.auth.token.role == 'admin';
+    }
+
+    // HIERARCHY LEVELS: ADMIN/RECEPTION-READ, ADMIN-WRITE
+    match /hierarchyLevels/{levelId} {
+        allow read: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+        allow write: if request.auth.token.role == 'admin';
+    }
+    
+    // MEMBERS: ADMIN/RECEPTION-RW (plus check-in read)
+    match /members/{memberId} {
+      allow read: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception' || request.auth == null; // null for checkin page
+      allow write: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+    }
+    
+    // PAYMENTS: ADMIN/RECEPTION-RW (plus check-in read)
+     match /payments/{paymentId} {
+      allow read: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception' || request.auth == null; // null for checkin page
+      allow write: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+    }
+    
+    // ACCOUNTING: ADMIN-RW
+    match /accountingEntries/{entryId} {
+        allow read, write: if request.auth.token.role == 'admin';
+    }
+
+    // USERS: ADMIN can R/W all. User can R own.
+    match /users/{userId} {
+      // get: A user can get their own doc, or an admin/reception can get any.
+      allow get: if request.auth.uid == userId || request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+      // list: Only admin/reception can list all users.
+      allow list: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+      // create: Admin/Reception can create new users.
+      allow create: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+      // update: User can update own, admin/reception can update any.
+      allow update: if request.auth.uid == userId || request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+      // delete: only admin can delete
+      allow delete: if request.auth.token.role == 'admin';
+    }
+    
+    // CHECK-IN LOGS: System (server-side) write, ADMIN/RECEPTION-READ
+    match /checkinLogs/{logId} {
+        allow read: if request.auth.token.role == 'admin' || request.auth.token.role == 'reception';
+        // Writes should happen from a trusted server environment, not directly from client
+    }
+    
+    // ADMIN NOTIFICATIONS: System (server-side) write, ADMIN-READ/UPDATE
+    match /adminNotifications/{notifId} {
+        allow read, update: if request.auth.token.role == 'admin';
     }
   }
 }

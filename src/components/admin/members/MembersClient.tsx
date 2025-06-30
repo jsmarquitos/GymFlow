@@ -54,7 +54,8 @@ export function MembersClient() {
 
     toast({
         title: "Miembro Registrado",
-        description: `El documento del miembro "${memberData.name}" ha sido creado.`,
+        description: `El miembro "${addedMember.name}" ha sido creado. Serás redirigido para registrar su primer pago.`,
+        duration: 4000,
     });
 
     // 2. Create Firebase Auth user and Firestore 'users' document
@@ -67,20 +68,16 @@ export function MembersClient() {
             addedMember.id // Pass the new member's ID
         );
 
-        if (authResult.success) {
-            toast({
-                title: "Cuenta de Usuario Creada",
-                description: `Se ha creado una cuenta de acceso para ${addedMember.email}.`,
-                variant: "default",
-            });
-        } else {
-            // Auth creation failed. Inform the admin.
-            toast({
-                title: "Error al Crear Cuenta de Usuario",
-                description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
-                variant: "destructive",
-                duration: 10000,
-            });
+        if (!authResult.success) {
+            // Don't show an error toast if the user just already existed in Auth.
+            if (authResult.errorCode !== 'auth/email-already-in-use') {
+                toast({
+                    title: "Error al Crear Cuenta de Usuario",
+                    description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
+                    variant: "destructive",
+                    duration: 10000,
+                });
+            }
         }
     } else {
         // This case should be rare now that email is required.
@@ -90,6 +87,9 @@ export function MembersClient() {
             variant: "destructive",
         });
     }
+    
+    // 3. Redirect to payments page to register the first payment
+    router.push(`/admin/payments?newPaymentForMemberId=${addedMember.id}&newPaymentForMemberName=${encodeURIComponent(addedMember.name)}`);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
