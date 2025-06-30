@@ -41,4 +41,4 @@ const storage = getStorage(app);
 const auth = getAuth(app);
 const serverTimestamp = firestoreServerTimestamp; // Export serverTimestamp
 
-export { app, db, storage, auth, serverTimestamp, firebaseConfig };
+export { app, db, storage, auth, serverTimestamp };
