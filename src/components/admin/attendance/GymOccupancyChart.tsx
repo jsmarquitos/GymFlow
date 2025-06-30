@@ -10,12 +10,12 @@ import {
   ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
-  ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { Loader2, Info } from "lucide-react";
+import { Loader2, Info, Check } from "lucide-react";
 import { format, parseISO, getDay, getHours } from "date-fns";
 import { es } from "date-fns/locale";
+import { cn } from "@/lib/utils";
 
 interface GymOccupancyChartProps {
   logs: CheckinLogEntry[];
@@ -44,7 +44,63 @@ const chartConfig = {
   Domingo: { label: "Domingo", color: "hsl(var(--color-purple, 262 83.3% 57.8%))" }, 
 } satisfies ChartConfig;
 
+// Custom Legend Component
+interface CustomLegendProps {
+  payload?: any[];
+  hiddenDays?: Set<string>;
+  onLegendClick?: (dataKey: string) => void;
+}
+
+const CustomLegendContent = ({ payload, hiddenDays, onLegendClick }: CustomLegendProps) => {
+  if (!payload) return null;
+
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-3">
+      {payload.map((entry, index) => {
+        const dataKey = entry.dataKey;
+        const isHidden = hiddenDays?.has(dataKey);
+
+        return (
+          <div
+            key={`item-${index}`}
+            onClick={() => onLegendClick?.(dataKey)}
+            className={cn(
+              "flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-100",
+              isHidden && "opacity-50"
+            )}
+          >
+            <div
+              className="flex h-3.5 w-3.5 items-center justify-center rounded-sm border"
+              style={{
+                borderColor: entry.color,
+                backgroundColor: isHidden ? "transparent" : entry.color,
+              }}
+            >
+              {!isHidden && <Check className="h-2.5 w-2.5 text-white" />}
+            </div>
+            <span className="text-xs text-muted-foreground">{entry.value}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetchLimit = 100 }: GymOccupancyChartProps) {
+  const [hiddenDays, setHiddenDays] = React.useState<Set<string>>(new Set());
+
+  const handleLegendClick = (dataKey: string) => {
+    setHiddenDays(prev => {
+      const newHidden = new Set(prev);
+      if (newHidden.has(dataKey)) {
+        newHidden.delete(dataKey);
+      } else {
+        newHidden.add(dataKey);
+      }
+      return newHidden;
+    });
+  };
+
   const chartData = React.useMemo(() => {
     const hourlyData: { [hour: string]: { [day: string]: number } } = {};
 
@@ -124,13 +180,22 @@ export function GymOccupancyChart({ logs, isLoading, chartHeight = "300px", fetc
                 cursor={false}
                 content={<ChartTooltipContent indicator="dashed" />}
               />
-              <ChartLegend content={<ChartLegendContent />} />
+               <ChartLegend
+                content={(props) => (
+                  <CustomLegendContent
+                    payload={props.payload}
+                    hiddenDays={hiddenDays}
+                    onLegendClick={handleLegendClick}
+                  />
+                )}
+              />
               {daysOfWeek.map((day) => (
                 <Bar
                   key={day}
                   dataKey={day}
                   fill={chartConfig[day as keyof typeof chartConfig]?.color || "#8884d8"}
                   radius={4}
+                  hide={hiddenDays.has(day)}
                 />
               ))}
             </BarChart>
