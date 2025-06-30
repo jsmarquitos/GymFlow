@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -421,7 +420,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
                       <FormControl>
                         <Input
                           ref={dniInputRef}
-                          type="password"
+                          type="text"
                           inputMode="numeric"
                           pattern="\d*"
                           placeholder="Ingresá tu DNI"
@@ -526,3 +525,5 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     </div>
   );
 }
+
+    
