@@ -1,141 +1,79 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions to check user roles
-    function isUserAuthenticated() {
+    
+    // --- Funciones de Ayuda ---
+    function isAuthenticated() {
       return request.auth != null;
     }
-
-    function getUserRole(userId) {
-      // Safely access the user's role from the /users/{userId} document.
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
-    }
-
+    
     function isStaff() {
-      // Staff includes 'admin' and 'reception' roles.
-      if (!isUserAuthenticated()) {
-        return false;
-      }
-      let role = getUserRole(request.auth.uid);
-      return role == 'admin' || role == 'reception';
+      // Verifica si el usuario autenticado tiene rol de 'admin' o 'reception'
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'reception'];
     }
     
     function isAdmin() {
-      // Admin is only the 'admin' role.
-      if (!isUserAuthenticated()) {
-        return false;
-      }
-      return getUserRole(request.auth.uid) == 'admin';
+      // Verifica si el usuario autenticado tiene rol de 'admin'
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    function isOwner(userId) {
-      // Check if the requesting user is the owner of the document.
-      return request.auth.uid == userId;
-    }
+    // --- Reglas por Colección ---
 
-    // Rules for the 'users' collection where roles are stored.
+    // Colección 'users': Almacena roles y datos básicos de usuarios del sistema
     match /users/{userId} {
-      // Allow user to create their own document (for sign-up).
-      // Allow admin to create other users.
-      allow create: if isOwner(userId) || isAdmin();
-      
-      // Allow user to read their own document.
-      // Allow staff to read any user document.
-      allow read: if isOwner(userId) || isStaff();
-      
-      // Only admins can update user roles.
+      // Un usuario puede crear su propio documento de rol.
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Staff puede leer cualquier perfil, un usuario puede leer el suyo.
+      allow read: if isStaff() || (isAuthenticated() && request.auth.uid == userId);
+      // Solo un admin puede cambiar el rol de otro usuario.
       allow update: if isAdmin();
-      
-      // Only admins can delete user role documents.
+      // Solo un admin puede eliminar un documento de usuario.
       allow delete: if isAdmin();
     }
-    
-    // Rules for 'members' collection
-    match /members/{memberId} {
-        // Only staff can manage members. Server actions run with sufficient privileges.
-        allow read, list, create, update, delete: if isStaff();
-    }
 
-    // Rules for 'subscriptionPlans'
-    match /subscriptionPlans/{planId} {
-      // Anyone can view the available plans.
-      allow read, list: if true;
-      // Only admins can manage plans.
-      allow create, update, delete: if isAdmin();
-    }
-
-    // Rules for 'classes' (schedules)
-    match /classes/{classId} {
-      // Anyone can view the class schedules.
-      allow read, list: if true;
-      // Staff can manage the class schedules.
-      allow create, update, delete: if isStaff();
+    // Colección 'gym_config': Configuración general del gimnasio
+    match /gym_config/main_settings {
+      // Cualquiera puede leer la configuración (para el nombre del gym, etc.).
+      allow read: if true;
+      // Solo admins pueden escribir la configuración.
+      allow write: if isAdmin();
     }
     
-    // Rules for 'classBookings'
+    // Colecciones de solo lectura pública (o casi pública)
+    match /subscriptionPlans/{planId} { allow read: if true; allow write: if isAdmin(); }
+    match /hierarchyLevels/{levelId} { allow read: if true; allow write: if isAdmin(); }
+    match /instructors/{instructorId} { allow read: if true; allow write: if isAdmin(); }
+    match /classes/{classId} { allow read: if true; allow write: if isStaff(); }
+
+    // Colecciones gestionadas por el personal (Admin y Recepción)
+    match /members/{memberId} { allow read, write: if isStaff(); }
+    match /payments/{paymentId} { allow read, write: if isStaff(); }
+    match /accountingEntries/{entryId} { allow read, write: if isStaff(); }
+
+    // Colección 'classBookings': Reservas de clases
     match /classBookings/{bookingId} {
-      // A user can read their own bookings. Staff can read any booking.
-      allow read: if isUserAuthenticated() && (isOwner(resource.data.userId) || isStaff());
-      // A member can create a booking for themselves.
-      allow create: if isUserAuthenticated() && request.auth.uid == request.resource.data.userId;
-      // A user can delete their own booking. Staff can also delete bookings.
-      allow delete: if isUserAuthenticated() && (isOwner(get(/databases/$(database)/documents/classBookings/$(bookingId)).data.userId) || isStaff());
+      // Cualquier usuario autenticado puede leer las reservas (para contadores de cupos).
+      allow read: if isAuthenticated();
+      // Un usuario solo puede crear una reserva para sí mismo.
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.userId;
+      // Solo el personal puede eliminar reservas (p. ej. para cancelar una clase).
+      allow delete: if isStaff();
     }
     
-    // Rules for 'instructors'
-    match /instructors/{instructorId} {
-        // Publicly readable
-        allow read, list: if true;
-        // Admin only management
-        allow create, update, delete: if isAdmin();
-    }
-    
-    // Rules for 'payments'
-    match /payments/{paymentId} {
-        // Only staff can manage payments.
-        allow read, list, create, update, delete: if isStaff();
-    }
-    
-    // Rules for 'accountingEntries'
-    match /accountingEntries/{entryId} {
-        // Only admins can manage accounting.
-        allow read, list, create, update, delete: if isAdmin();
-    }
-    
-    // Rules for 'checkinLogs'
+    // Colección 'checkinLogs': Registros de asistencia desde la pantalla de check-in
     match /checkinLogs/{logId} {
-        // Anyone can create a log entry from the check-in page.
-        // This is necessary as the page is public. Data should be validated by server logic if possible.
-        allow create: if true;
-        // Staff can read all logs.
-        allow read, list: if isStaff();
+      // Cualquiera puede crear un registro (la pantalla de check-in es pública).
+      allow create: if true;
+      // Solo el personal puede leer el historial de registros.
+      allow read: if isStaff();
     }
     
-    // Rules for 'adminNotifications'
+    // Colección 'adminNotifications': Notificaciones para el personal
     match /adminNotifications/{notificationId} {
-        // Anyone can create a notification from the check-in page.
-        allow create: if true;
-        // Staff can read notifications and update them (e.g., mark as read).
-        allow read, list, update: if isStaff();
-    }
-    
-    // Rules for 'gym_config' document
-    match /gym_config/{docId} {
-        // Anyone can read gym settings.
-        allow read: if true;
-        // Only admins can update gym settings.
-        allow update: if isAdmin();
-    }
-
-     // Rules for 'hierarchyLevels'
-    match /hierarchyLevels/{levelId} {
-        // Staff can read hierarchy levels
-        allow read, list: if isStaff();
-        // Only admins can manage hierarchy levels
-        allow create, update, delete: if isAdmin();
+      // Cualquiera puede crear una notificación (generada desde el check-in).
+      allow create: if true;
+      // Solo el personal puede leer y actualizar notificaciones (para marcarlas como leídas).
+      allow read, update: if isStaff();
     }
   }
 }
