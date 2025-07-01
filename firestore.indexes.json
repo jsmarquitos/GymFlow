@@ -58,6 +58,26 @@
         { "fieldPath": "classId", "order": "ASCENDING" },
         { "fieldPath": "classDate", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "accountingEntries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "date",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "users",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "memberId",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
