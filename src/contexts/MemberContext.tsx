@@ -45,7 +45,8 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           id: doc.id,
           ...doc.data(),
           primaryMemberId: doc.data().primaryMemberId || null,
-          phone: doc.data().phone || null
+          phone: doc.data().phone || null,
+          birthDate: doc.data().birthDate || null,
         } as AdminMember));
         setMembers(fetchedMembers.sort((a, b) => a.name.localeCompare(b.name)));
         setIsLoading(false); 
@@ -81,7 +82,8 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const memberToAdd = { 
         ...newMemberData, 
         primaryMemberId: newMemberData.primaryMemberId || null,
-        phone: newMemberData.phone || null 
+        phone: newMemberData.phone || null,
+        birthDate: newMemberData.birthDate || null,
       };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
       return { ...memberToAdd, id: docRef.id }; 
@@ -97,7 +99,8 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const memberToUpdate = { 
         ...updatedMemberData, 
         primaryMemberId: updatedMemberData.primaryMemberId || null,
-        phone: updatedMemberData.phone || null
+        phone: updatedMemberData.phone || null,
+        birthDate: updatedMemberData.birthDate || null,
       };
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberToUpdate.id);
       await updateDoc(memberDocRef, memberToUpdate);

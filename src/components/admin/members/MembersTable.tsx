@@ -10,6 +10,7 @@ import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home, Award, Calenda
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
+import { differenceInYears, parseISO, isValid } from 'date-fns';
 
 interface MembersTableProps {
   members: AdminMember[];
@@ -21,6 +22,17 @@ interface MembersTableProps {
 
 export function MembersTable({ members, availablePlans, availableHierarchies, onEdit, onDelete }: MembersTableProps) {
   const { getMemberById, getDependentsOfMember } = useMembers();
+
+  const calculateAge = (birthDateString?: string): string => {
+    if (!birthDateString) return "-";
+    try {
+      const birthDate = parseISO(birthDateString);
+      if (!isValid(birthDate)) return "-";
+      return differenceInYears(new Date(), birthDate).toString();
+    } catch {
+      return "-";
+    }
+  };
 
   const getPlanBadge = (planId: string | null, isPrimaryMemberWithFamilyPlan: boolean) => {
     if (!planId && isPrimaryMemberWithFamilyPlan) {
@@ -129,6 +141,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
           <TableRow>
             <TableHead>Jerarquía</TableHead>
             <TableHead>Apellido y Nombre</TableHead>
+            <TableHead>Edad</TableHead>
             <TableHead>DNI</TableHead>
             <TableHead>Teléfono</TableHead>
             <TableHead>Email</TableHead>
@@ -158,6 +171,7 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
                   )}
                 </div>
               </TableCell>
+              <TableCell className="text-xs text-center">{calculateAge(member.birthDate)}</TableCell>
               <TableCell className="text-xs">
                 <div className="flex items-center">
                   <IdCard className="mr-1 h-3 w-3 text-muted-foreground"/> 

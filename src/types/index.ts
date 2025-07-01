@@ -45,6 +45,7 @@ export interface AdminMember {
   name: string;
   email: string | null;
   joinDate: string; 
+  birthDate?: string;
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
   dni?: string;
