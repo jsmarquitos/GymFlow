@@ -300,7 +300,7 @@ export function MemberFormDialog({
                     name="birthDate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Fecha de Nacimiento (Opcional)</FormLabel>
+                        <FormLabel>Fecha de Nacimiento</FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
