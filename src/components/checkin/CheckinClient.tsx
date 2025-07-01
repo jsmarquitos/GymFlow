@@ -55,7 +55,6 @@ const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotif
     timestamp: new Date().toISOString(),
     notifiedAdmin: false
   };
-  console.log('[CheckinClient] Preparando para guardar notificación para admin:', JSON.stringify(newNotificationEntry, null, 2));
   try {
     const docRef = await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
     console.log("[CheckinClient] Notificación para admin guardada en Firestore. Doc ID:", docRef.id);
@@ -155,7 +154,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       setIsSubmitting(false);
       onCheckinStatusChange('info');
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
-      console.log('[CheckinClient] DNI no encontrado, intentando loguear notificación para admin.');
       await logAdminNotificationToFirestore({
           dniSearched: data.dni,
           checkinMessage: errorMessage,
@@ -352,7 +350,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
       } else {
         adminNotificationStatusForLog = 'info';
       }
-      console.log(`[CheckinClient] Evento de check-in para ${member.name}, estado: ${adminNotificationStatusForLog}. Intentando loguear notificación para admin.`);
+      
       await logAdminNotificationToFirestore({
         dniSearched: data.dni,
         memberId: member.id,
