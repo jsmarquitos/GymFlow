@@ -146,7 +146,9 @@ export default function CheckinPage() {
         />
       </div>
       <footer className={cn("mt-12 text-center text-xs", mutedTextColor)}>
-        <p>desarrollado por mpdevs.uno</p>
+        <a href="https://mpdevs.uno" target="_blank" rel="noopener noreferrer" className="hover:underline">
+          desarrollado por mpdevs.uno
+        </a>
       </footer>
     </div>
   );
