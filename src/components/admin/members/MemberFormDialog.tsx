@@ -1,8 +1,6 @@
-
 "use client";
 
-import React, { useEffect, useMemo, useState }
-  from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,13 +14,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { CalendarIcon, Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, parse, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useGymSettings } from "@/hooks/useGymSettings";
-import { Calendar } from "@/components/ui/calendar";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
@@ -30,7 +27,12 @@ const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
 const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: string | null) => z.object({
   hierarchyId: z.string().nullable().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
-  birthDate: z.date().optional().nullable(),
+  birthDate: z.string().optional().nullable().refine((val) => {
+    if (!val || val.trim() === '') return true; // Allow empty
+    return /^\d{2}\/\d{2}\/\d{4}$/.test(val);
+  }, {
+    message: 'El formato de fecha debe ser DD/MM/AAAA.'
+  }),
   dni: z.string({ required_error: "El DNI es requerido." })
         .regex(/^\d+$/, "El DNI solo debe contener números.")
         .length(8, "El DNI debe tener exactamente 8 dígitos."),
@@ -162,7 +164,7 @@ export function MemberFormDialog({
           subscriptionPlanId: formSubscriptionPlanId,
           joinDate: member.joinDate,
           primaryMemberId: member.primaryMemberId || null,
-          birthDate: member.birthDate ? parseISO(member.birthDate) : null,
+          birthDate: member.birthDate ? format(parseISO(member.birthDate), 'dd/MM/yyyy') : null,
         });
       } else {
         form.reset({
@@ -198,6 +200,18 @@ export function MemberFormDialog({
 
     const actualHierarchyId = data.hierarchyId === NO_HIERARCHY_VALUE ? null : data.hierarchyId;
 
+    let birthDateForDb: string | null = null;
+    if (data.birthDate) {
+        try {
+            const parsedDate = parse(data.birthDate, 'dd/MM/yyyy', new Date());
+            if (isValid(parsedDate)) {
+                birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
+            }
+        } catch (e) {
+            console.warn("Could not parse birthDate from form input, saving as null:", data.birthDate);
+        }
+    }
+
     const submissionData = {
       ...data,
       name: capitalizeWords(data.name),
@@ -206,7 +220,7 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
       hierarchyId: actualHierarchyId,
       phone: data.phone || "",
-      birthDate: data.birthDate ? format(data.birthDate, "yyyy-MM-dd") : null,
+      birthDate: birthDateForDb,
     };
 
     if (member) {
@@ -301,35 +315,9 @@ export function MemberFormDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Fecha de Nacimiento</FormLabel>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant={"outline"}
-                                className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}
-                              >
-                                {field.value ? (
-                                  format(field.value, "PPP", { locale: es })
-                                ) : (
-                                  <span>Elige una fecha</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                              mode="single"
-                              selected={field.value ?? undefined}
-                              onSelect={field.onChange}
-                              disabled={(date) => date > new Date() || date < new Date("1920-01-01")}
-                              initialFocus
-                              captionLayout="dropdown-buttons"
-                              fromYear={1920}
-                              toYear={new Date().getFullYear()}
-                            />
-                          </PopoverContent>
-                        </Popover>
+                         <FormControl>
+                            <Input placeholder="DD/MM/AAAA" {...field} value={field.value ?? ''} />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
