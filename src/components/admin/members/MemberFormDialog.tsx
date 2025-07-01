@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState }
@@ -174,6 +173,15 @@ export function MemberFormDialog({
     }
   }, [member, isOpen, form, defaultJoinDate, availableHierarchies]);
 
+  const capitalizeWords = (str: string | null | undefined): string => {
+    if (!str) return "";
+    return str
+      .toLowerCase()
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId =
       (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE)
@@ -184,6 +192,7 @@ export function MemberFormDialog({
 
     const submissionData = {
       ...data,
+      name: capitalizeWords(data.name),
       email: (data.email && data.email.trim() !== "") ? data.email.trim() : null, // Convert empty/undefined email to null
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,

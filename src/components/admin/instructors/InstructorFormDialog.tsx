@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo } from "react";
@@ -78,9 +77,19 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
     }
   }, [instructor, isOpen, form.reset, defaultJoinDate]);
 
+  const capitalizeWords = (str: string | null | undefined): string => {
+    if (!str) return "";
+    return str
+      .toLowerCase()
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+  };
+
   const handleSubmit: SubmitHandler<InstructorFormValues> = (data) => {
     const submissionData = {
       ...data,
+      name: capitalizeWords(data.name),
       joinDate: format(data.joinDate, "yyyy-MM-dd"),
       // profilePictureUrl is no longer part of 'data'
     };
