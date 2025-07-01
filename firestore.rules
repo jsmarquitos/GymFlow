@@ -1,85 +1,99 @@
 
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Reglas generales: Por defecto, nadie tiene acceso.
-    match /{document=**} {
-      allow read, write: if false;
-    }
 
-    // Permite a cualquier usuario leer la configuración del gimnasio y las clases.
-    match /gym_config/{docId} {
-      allow read: if true;
-    }
-    match /subscriptionPlans/{planId} {
-      allow read: if true;
-    }
-    match /classes/{classId} {
-      allow read: if true;
-    }
-    match /instructors/{instructorId} {
-      allow read: if true;
-    }
-     match /hierarchyLevels/{levelId} {
-      allow read: if true;
-    }
-
-    // Permite a usuarios autenticados con rol 'member' crear reservas.
-    // Permite a 'admin' y 'reception' leer todas las reservas.
-    match /classBookings/{bookingId} {
-        allow read: if request.auth.token.role in ['admin', 'reception'];
-        allow create: if request.auth.token.role == 'member' 
-                      && request.resource.data.userId == request.auth.uid;
-    }
-
-    // Permite a CUALQUIERA (incluyendo el check-in anónimo) leer datos de miembros.
-    // Permite a 'admin' y 'reception' escribir datos de miembros.
-    match /members/{memberId} {
-      allow read: if true;
-      allow write: if request.auth.token.role in ['admin', 'reception'];
-    }
-
-    // Reglas para la colección de usuarios del sistema (perfiles de rol)
-    match /users/{userId} {
-        allow read, write: if request.auth.token.role == 'admin';
-        // Un usuario puede leer su propio documento de rol.
-        allow read: if request.auth.uid == userId;
-    }
-
-    // Reglas para pagos, contabilidad.
-    // Solo admin y recepción pueden gestionar pagos y contabilidad.
-    match /payments/{paymentId} {
-        allow read, write: if request.auth.token.role in ['admin', 'reception'];
-    }
-    match /accountingEntries/{entryId} {
-        allow read, write: if request.auth.token.role in ['admin', 'reception'];
+    // Helper function to check for admin or reception role
+    function isStaff() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'reception'];
     }
     
-    // Solo el admin puede gestionar estos.
-    match /subscriptionPlans/{planId} {
-        allow write: if request.auth.token.role == 'admin';
-    }
-    match /hierarchyLevels/{levelId} {
-        allow write: if request.auth.token.role == 'admin';
-    }
-    match /instructors/{instructorId} {
-        allow write: if request.auth.token.role == 'admin';
-    }
-     match /gym_config/{docId} {
-        allow write: if request.auth.token.role == 'admin';
+    // Helper function to check for admin role
+    function isAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Reglas para logs de check-in (escritura pública, lectura para admin/recepción)
+    // Users collection stores roles.
+    match /users/{userId} {
+      // Any authenticated user can create their own user document (for initial setup/self-healing).
+      // Admin can create any user document.
+      allow create: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      
+      // An authenticated user can read their own document. Staff can read any user document.
+      allow read: if request.auth != null && (request.auth.uid == userId || isStaff());
+
+      // Only an admin can update user documents (e.g., change roles).
+      allow update: if isAdmin();
+      
+      // Only an admin can delete user documents from Firestore.
+      // Note: This does not delete the user from Firebase Authentication.
+      allow delete: if isAdmin();
+    }
+
+    // Members collection can be read by any authenticated user (for dropdowns etc) and all staff.
+    // It is managed by staff.
+    match /members/{memberId} {
+      allow read: if request.auth != null;
+      allow write: if isStaff();
+    }
+    
+    // Check-in logs can be created by anyone (check-in screen) but only read by staff.
     match /checkinLogs/{logId} {
-        allow create: if true; // El sistema de check-in puede escribirlos
-        allow read: if request.auth.token.role in ['admin', 'reception'];
+      allow create: if true;
+      allow read, write: if isStaff();
+    }
+    
+    // Admin notifications can be created by anyone, but only read and updated by staff.
+    match /adminNotifications/{notificationId} {
+      allow create: if true;
+      allow read, update: if isStaff();
     }
 
-    // Reglas para notificaciones de admin
-    match /adminNotifications/{notificationId} {
-         allow create: if true; // El sistema de check-in puede crearlas
-         allow read, update: if request.auth.token.role in ['admin', 'reception']; // Admin/recepción las leen y marcan como leídas
+    // Subscription Plans are managed by admins. They can be read by any authenticated user.
+    match /subscriptionPlans/{planId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // Class Schedules are managed by staff. They can be read by any authenticated user.
+    match /classes/{classId} {
+      allow read: if request.auth != null;
+      allow write: if isStaff();
+    }
+
+    // Bookings can be created/read/deleted by the user who owns them, or managed by staff.
+    match /classBookings/{bookingId} {
+      allow read: if request.auth != null && (request.auth.uid == resource.data.userId || isStaff());
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow delete: if request.auth != null && (request.auth.uid == resource.data.userId || isStaff());
+    }
+    
+    // Instructors are managed by admins, read by any authenticated user.
+    match /instructors/{instructorId} {
+       allow read: if request.auth != null;
+       allow write: if isAdmin();
+    }
+    
+    // Hierarchy Levels are managed by admins, read by any authenticated user.
+    match /hierarchyLevels/{levelId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // Payments are managed by staff, and can be read by them.
+    match /payments/{paymentId} {
+      allow read, write: if isStaff();
+    }
+
+    // Accounting entries are managed by staff.
+    match /accountingEntries/{entryId} {
+        allow read, write: if isStaff();
+    }
+
+    // Gym settings document is managed by admin. Read by any authenticated user.
+    match /gym_config/main_settings {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
     }
   }
 }
