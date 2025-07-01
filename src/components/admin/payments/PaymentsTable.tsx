@@ -14,6 +14,12 @@ interface PaymentsTableProps {
   payments: PaymentRecord[];
   onEdit: (paymentItem: PaymentRecord) => void;
   onDelete: (paymentId: string) => void;
+  currentPage: number;
+  totalPages: number;
+  goToNextPage: () => void;
+  goToPreviousPage: () => void;
+  totalPaymentsCount: number;
+  itemsPerPage: number;
 }
 
 const getStatusIcon = (status: PaymentStatus) => {
@@ -26,15 +32,28 @@ const getStatusIcon = (status: PaymentStatus) => {
   }
 };
 
-export function PaymentsTable({ payments, onEdit, onDelete }: PaymentsTableProps) {
-  if (payments.length === 0) {
-    return <p className="text-muted-foreground text-center py-8">No hay registros de pago.</p>;
+export function PaymentsTable({ 
+  payments, 
+  onEdit, 
+  onDelete,
+  currentPage,
+  totalPages,
+  goToNextPage,
+  goToPreviousPage,
+  totalPaymentsCount,
+  itemsPerPage
+}: PaymentsTableProps) {
+  if (totalPaymentsCount === 0) {
+    return <p className="text-muted-foreground text-center py-8">No hay registros de pago que coincidan con los filtros.</p>;
   }
+
+  const startIndex = (currentPage - 1) * itemsPerPage + 1;
+  const endIndex = Math.min(startIndex + itemsPerPage - 1, totalPaymentsCount);
 
   return (
     <div className="rounded-md border shadow-sm">
       <Table>
-        <TableCaption>Lista de todos los pagos registrados en el sistema.</TableCaption>
+        <TableCaption>Mostrando {startIndex} a {endIndex} de {totalPaymentsCount} pagos.</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Miembro</TableHead>
@@ -95,6 +114,34 @@ export function PaymentsTable({ payments, onEdit, onDelete }: PaymentsTableProps
           ))}
         </TableBody>
       </Table>
+       <div className="flex items-center justify-between p-4 border-t">
+        <div className="text-sm font-semibold text-muted-foreground">
+          Total de Pagos: {totalPaymentsCount}
+        </div>
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-muted-foreground">
+            Página {currentPage} de {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToPreviousPage}
+              disabled={currentPage === 1}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToNextPage}
+              disabled={currentPage === totalPages}
+            >
+              Siguiente
+            </Button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

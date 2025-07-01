@@ -65,6 +65,11 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
   const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
+  
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
+
 
   const newPaymentMemberId = searchParams.get('newPaymentForMemberId');
   const newPaymentMemberName = searchParams.get('newPaymentForMemberName');
@@ -151,6 +156,28 @@ export function PaymentsClient({}: PaymentsClientProps) {
       return memberNameMatch && paymentMethodMatch && statusMatch;
     });
   }, [enrichedPayments, filterMemberName, filterPaymentMethod, filterStatus]);
+  
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterMemberName, filterPaymentMethod, filterStatus]);
+
+  const totalPages = Math.ceil(filteredPayments.length / itemsPerPage);
+
+  const paginatedPayments = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredPayments.slice(startIndex, endIndex);
+  }, [filteredPayments, currentPage, itemsPerPage]);
+
+  const goToNextPage = () => {
+    setCurrentPage((prev) => Math.min(prev + 1, totalPages));
+  };
+
+  const goToPreviousPage = () => {
+    setCurrentPage((prev) => Math.max(prev - 1, 1));
+  };
+
 
   const getPaymentsForExport = (): PaymentRecord[] | null => {
     if (!exportStartDate || !exportEndDate) {
@@ -278,7 +305,17 @@ export function PaymentsClient({}: PaymentsClientProps) {
         </Button>
       </div>
       
-      <PaymentsTable payments={filteredPayments} onEdit={openFormForEdit} onDelete={openDeleteConfirm} />
+      <PaymentsTable 
+        payments={paginatedPayments} 
+        onEdit={openFormForEdit} 
+        onDelete={openDeleteConfirm}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        goToNextPage={goToNextPage}
+        goToPreviousPage={goToPreviousPage}
+        totalPaymentsCount={filteredPayments.length}
+        itemsPerPage={itemsPerPage}
+      />
 
       <PaymentFormDialog 
         isOpen={isFormOpen} 
