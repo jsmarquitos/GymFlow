@@ -1,86 +1,85 @@
+
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper function to check if the user is an admin or reception
-    function isAdminOrReception() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'reception'];
+    // Reglas generales: Por defecto, nadie tiene acceso.
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    // Helper function to check if the user is a logged-in member
-    function isMember() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'member';
-    }
-
-    // --- Collections ---
-
-    // PUBLICLY READABLE
-    match /classes/{classId} {
+    // Permite a cualquier usuario leer la configuración del gimnasio y las clases.
+    match /gym_config/{docId} {
       allow read: if true;
-      allow write: if isAdminOrReception();
     }
     match /subscriptionPlans/{planId} {
       allow read: if true;
-      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-     match /gym_config/{configId} {
+    match /classes/{classId} {
       allow read: if true;
-      allow write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
-    
-    // ADMIN / RECEPTION
+    match /instructors/{instructorId} {
+      allow read: if true;
+    }
+     match /hierarchyLevels/{levelId} {
+      allow read: if true;
+    }
+
+    // Permite a usuarios autenticados con rol 'member' crear reservas.
+    // Permite a 'admin' y 'reception' leer todas las reservas.
+    match /classBookings/{bookingId} {
+        allow read: if request.auth.token.role in ['admin', 'reception'];
+        allow create: if request.auth.token.role == 'member' 
+                      && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Permite a CUALQUIERA (incluyendo el check-in anónimo) leer datos de miembros.
+    // Permite a 'admin' y 'reception' escribir datos de miembros.
     match /members/{memberId} {
-      allow read, write: if isAdminOrReception();
+      allow read: if true;
+      allow write: if request.auth.token.role in ['admin', 'reception'];
     }
+
+    // Reglas para la colección de usuarios del sistema (perfiles de rol)
+    match /users/{userId} {
+        allow read, write: if request.auth.token.role == 'admin';
+        // Un usuario puede leer su propio documento de rol.
+        allow read: if request.auth.uid == userId;
+    }
+
+    // Reglas para pagos, contabilidad.
+    // Solo admin y recepción pueden gestionar pagos y contabilidad.
     match /payments/{paymentId} {
-      allow read, write: if isAdminOrReception();
+        allow read, write: if request.auth.token.role in ['admin', 'reception'];
     }
     match /accountingEntries/{entryId} {
-        allow read, write: if isAdminOrReception();
-    }
-    match /checkinLogs/{logId} {
-      allow read: if isAdminOrReception();
-      // Allow checkin page (unauthenticated) to create logs
-      allow create: if true; 
-      allow update, delete: if isAdminOrReception();
-    }
-    match /adminNotifications/{notificationId} {
-      // Admin/reception can read and update (to mark as notified)
-      allow read, update: if isAdminOrReception();
-      // Allow checkin page (unauthenticated) to create notifications
-      allow create: if true;
-      allow delete: if isAdminOrReception();
+        allow read, write: if request.auth.token.role in ['admin', 'reception'];
     }
     
-    // ADMIN ONLY
-    match /instructors/{instructorId} {
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    // Solo el admin puede gestionar estos.
+    match /subscriptionPlans/{planId} {
+        allow write: if request.auth.token.role == 'admin';
     }
     match /hierarchyLevels/{levelId} {
-      allow read, write: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        allow write: if request.auth.token.role == 'admin';
+    }
+    match /instructors/{instructorId} {
+        allow write: if request.auth.token.role == 'admin';
+    }
+     match /gym_config/{docId} {
+        allow write: if request.auth.token.role == 'admin';
     }
 
-    // USERS - for auth roles
-    match /users/{userId} {
-      allow read: if request.auth != null;
-      // Admins can change anyone's role
-      allow update: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      // Only admins can create admin/reception users directly. 
-      // Members are created through another flow.
-      allow create: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-      // Admins can delete user role documents
-      allow delete: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    // Reglas para logs de check-in (escritura pública, lectura para admin/recepción)
+    match /checkinLogs/{logId} {
+        allow create: if true; // El sistema de check-in puede escribirlos
+        allow read: if request.auth.token.role in ['admin', 'reception'];
     }
 
-    // CLASS BOOKINGS
-    match /classBookings/{bookingId} {
-        // Admin can read all bookings
-        allow read: if isAdminOrReception();
-        // A member can create their own booking
-        allow create: if isMember() && request.resource.data.userId == request.auth.uid;
-        // A member can delete their own booking, or admin/reception can delete any
-        allow delete: if (isMember() && resource.data.userId == request.auth.uid) || isAdminOrReception();
+    // Reglas para notificaciones de admin
+    match /adminNotifications/{notificationId} {
+         allow create: if true; // El sistema de check-in puede crearlas
+         allow read, update: if request.auth.token.role in ['admin', 'reception']; // Admin/recepción las leen y marcan como leídas
     }
   }
 }
