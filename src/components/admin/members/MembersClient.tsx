@@ -304,7 +304,7 @@ export function MembersClient() {
             </div>
             <div>
                 <div className="text-2xl font-bold text-foreground">
-                    {filteredMembers.length}
+                    {members.length}
                 </div>
                 <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
             </div>
