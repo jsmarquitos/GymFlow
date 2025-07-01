@@ -242,26 +242,31 @@ export function MembersTable({
         </TableBody>
       </Table>
       <div className="flex items-center justify-between p-4 border-t">
-        <div className="text-sm text-muted-foreground">
-          Página {currentPage} de {totalPages}
+        <div className="text-sm font-semibold text-muted-foreground">
+          Total de Miembros: {totalMembersCount}
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={goToPreviousPage}
-            disabled={currentPage === 1}
-          >
-            Anterior
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={goToNextPage}
-            disabled={currentPage === totalPages}
-          >
-            Siguiente
-          </Button>
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-muted-foreground">
+            Página {currentPage} de {totalPages}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToPreviousPage}
+              disabled={currentPage === 1}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToNextPage}
+              disabled={currentPage === totalPages}
+            >
+              Siguiente
+            </Button>
+          </div>
         </div>
       </div>
     </div>
