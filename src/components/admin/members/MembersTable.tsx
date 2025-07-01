@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
@@ -18,9 +17,27 @@ interface MembersTableProps {
   availableHierarchies: HierarchyLevel[];
   onEdit: (member: AdminMember) => void;
   onDelete: (memberId: string) => void;
+  currentPage: number;
+  totalPages: number;
+  goToNextPage: () => void;
+  goToPreviousPage: () => void;
+  totalMembersCount: number;
+  itemsPerPage: number;
 }
 
-export function MembersTable({ members, availablePlans, availableHierarchies, onEdit, onDelete }: MembersTableProps) {
+export function MembersTable({ 
+  members, 
+  availablePlans, 
+  availableHierarchies, 
+  onEdit, 
+  onDelete,
+  currentPage,
+  totalPages,
+  goToNextPage,
+  goToPreviousPage,
+  totalMembersCount,
+  itemsPerPage
+}: MembersTableProps) {
   const { getMemberById, getDependentsOfMember } = useMembers();
 
   const calculateAge = (birthDateString?: string): string => {
@@ -128,15 +145,17 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
     return <span className="text-xs text-muted-foreground">-</span>;
   };
 
-
-  if (members.length === 0) {
-    return <p className="text-muted-foreground text-center py-8">No hay miembros registrados.</p>;
+  if (totalMembersCount === 0) {
+    return <p className="text-muted-foreground text-center py-8">No se encontraron miembros.</p>;
   }
+
+  const startIndex = (currentPage - 1) * itemsPerPage + 1;
+  const endIndex = Math.min(startIndex + itemsPerPage - 1, totalMembersCount);
 
   return (
     <div className="rounded-md border shadow-sm">
       <Table>
-        <TableCaption>Lista de miembros registrados en el sistema.</TableCaption>
+        <TableCaption>Mostrando {startIndex} a {endIndex} de {totalMembersCount} miembros.</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Jerarquía</TableHead>
@@ -222,6 +241,29 @@ export function MembersTable({ members, availablePlans, availableHierarchies, on
         })}
         </TableBody>
       </Table>
+      <div className="flex items-center justify-between p-4 border-t">
+        <div className="text-sm text-muted-foreground">
+          Página {currentPage} de {totalPages}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={goToPreviousPage}
+            disabled={currentPage === 1}
+          >
+            Anterior
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={goToNextPage}
+            disabled={currentPage === totalPages}
+          >
+            Siguiente
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

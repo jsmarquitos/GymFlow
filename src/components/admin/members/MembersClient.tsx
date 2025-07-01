@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,52 +41,43 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  // State for the post-creation payment prompt
   const [showPaymentPrompt, setShowPaymentPrompt] = useState<AdminMember | null>(null);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
-    // 1. Add Member to Firestore 'members' collection
     const addedMember = await addMember(memberData);
+    if (!addedMember) return;
 
-    if (!addedMember) {
-      // Error is handled and toasted in the context, but we stop here.
-      return;
-    }
-
-    // This is the primary success message. It will be followed by a warning if the auth user exists.
     toast({
         title: "Miembro Creado en Base de Datos",
         description: `El miembro "${addedMember.name}" ha sido registrado. A continuación se creará su cuenta de acceso.`,
         duration: 4000,
     });
 
-    // 2. Create Firebase Auth user and Firestore 'users' document
     if (addedMember.email && addedMember.dni) {
         const authResult = await createNewUserWithRole(
             addedMember.email,
-            addedMember.dni, // Using DNI as initial password
+            addedMember.dni,
             'member',
             addedMember.name,
-            addedMember.id // Pass the new member's ID
+            addedMember.id
         );
-
-        if (!authResult.success) {
-            if (authResult.errorCode === 'auth/email-already-in-use') {
-                toast({
-                    title: "Advertencia: Cuenta de Usuario Existente",
-                    description: `El miembro se creó, pero ya existe una cuenta con el email ${addedMember.email}. El miembro deberá usar su contraseña anterior.`,
-                    variant: "destructive", // Use destructive to make it visible
-                    duration: 15000, // Long duration
-                });
-            } else {
-                 toast({
-                    title: "Error al Crear Cuenta de Usuario",
-                    description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
-                    variant: "destructive",
-                    duration: 10000,
-                });
-            }
+        if (!authResult.success && authResult.errorCode === 'auth/email-already-in-use') {
+            toast({
+                title: "Advertencia: Cuenta de Usuario Existente",
+                description: `El miembro se creó, pero ya existe una cuenta con el email ${addedMember.email}. El miembro deberá usar su contraseña anterior.`,
+                variant: "destructive",
+                duration: 15000,
+            });
+        } else if (!authResult.success) {
+             toast({
+                title: "Error al Crear Cuenta de Usuario",
+                description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
+                variant: "destructive",
+                duration: 10000,
+            });
         }
     } else {
         toast({
@@ -98,7 +88,6 @@ export function MembersClient() {
         });
     }
     
-    // 3. Show prompt to register payment instead of redirecting
     setShowPaymentPrompt(addedMember);
   };
 
@@ -142,8 +131,27 @@ export function MembersClient() {
     );
   }, [members, searchTerm]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
+
+  const paginatedMembers = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredMembers.slice(startIndex, endIndex);
+  }, [filteredMembers, currentPage, itemsPerPage]);
+
+  const goToNextPage = () => {
+    setCurrentPage((prev) => Math.min(prev + 1, totalPages));
+  };
+
+  const goToPreviousPage = () => {
+    setCurrentPage((prev) => Math.max(prev - 1, 1));
+  };
+
   const validateMemberData = (data: any, rowIndex: number): { validData: Omit<AdminMember, 'id'> | null; error: string | null } => {
-    // Basic validation matching MemberFormDialog (could be more extensive)
     if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido o demasiado corto.` };
     if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { validData: null, error: `Fila ${rowIndex + 2}: Email inválido.` };
     if (!data.dni || !/^\d{8}$/.test(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI inválido (debe tener 8 dígitos).` };
@@ -186,7 +194,7 @@ export function MembersClient() {
         dni: String(data.dni),
         joinDate: String(data.joinDate),
         status: data.status as "Activo" | "Inactivo" | "Suspendido",
-        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null), // Adherentes no tienen plan propio
+        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null),
         phone: data.phone ? String(data.phone) : "",
         hierarchyId: hierarchyId || null,
         primaryMemberId: actualPrimaryMemberId,
@@ -194,7 +202,6 @@ export function MembersClient() {
       error: null
     };
   };
-
 
   const handleImportFile = async (file: File): Promise<ImportResult> => {
     const results: ImportResult = { successCount: 0, errorCount: 0, errors: [] };
@@ -249,7 +256,6 @@ export function MembersClient() {
               if (addedMember) {
                 results.successCount++;
               } else {
-                // addMember might internally toast, or we can add a generic one here
                 results.errors.push({ row: i, message: "Error desconocido al guardar el miembro en la base de datos.", data: rowData });
                 results.errorCount++;
               }
@@ -260,7 +266,7 @@ export function MembersClient() {
         } catch (e) {
           console.error("Error parsing file:", e);
           results.errors.push({ row: 0, message: "Error al leer o parsear el archivo.", data: {} });
-          results.errorCount = parsedData.length > 0 ? parsedData.length : 1; // Assume all failed if parsing error
+          results.errorCount = parsedData.length > 0 ? parsedData.length : 1;
           resolve(results);
         }
       };
@@ -272,7 +278,6 @@ export function MembersClient() {
       }
     });
   };
-
 
   if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
@@ -308,11 +313,17 @@ export function MembersClient() {
         </div>
       </div>
       <MembersTable
-        members={filteredMembers}
+        members={paginatedMembers}
         availablePlans={availablePlans}
         availableHierarchies={hierarchyLevels}
         onEdit={openFormForEdit}
         onDelete={handleDeleteMember}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        goToNextPage={goToNextPage}
+        goToPreviousPage={goToPreviousPage}
+        totalMembersCount={filteredMembers.length}
+        itemsPerPage={itemsPerPage}
       />
       <MemberFormDialog
         isOpen={isFormOpen}
@@ -328,7 +339,6 @@ export function MembersClient() {
         onImportFile={handleImportFile}
       />
 
-      {/* Payment prompt dialog */}
       <AlertDialog open={!!showPaymentPrompt} onOpenChange={(isOpen) => !isOpen && setShowPaymentPrompt(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
