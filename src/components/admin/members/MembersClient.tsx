@@ -1,10 +1,11 @@
+
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Loader2, Search, UploadCloud } from "lucide-react";
+import { PlusCircle, Loader2, Search, UploadCloud, Users2 } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
 import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog";
@@ -289,7 +290,27 @@ export function MembersClient() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold text-foreground">Gestión de Miembros</h2>
+          <p className="text-sm text-muted-foreground">
+            Añade, busca y administra los perfiles de los miembros del gimnasio.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                <Users2 className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+                <div className="text-2xl font-bold text-foreground">
+                    {filteredMembers.length}
+                </div>
+                <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
+            </div>
+        </div>
+      </div>
+      
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <div className="relative w-full sm:flex-grow md:flex-grow-0 md:w-auto sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
