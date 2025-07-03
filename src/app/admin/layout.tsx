@@ -8,6 +8,9 @@ import { useEffect, useState } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
+import { db } from "@/lib/firebaseConfig";
+import { collection, query, where, orderBy, limit, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import type { AdminNotificationEntry, AdminNotificationStatus } from '@/types';
 
 export default function AdminRouteLayout({
   children,
@@ -17,6 +20,7 @@ export default function AdminRouteLayout({
   const { user, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
   const [isVerifying, setIsVerifying] = useState(true);
+  const [notificationFlash, setNotificationFlash] = useState<AdminNotificationStatus | null>(null);
 
   useEffect(() => {
     if (!authIsLoading) {
@@ -27,6 +31,45 @@ export default function AdminRouteLayout({
       }
     }
   }, [user, authIsLoading, router]);
+  
+  // Firestore listener for check-in notifications
+  useEffect(() => {
+    if (!user || !db || (user.role !== 'admin' && user.role !== 'reception')) return;
+
+    const notificationsRef = collection(db, 'adminNotifications');
+    const q = query(
+      notificationsRef,
+      where('notifiedAdmin', '==', false),
+      orderBy('timestamp', 'desc'),
+      limit(1)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      snapshot.docChanges().forEach(async (change) => {
+        if (change.type === "added") {
+          const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry & { id: string };
+          
+          setNotificationFlash(notification.checkinStatus);
+
+          const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+          try {
+            await updateDoc(notificationDocRef, { notifiedAdmin: true });
+          } catch (error) {
+            console.error("Error al marcar la notificación como vista:", error);
+          }
+          
+          setTimeout(() => {
+            setNotificationFlash(null);
+          }, 4000); // El flash visual dura 4 segundos
+        }
+      });
+    }, (error) => {
+        console.error("Error en el listener de notificaciones:", error);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
 
   if (authIsLoading || isVerifying) {
     return (
@@ -41,7 +84,7 @@ export default function AdminRouteLayout({
     <SidebarProvider>
       <AdminSidebar />
       <SidebarInset>
-        <AdminPageHeader />
+        <AdminPageHeader notificationStatus={notificationFlash} />
         <div className="px-4 pt-6 pb-6 sm:px-6">
           {children}
         </div>
