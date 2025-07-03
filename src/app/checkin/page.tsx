@@ -4,16 +4,31 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CheckinClient } from '@/components/checkin/CheckinClient';
 import { useGymSettings } from '@/hooks/useGymSettings';
-import { Loader2, ShieldCheckIcon } from 'lucide-react'; // Removed Expand, Minimize
+import { Loader2, ShieldCheckIcon, Star } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import type { MemberDisplayInfo } from '@/types';
-// Button import removed as it's no longer used for fullscreen toggle
+import Confetti from 'react-confetti';
 
 export default function CheckinPage() {
   const { settings, isLoading: isLoadingSettings } = useGymSettings();
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
+  const [isBirthday, setIsBirthday] = useState(false);
+  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
-  // isFullScreen state and toggleFullscreen function are removed
+
+  useEffect(() => {
+    const handleResize = () => {
+      setWindowSize({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    if (typeof window !== 'undefined') {
+        handleResize();
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }
+  }, []);
 
   const attemptFullscreen = useCallback(async () => {
     try {
@@ -36,13 +51,8 @@ export default function CheckinPage() {
   useEffect(() => {
     if (typeof document !== 'undefined') {
       attemptFullscreen(); 
-
-      // Fullscreen change listener for isFullScreen state removed
-      // as the button and state are gone.
     }
   }, [attemptFullscreen]);
-
-  // toggleFullscreen function removed
 
   const gymName = isLoadingSettings || !settings?.gymName ? "Gimnasio" : settings.gymName;
 
@@ -53,13 +63,22 @@ export default function CheckinPage() {
     }
   };
 
+  const handleBirthdayStatus = (isBirthdayActive: boolean) => {
+    setIsBirthday(isBirthdayActive);
+    if (isBirthdayActive) {
+      setOverallCheckinStatus('success');
+    }
+  };
+
   const handleOverallCheckinStatus = (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => {
     setOverallCheckinStatus(status);
   };
 
   let backgroundClass = "bg-gradient-to-br from-background to-muted/30";
-  if (isVipFlowActive) {
-    backgroundClass = "bg-gradient-to-br from-yellow-300 via-amber-400 to-yellow-500";
+  if (isBirthday) {
+    backgroundClass = "bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500";
+  } else if (isVipFlowActive) {
+    backgroundClass = "bg-gradient-to-br from-gray-700 via-gray-900 to-black";
   } else {
     switch (overallCheckinStatus) {
       case 'success':
@@ -84,10 +103,14 @@ export default function CheckinPage() {
   let secondaryTextColor = "text-primary";
   let mutedTextColor = "text-muted-foreground";
 
-  if (isVipFlowActive) {
+  if (isBirthday) {
     primaryTextColor = "text-yellow-900";
-    secondaryTextColor = "text-yellow-800";
+    secondaryTextColor = "text-orange-800";
     mutedTextColor = "text-yellow-700";
+  } else if (isVipFlowActive) {
+    primaryTextColor = "text-yellow-300";
+    secondaryTextColor = "text-yellow-200";
+    mutedTextColor = "text-gray-400";
   } else if (overallCheckinStatus === 'success') {
     primaryTextColor = "text-green-50";
     secondaryTextColor = "text-green-100";
@@ -106,16 +129,20 @@ export default function CheckinPage() {
     mutedTextColor = "text-blue-200";
   }
 
-
   return (
     <div className={cn(
       "flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4 transition-colors duration-500 relative",
       backgroundClass
     )}>
-      {/* Fullscreen toggle button removed */}
+      {isBirthday && <Confetti width={windowSize.width} height={windowSize.height} recycle={false} numberOfPieces={400} />}
 
       <header className="mb-12 text-center">
-        <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
+        {isBirthday ? (
+          <Star className={cn("mx-auto h-20 w-20 mb-6 text-yellow-300 fill-yellow-400", secondaryTextColor)} />
+        ) : (
+          <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
+        )}
+        
         {isLoadingSettings ? (
           <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} />
         ) : (
@@ -130,7 +157,7 @@ export default function CheckinPage() {
           "text-3xl sm:text-4xl font-bold",
           secondaryTextColor
         )}>
-          Ingresá tu DNI
+          {isBirthday ? "¡Feliz Cumpleaños!" : "Ingresá tu DNI"}
         </h2>
         <p className={cn(
           "text-lg mt-3",
@@ -143,6 +170,7 @@ export default function CheckinPage() {
         <CheckinClient
           onVipCheckinStatusChange={handleVipCheckinStatus}
           onCheckinStatusChange={handleOverallCheckinStatus}
+          onBirthdayStatusChange={handleBirthdayStatus}
         />
       </div>
       <footer className={cn("mt-12 text-center text-xs", mutedTextColor)}>

@@ -45,7 +45,7 @@ export interface AdminMember {
   name: string;
   email: string | null;
   joinDate: string; 
-  birthDate?: string;
+  birthDate?: string | null;
   status: 'Activo' | 'Inactivo' | 'Suspendido';
   subscriptionPlanId: string | null; 
   dni?: string;
@@ -115,7 +115,8 @@ export interface MemberDisplayInfo {
   messageType: "success" | "warning" | "error";
   isVip?: boolean; 
   isDependent?: boolean; 
-  primaryMemberName?: string; 
+  primaryMemberName?: string;
+  isBirthday?: boolean;
 }
 
 
