@@ -21,6 +21,7 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react'; 
 import { useGymSettings } from '@/hooks/useGymSettings';
+import { NotificationProvider } from '@/contexts/NotificationContext'; // Import new provider
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -113,18 +114,20 @@ export default function RootLayout({
                 <MemberProvider>
                   <InstructorProvider>
                     <ClassScheduleProvider>
-                      <AccountingProvider> {/* AccountingProvider now wraps PaymentProvider */}
+                      <AccountingProvider>
                         <PaymentProvider>
-                          <ThemeProvider
-                            attribute="class"
-                            defaultTheme="system"
-                            enableSystem
-                            disableTransitionOnChange
-                          >
-                            <PageTitleManager />
-                            {bodyContent}
-                            <Toaster />
-                          </ThemeProvider>
+                          <NotificationProvider>
+                            <ThemeProvider
+                              attribute="class"
+                              defaultTheme="system"
+                              enableSystem
+                              disableTransitionOnChange
+                            >
+                              <PageTitleManager />
+                              {bodyContent}
+                              <Toaster />
+                            </ThemeProvider>
+                          </NotificationProvider>
                         </PaymentProvider>
                       </AccountingProvider>
                     </ClassScheduleProvider>

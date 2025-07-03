@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Loader2 } from "lucide-react";
@@ -9,8 +10,9 @@ import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
-import type { AdminNotificationEntry, AdminNotificationStatus } from '@/types';
+import type { AdminNotificationEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
+import { useNotification } from "@/hooks/useNotification";
 
 export default function AdminRouteLayout({
   children,
@@ -21,10 +23,10 @@ export default function AdminRouteLayout({
   const router = useRouter();
   const { toast } = useToast();
   const [isVerifying, setIsVerifying] = useState(true);
-  const [notificationFlash, setNotificationFlash] = useState<AdminNotificationStatus | null>(null);
+  const { setNotificationFlash } = useNotification();
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
-  const userRole = user?.role; // Use a stable primitive for the dependency array
+  const userRole = user?.role;
 
   useEffect(() => {
     if (!authIsLoading) {
@@ -36,15 +38,12 @@ export default function AdminRouteLayout({
     }
   }, [user, authIsLoading, router]);
   
-  // Firestore listener for check-in notifications
   useEffect(() => {
-    // Depend on the stable userRole primitive
     if (!userRole || !db || (userRole !== 'admin' && userRole !== 'reception')) {
         return;
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
-    // This simplified query only needs a single-field index on 'timestamp', avoiding the composite index issue.
     const q = query(
       notificationsRef,
       orderBy('timestamp', 'desc'),
@@ -57,7 +56,6 @@ export default function AdminRouteLayout({
             const notificationDoc = snapshot.docs[0];
             const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
 
-            // Only trigger the flash if the latest notification hasn't been seen yet.
             if (notification.notifiedAdmin === false) {
               const processNewest = async () => {
                   setNotificationFlash(notification.checkinStatus);
@@ -93,7 +91,7 @@ export default function AdminRouteLayout({
             clearTimeout(notificationTimeoutRef.current);
         }
     };
-  }, [userRole, toast]); // Use userRole dependency
+  }, [userRole, toast, setNotificationFlash]);
 
 
   if (authIsLoading || isVerifying) {
@@ -109,7 +107,7 @@ export default function AdminRouteLayout({
     <SidebarProvider>
       <AdminSidebar />
       <SidebarInset>
-        <AdminPageHeader notificationStatus={notificationFlash} />
+        <AdminPageHeader />
         <div className="px-4 pt-6 pb-6 sm:px-6">
           {children}
         </div>
