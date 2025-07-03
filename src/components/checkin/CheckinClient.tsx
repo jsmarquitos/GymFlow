@@ -13,9 +13,7 @@ import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, File
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, MemberDisplayInfo, AdminNotificationEntry, AdminNotificationStatus } from "@/types";
 import { cn } from "@/lib/utils";
-import { findMemberByDni, findMemberById } from "@/app/checkin/actions";
-import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
-import { usePayments } from "@/hooks/usePayments";
+import { findMemberByDni, findMemberById, getPlanByIdAction, getPaymentsByMemberIdAction } from "@/app/checkin/actions";
 import { db } from '@/lib/firebaseConfig';
 import { collection, addDoc } from 'firebase/firestore';
 
@@ -76,9 +74,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
   const [error, setError] = useState<string | null>(null);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
   const dniInputRef = useRef<HTMLInputElement>(null);
-
-  const { plans, isLoading: isLoadingPlans, getPlanById } = useSubscriptionPlans();
-  const { getPaymentsByMemberId, isLoading: isLoadingPayments } = usePayments();
 
   const form = useForm<CheckinFormValues>({
     resolver: zodResolver(checkinFormSchema),
@@ -152,7 +147,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
 
     const member = await findMemberByDni(data.dni);
 
-    // Reusable function to set final state and log
     const handleCheckinResult = async (displayInfo: MemberDisplayInfo) => {
       onCheckinStatusChange(displayInfo.messageType);
       setMemberDisplayInfo(displayInfo);
@@ -177,35 +171,31 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       return;
     }
 
-    // --- NEW RESTRUCTURED LOGIC FLOW ---
-
-    // Priority 1: Birthday
     const today = new Date();
     const todayMonthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const memberBirthMonthDay = member.birthDate ? member.birthDate.substring(5) : null;
     if (member.birthDate && todayMonthDay === memberBirthMonthDay) {
       onBirthdayStatusChange(true);
-      const planName = member.subscriptionPlanId ? getPlanById(member.subscriptionPlanId)?.name : 'Sin Plan';
+      const plan = member.subscriptionPlanId ? await getPlanByIdAction(member.subscriptionPlanId) : null;
+      const planName = plan ? plan.name : 'Sin Plan';
       await handleCheckinResult({
         name: member.name, status: member.status, planName: planName, message: `¡Feliz Cumpleaños, ${member.name.split(" ")[0]}! Te deseamos un hermoso día.`, messageType: "success", isBirthday: true,
       });
       return;
     }
 
-    // Priority 2: VIP (Direct)
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
       onVipCheckinStatusChange(true);
+      const plan = await getPlanByIdAction(VIP_PLAN_ID);
       await handleCheckinResult({
-        name: member.name, status: member.status, planName: getPlanById(VIP_PLAN_ID)?.name || VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios.`, messageType: "success", isVip: true,
+        name: member.name, status: member.status, planName: plan?.name || VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios.`, messageType: "success", isVip: true,
       });
       return;
     }
 
-    // Priority 3: Dependent (VIP or Regular)
     if (member.primaryMemberId) {
       const primaryMember = await findMemberById(member.primaryMemberId);
       if (primaryMember) {
-        // VIP Dependent
         if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
           onVipCheckinStatusChange(true);
           await handleCheckinResult({
@@ -214,10 +204,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
           return;
         }
 
-        // Regular Dependent - Check primary member's payments
-        const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
+        const primaryPlan = primaryMember.subscriptionPlanId ? await getPlanByIdAction(primaryMember.subscriptionPlanId) : null;
         if (primaryPlan && primaryPlan.isFamilyPlan) {
-          const primaryMemberPayments = getPaymentsByMemberId(primaryMember.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+          const primaryMemberPayments = (await getPaymentsByMemberIdAction(primaryMember.id)).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
           const latestPrimaryValidPayment = primaryMemberPayments[0] || null;
           const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
           const todayDate = new Date(); todayDate.setHours(0, 0, 0, 0);
@@ -241,9 +230,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       return;
     }
 
-    // Priority 4: Regular Member (Not VIP, Not Dependent)
-    const memberPlanName = member.subscriptionPlanId ? getPlanById(member.subscriptionPlanId)?.name : 'Sin Plan';
-    const memberPayments = getPaymentsByMemberId(member.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+    const plan = member.subscriptionPlanId ? await getPlanByIdAction(member.subscriptionPlanId) : null;
+    const memberPlanName = plan ? plan.name : 'Sin Plan';
+    const memberPayments = (await getPaymentsByMemberIdAction(member.id)).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
     const latestValidPayment = memberPayments[0] || null;
     const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
     const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
@@ -292,15 +281,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
     }
   };
-
-  if (isLoadingPlans || isLoadingPayments) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <p className="text-lg text-muted-foreground">Cargando datos del sistema...</p>
-      </div>
-    );
-  }
 
   return (
     <div className="w-full">
