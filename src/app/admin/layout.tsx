@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Loader2 } from "lucide-react";
@@ -44,40 +43,41 @@ export default function AdminRouteLayout({
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
+    // Simplified query to avoid composite index issues. We fetch the last few and filter on the client.
     const q = query(
       notificationsRef,
-      where('notifiedAdmin', '==', false),
       orderBy('timestamp', 'desc'),
-      limit(1)
+      limit(5) // Fetch a few recent ones to be safe
     );
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
-        if (snapshot.empty) return;
+        // Find the first un-notified document from the results
+        const notificationDoc = snapshot.docs.find(doc => doc.data().notifiedAdmin === false);
 
-        const notificationDoc = snapshot.docs[0];
+        if (!notificationDoc) return; // No new notifications to show
+
         const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
         
-        // This check is implicitly handled by the `where` clause now, but we keep it as a safeguard.
-        if (notification.notifiedAdmin === false) {
-          setNotificationFlash(notification.checkinStatus);
+        setNotificationFlash(notification.checkinStatus);
 
-          const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-          updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
+        const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+        // Mark as notified so it doesn't show again
+        updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
 
-          if (notificationTimeoutRef.current) {
-              clearTimeout(notificationTimeoutRef.current);
-          }
-          notificationTimeoutRef.current = setTimeout(() => {
-              setNotificationFlash(null);
-          }, 4000);
+        if (notificationTimeoutRef.current) {
+            clearTimeout(notificationTimeoutRef.current);
         }
+        notificationTimeoutRef.current = setTimeout(() => {
+            setNotificationFlash(null);
+        }, 4000);
     }, 
     (error) => {
+      // This error handler is crucial. If it fires, something is wrong with permissions or the basic query.
       console.error("Error en el listener de notificaciones en tiempo real:", error);
       toast({
         title: "Error de Notificaciones",
-        description: "No se pudo conectar para recibir notificaciones. Es posible que falte un índice en la base de datos o haya un problema de permisos.",
+        description: "No se pudo conectar para recibir notificaciones. Por favor, revisa los permisos de la base de datos.",
         variant: "destructive",
         duration: 10000,
       });

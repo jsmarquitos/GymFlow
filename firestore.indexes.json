@@ -70,14 +70,6 @@
           "order": "ASCENDING"
         }
       ]
-    },
-    {
-      "collectionGroup": "adminNotifications",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "notifiedAdmin", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
-      ]
     }
   ],
   "fieldOverrides": []
