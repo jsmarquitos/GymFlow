@@ -8,7 +8,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, where, limit } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, where } from 'firebase/firestore';
 import type { AdminNotificationEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { useNotification } from "@/hooks/useNotification";
@@ -43,41 +43,40 @@ export default function AdminRouteLayout({
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
-    // Simplified query to avoid composite index issues. We fetch the last few and filter on the client.
+    // This query now requires a composite index, which we will add in firestore.indexes.json
     const q = query(
       notificationsRef,
-      orderBy('timestamp', 'desc'),
-      limit(5) // Fetch a few recent ones to be safe
+      where('notifiedAdmin', '==', false),
+      orderBy('timestamp', 'desc')
     );
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
-        // Find the first un-notified document from the results
-        const notificationDoc = snapshot.docs.find(doc => doc.data().notifiedAdmin === false);
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry & { id: string };
+            
+            setNotificationFlash(notification.checkinStatus);
 
-        if (!notificationDoc) return; // No new notifications to show
+            // Mark as notified so it doesn't show again and is removed from this query's results
+            const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+            updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
 
-        const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
-        
-        setNotificationFlash(notification.checkinStatus);
-
-        const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-        // Mark as notified so it doesn't show again
-        updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
-
-        if (notificationTimeoutRef.current) {
-            clearTimeout(notificationTimeoutRef.current);
-        }
-        notificationTimeoutRef.current = setTimeout(() => {
-            setNotificationFlash(null);
-        }, 4000);
+            // Set a timeout to clear the flash effect
+            if (notificationTimeoutRef.current) {
+                clearTimeout(notificationTimeoutRef.current);
+            }
+            notificationTimeoutRef.current = setTimeout(() => {
+                setNotificationFlash(null);
+            }, 4000);
+          }
+        });
     }, 
     (error) => {
-      // This error handler is crucial. If it fires, something is wrong with permissions or the basic query.
       console.error("Error en el listener de notificaciones en tiempo real:", error);
       toast({
         title: "Error de Notificaciones",
-        description: "No se pudo conectar para recibir notificaciones. Por favor, revisa los permisos de la base de datos.",
+        description: "No se pudo conectar para recibir notificaciones. Por favor, revisa los permisos e índices de la base de datos.",
         variant: "destructive",
         duration: 10000,
       });
