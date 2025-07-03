@@ -68,7 +68,6 @@ export interface PaymentRecord {
   coveredPeriodEnd: string; 
   status: PaymentStatus;
   notes?: string; 
-  mercadoPagoPaymentId?: string | null;
 }
 
 export type UserRole = 'admin' | 'reception' | 'member';

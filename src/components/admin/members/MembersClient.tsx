@@ -42,7 +42,6 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const [showPaymentPrompt, setShowPaymentPrompt] = useState<AdminMember | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -88,8 +87,6 @@ export function MembersClient() {
             duration: 8000,
         });
     }
-    
-    setShowPaymentPrompt(addedMember);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
@@ -359,30 +356,6 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
-
-      <AlertDialog open={!!showPaymentPrompt} onOpenChange={(isOpen) => !isOpen && setShowPaymentPrompt(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Miembro Creado Exitosamente</AlertDialogTitle>
-            <AlertDialogDescription>
-              El miembro "{showPaymentPrompt?.name}" ha sido añadido. ¿Deseas registrar su primer pago ahora?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setShowPaymentPrompt(null)}>
-              Más Tarde
-            </AlertDialogCancel>
-            <AlertDialogAction onClick={() => {
-              if (showPaymentPrompt) {
-                router.push(`/admin/payments?newPaymentForMemberId=${showPaymentPrompt.id}&newPaymentForMemberName=${encodeURIComponent(showPaymentPrompt.name)}`);
-              }
-              setShowPaymentPrompt(null);
-            }}>
-              Registrar Pago
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

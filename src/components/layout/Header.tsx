@@ -2,12 +2,12 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2, BookOpenCheck, UserCircle } from 'lucide-react'; // Added BookOpenCheck, UserCircle
+import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2, BookOpenCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
 import { useGymSettings } from '@/hooks/useGymSettings'; 
-import type { NavItemConfig, UserRole } from '@/types';
+import type { NavItemConfig } from '@/types';
 import { NavItem } from './NavItem';
 import { useState } from 'react';
 
@@ -15,10 +15,10 @@ import { useState } from 'react';
 const allNavItems: NavItemConfig[] = [
   // Public items (visible to all, including non-logged-in users)
   { href: "/schedule", label: "Horario", icon: CalendarDays },
-  { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true }, // Hides if any user is logged in
+  { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
 
   // Member-specific items (visible only when a 'member' is logged in)
-  { href: "/profile", label: "Mi Perfil", icon: UserCircle, allowedRoles: ['member'] },
+  // { href: "/profile", label: "Mi Perfil", icon: Users2, allowedRoles: ['member'] }, // This line is reverted
 
   // Admin/Reception items
   { href: "/admin/members", label: "Administración", icon: Shield, allowedRoles: ['admin', 'reception'] },
@@ -30,11 +30,11 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = allNavItems.filter(item => {
-    if (item.hideWhenLoggedIn && user) return false; // Hide "Iniciar Sesión" if anyone is logged in
-    if (!user && item.requiresAuth) return false; // Standard check for items requiring any auth
-    if (item.allowedRoles) { // If allowedRoles is defined, check against user's role
+    if (item.hideWhenLoggedIn && user) return false;
+    if (!user && item.requiresAuth) return false;
+    if (item.allowedRoles) {
       if (!user || !user.role || !item.allowedRoles.includes(user.role)) {
-        return false; // User not logged in, no role, or role not in allowed list
+        return false;
       }
     }
     return true;

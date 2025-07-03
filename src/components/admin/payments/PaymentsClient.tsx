@@ -28,7 +28,6 @@ import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { usePayments } from "@/hooks/usePayments"; 
 import { useMembers } from "@/hooks/useMembers";   
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -50,14 +49,10 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const { payments, addPayment, updatePayment, deletePayment: deletePaymentFromContext, isLoading: isLoadingPayments } = usePayments();
   const { members, isLoading: isLoadingMembers, getMemberById } = useMembers();
   const { toast } = useToast();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const currentPathname = usePathname();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRecord | null>(null);
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
-  const [initialMemberForForm, setInitialMemberForForm] = useState<{ id: string; name: string } | null>(null);
 
   const [filterMemberName, setFilterMemberName] = useState("");
   const [filterPaymentMethod, setFilterPaymentMethod] = useState<PaymentMethod | "all">("all");
@@ -69,31 +64,6 @@ export function PaymentsClient({}: PaymentsClientProps) {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
-
-
-  const newPaymentMemberId = searchParams.get('newPaymentForMemberId');
-  const newPaymentMemberName = searchParams.get('newPaymentForMemberName');
-
-  const openFormForAdd = useCallback((prefillMember?: { id: string; name: string }) => {
-    setEditingPayment(null);
-    setInitialMemberForForm(prefillMember || null);
-    setIsFormOpen(true);
-  }, []);
-
-  useEffect(() => {
-    if (newPaymentMemberId && newPaymentMemberName) {
-      openFormForAdd({ id: newPaymentMemberId, name: decodeURIComponent(newPaymentMemberName) });
-    }
-  }, [newPaymentMemberId, newPaymentMemberName, openFormForAdd]);
-
-  const handleFormOpenChange = (isOpen: boolean) => {
-    setIsFormOpen(isOpen);
-    // If the dialog is closing AND it was opened via query param, clean the URL.
-    if (!isOpen && newPaymentMemberId) {
-        router.replace(currentPathname, { scroll: false });
-    }
-  };
-
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
@@ -132,7 +102,11 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   const openFormForEdit = (paymentItem: PaymentRecord) => {
     setEditingPayment(paymentItem);
-    setInitialMemberForForm(null);
+    setIsFormOpen(true);
+  };
+  
+  const openFormForAdd = () => {
+    setEditingPayment(null);
     setIsFormOpen(true);
   };
   
@@ -300,7 +274,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={() => openFormForAdd()} className="w-full lg:w-auto mt-4 lg:mt-0">
+        <Button onClick={openFormForAdd} className="w-full lg:w-auto mt-4 lg:mt-0">
           <PlusCircle className="mr-2 h-4 w-4" /> Añadir Pago
         </Button>
       </div>
@@ -319,11 +293,10 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
       <PaymentFormDialog 
         isOpen={isFormOpen} 
-        onOpenChange={handleFormOpenChange}
+        onOpenChange={setIsFormOpen}
         paymentItem={editingPayment} 
         members={members} 
         onSubmit={editingPayment ? handleUpdatePaymentSubmit : handleAddPaymentSubmit}
-        initialMemberInfo={initialMemberForForm} 
       />
 
       <AlertDialog open={!!deletingPaymentId} onOpenChange={(isOpen) => !isOpen && setDeletingPaymentId(null)}>

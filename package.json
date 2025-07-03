@@ -42,7 +42,6 @@
     "genkit": "^1.0.0",
     "@genkit-ai/googleai": "^1.0.0",
     "lucide-react": "^0.475.0",
-    "mercadopago": "^2.0.10",
     "next": "15.2.3",
     "next-themes": "^0.3.0",
     "papaparse": "^5.4.1",

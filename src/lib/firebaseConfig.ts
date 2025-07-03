@@ -16,7 +16,7 @@ export const firebaseConfig: FirebaseOptions = {
 
 const requiredConfigKeys: (keyof FirebaseOptions)[] = ['apiKey', 'authDomain', 'projectId'];
 
-export const isFirebaseConfigured = requiredConfigKeys.every(key => !!firebaseConfig[key as keyof FirebaseOptions]);
+export let isFirebaseConfigured = requiredConfigKeys.every(key => !!firebaseConfig[key as keyof FirebaseOptions]);
 
 let app = null;
 let db = null;
@@ -34,6 +34,7 @@ if (isFirebaseConfigured) {
     console.log("[FirebaseConfig] Firebase successfully initialized.");
   } catch (error) {
       console.error("[FirebaseConfig] CRITICAL ERROR: Firebase initialization failed despite keys being present. Check your key values.", error);
+      isFirebaseConfigured = false;
   }
 } else {
   // Log a warning only in the browser for the developer to see.
