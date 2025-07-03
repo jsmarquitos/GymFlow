@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Loader2 } from "lucide-react";
@@ -9,7 +8,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, where, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
 import type { AdminNotificationEntry, AdminNotificationStatus } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 
@@ -45,9 +44,9 @@ export default function AdminRouteLayout({
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
+    // This simplified query only needs a single-field index on 'timestamp', avoiding the composite index issue.
     const q = query(
       notificationsRef,
-      where('notifiedAdmin', '==', false),
       orderBy('timestamp', 'desc'),
       limit(1)
     );
@@ -58,28 +57,31 @@ export default function AdminRouteLayout({
             const notificationDoc = snapshot.docs[0];
             const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
 
-            const processNewest = async () => {
-                setNotificationFlash(notification.checkinStatus);
+            // Only trigger the flash if the latest notification hasn't been seen yet.
+            if (notification.notifiedAdmin === false) {
+              const processNewest = async () => {
+                  setNotificationFlash(notification.checkinStatus);
 
-                const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-                await updateDoc(notificationDocRef, { notifiedAdmin: true });
+                  const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+                  await updateDoc(notificationDocRef, { notifiedAdmin: true });
 
-                if (notificationTimeoutRef.current) {
-                    clearTimeout(notificationTimeoutRef.current);
-                }
-                notificationTimeoutRef.current = setTimeout(() => {
-                    setNotificationFlash(null);
-                }, 4000);
-            };
+                  if (notificationTimeoutRef.current) {
+                      clearTimeout(notificationTimeoutRef.current);
+                  }
+                  notificationTimeoutRef.current = setTimeout(() => {
+                      setNotificationFlash(null);
+                  }, 4000);
+              };
 
-            processNewest().catch(console.error);
+              processNewest().catch(console.error);
+            }
         }
     }, 
     (error) => {
       console.error("Error en el listener de notificaciones en tiempo real:", error);
       toast({
         title: "Error de Notificaciones",
-        description: "No se pudo conectar para recibir notificaciones. Es posible que haya un problema de permisos.",
+        description: "No se pudo conectar para recibir notificaciones. Es posible que haya un problema con la base de datos o los permisos.",
         variant: "destructive",
         duration: 10000,
       });
