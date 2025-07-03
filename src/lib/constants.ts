@@ -1,3 +1,4 @@
+
 import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
 import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
@@ -351,7 +352,7 @@ export const MOCK_PAYMENT_RECORDS: PaymentRecord[] = [
   },
 ];
 
-export const PAYMENT_METHODS: PaymentMethod[] = ['Transferencia Bancaria', 'Efectivo', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Otro'];
+export const PAYMENT_METHODS: PaymentMethod[] = ['Mercado Pago', 'Transferencia Bancaria', 'Efectivo', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Otro'];
 export const PAYMENT_STATUSES: PaymentStatus[] = ['Pagado', 'Pendiente', 'Vencido', 'Cancelado'];
 
 export const MOCK_GYM_SETTINGS: GymSettings = {

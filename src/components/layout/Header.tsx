@@ -18,8 +18,7 @@ const allNavItems: NavItemConfig[] = [
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true }, // Hides if any user is logged in
 
   // Member-specific items (visible only when a 'member' is logged in)
-  // { href: "/my-bookings", label: "Mis Reservas", icon: BookOpenCheck, allowedRoles: ['member'] }, // Example if you add this page
-  // { href: "/my-profile", label: "Mi Perfil", icon: UserCircle, allowedRoles: ['member'] }, // Example
+  { href: "/profile", label: "Mi Perfil", icon: UserCircle, allowedRoles: ['member'] },
 
   // Admin/Reception items
   { href: "/admin/members", label: "Administración", icon: Shield, allowedRoles: ['admin', 'reception'] },

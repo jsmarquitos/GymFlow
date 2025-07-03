@@ -55,7 +55,7 @@ export interface AdminMember {
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
-export type PaymentMethod = 'Efectivo' | 'Tarjeta de Crédito' | 'Tarjeta de Débito' | 'Transferencia Bancaria' | 'Otro';
+export type PaymentMethod = 'Efectivo' | 'Tarjeta de Crédito' | 'Tarjeta de Débito' | 'Transferencia Bancaria' | 'Otro' | 'Mercado Pago';
 
 export interface PaymentRecord {
   id: string;
@@ -68,6 +68,7 @@ export interface PaymentRecord {
   coveredPeriodEnd: string; 
   status: PaymentStatus;
   notes?: string; 
+  mercadoPagoPaymentId?: string | null;
 }
 
 export type UserRole = 'admin' | 'reception' | 'member';
