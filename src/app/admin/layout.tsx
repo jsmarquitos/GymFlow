@@ -8,7 +8,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, orderBy, onSnapshot, doc, updateDoc, where } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
 import type { AdminNotificationEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { useNotification } from "@/hooks/useNotification";
@@ -24,6 +24,7 @@ export default function AdminRouteLayout({
   const [isVerifying, setIsVerifying] = useState(true);
   const { setNotificationFlash } = useNotification();
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const processedNotificationIds = useRef(new Set<string>());
   
   const userRole = user?.role;
 
@@ -43,24 +44,30 @@ export default function AdminRouteLayout({
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
-    // This query now requires a composite index, which we will add in firestore.indexes.json
+    // Simplified query to get the latest notification. This only requires a simple index on timestamp.
     const q = query(
       notificationsRef,
-      where('notifiedAdmin', '==', false),
-      orderBy('timestamp', 'desc')
+      orderBy('timestamp', 'desc'),
+      limit(1)
     );
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
         snapshot.docChanges().forEach((change) => {
-          if (change.type === "added") {
+          // Process only new additions that haven't been seen by this client session.
+          if (change.type === "added" && !processedNotificationIds.current.has(change.doc.id)) {
             const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry & { id: string };
+            
+            processedNotificationIds.current.add(notification.id);
             
             setNotificationFlash(notification.checkinStatus);
 
-            // Mark as notified so it doesn't show again and is removed from this query's results
-            const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-            updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
+            // Mark as notified in Firestore. This is good practice to prevent re-processing
+            // by other sessions or if the app logic changes.
+            if (!notification.notifiedAdmin) {
+              const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+              updateDoc(notificationDocRef, { notifiedAdmin: true }).catch(err => console.error("Error updating notification doc:", err));
+            }
 
             // Set a timeout to clear the flash effect
             if (notificationTimeoutRef.current) {
