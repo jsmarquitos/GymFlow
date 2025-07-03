@@ -14,31 +14,43 @@ export const firebaseConfig: FirebaseOptions = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-const requiredConfigKeys: (keyof FirebaseOptions)[] = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
-let missingKeys = false;
-requiredConfigKeys.forEach(key => {
-  if (!firebaseConfig[key]) {
-    console.error(`[FirebaseConfig] ERROR: Missing Firebase config key in .env: NEXT_PUBLIC_FIREBASE_${key.toUpperCase()}`);
-    missingKeys = true;
+const requiredConfigKeys: (keyof FirebaseOptions)[] = ['apiKey', 'authDomain', 'projectId'];
+
+export const isFirebaseConfigured = requiredConfigKeys.every(key => !!firebaseConfig[key as keyof FirebaseOptions]);
+
+let app = null;
+let db = null;
+let storage = null;
+let auth = null;
+let serverTimestamp = null;
+
+if (isFirebaseConfigured) {
+  try {
+    app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    storage = getStorage(app);
+    auth = getAuth(app);
+    serverTimestamp = firestoreServerTimestamp;
+    console.log("[FirebaseConfig] Firebase successfully initialized.");
+  } catch (error) {
+      console.error("[FirebaseConfig] CRITICAL ERROR: Firebase initialization failed despite keys being present. Check your key values.", error);
   }
-});
-
-if (!missingKeys) {
-  console.log("[FirebaseConfig] All required Firebase config keys are present. Config being used:", firebaseConfig);
 } else {
-  console.error("[FirebaseConfig] CRITICAL: One or more Firebase configuration keys are missing. Firebase will not initialize correctly. Please check your .env file.");
+  // Log a warning only in the browser for the developer to see.
+  if (typeof window !== 'undefined') {
+    const missingKeys = requiredConfigKeys.filter(key => !firebaseConfig[key as keyof FirebaseOptions]);
+    const missingEnvVars = missingKeys.map(k => `NEXT_PUBLIC_FIREBASE_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);
+    
+    console.warn(`
+      **************************************************************
+      [GymFlow] FIREBASE NOT CONFIGURED
+      The application will run in a limited, offline mode.
+      Please add the following variables to your .env file:
+      - ${missingEnvVars.join('\n- ')}
+      You can find these values in your Firebase project settings.
+      **************************************************************
+    `);
+  }
 }
-
-let app;
-if (!getApps().length) {
-  app = initializeApp(firebaseConfig);
-} else {
-  app = getApp();
-}
-
-const db = getFirestore(app);
-const storage = getStorage(app);
-const auth = getAuth(app);
-const serverTimestamp = firestoreServerTimestamp; // Export serverTimestamp
 
 export { app, db, storage, auth, serverTimestamp };

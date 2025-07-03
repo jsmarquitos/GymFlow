@@ -3,7 +3,7 @@
 import type { User as AppUserType, UserRole, UserDocument, AdminMember } from '@/types';
 import { useRouter, usePathname } from 'next/navigation';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { auth, db, serverTimestamp, firebaseConfig } from '@/lib/firebaseConfig';
+import { auth, db, serverTimestamp, isFirebaseConfigured } from '@/lib/firebaseConfig';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 email: firebaseUser.email,
                 role: 'admin',
                 displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Admin',
-                createdAt: serverTimestamp()
+                createdAt: serverTimestamp
             };
             await setDoc(userDocRef, adminDoc);
             console.log(`[AuthContext FETCH_USER_DOC_INFO] Admin user document for ${firebaseUser.email} created successfully during bootstrap.`);
@@ -101,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             role: 'member',
             memberId: memberDoc.id,
             displayName: memberData.name,
-            createdAt: serverTimestamp(),
+            createdAt: serverTimestamp,
           };
           
           await setDoc(userDocRef, userDocToCreate);
@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createNewUserWithRole = useCallback(
-    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string }> => {
+    async (email: string, password_plain: string, role: UserRole, displayName?: string, memberId?: string): Promise<{ success: boolean; message?: string; userId?: string; errorCode?: string; }> => {
         if (!db) {
             console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
             return { success: false, message: "Error: Firestore no está inicializado." };
@@ -141,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 email: newFirebaseUser.email!,
                 role: role,
                 displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
-                createdAt: serverTimestamp()
+                createdAt: serverTimestamp
             };
             
             if (role === 'member' && memberId) {
@@ -185,6 +185,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 );
 
   useEffect(() => {
+    // If Firebase is not configured, don't try to set up auth.
+    // Set loading to false and user to null to allow the app to render without a session.
+    if (!isFirebaseConfigured || !auth) {
+      console.warn("[AuthContext] Firebase not configured. Auth services are disabled.");
+      setIsLoading(false);
+      setUser(null);
+      return;
+    }
+
     console.log('[AuthContext SUBSCRIBER_EFFECT] Setting up onAuthStateChanged listener. Pathname:', pathname);
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
       console.log('[AuthContext ON_AUTH_STATE_CHANGED] Auth state changed. Firebase user UID:', firebaseUser ? firebaseUser.uid : 'null', 'Email:', firebaseUser ? firebaseUser.email : 'N/A');
@@ -237,6 +246,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [router, pathname, fetchUserDocument]);
 
   const login = useCallback(async (email: string, password?: string): Promise<{ success: boolean; message?: string }> => {
+    if (!auth) return { success: false, message: "Firebase no está configurado." };
     if (!password) {
       return { success: false, message: 'La contraseña es requerida.' };
     }
@@ -307,6 +317,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [createNewUserWithRole]);
 
   const logout = useCallback(async () => {
+    if (!auth) return;
     console.log('[AuthContext LOGOUT] Attempting sign out.');
     try {
       await signOut(auth);
