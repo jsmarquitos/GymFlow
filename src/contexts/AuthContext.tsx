@@ -62,6 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error("[AuthContext CREATE_USER_ERROR] Firestore 'db' is not initialized!");
             return { success: false, message: "Error: Firestore no está inicializado." };
         }
+        if (!isFirebaseConfigured) {
+          console.error("[AuthContext CREATE_USER_ERROR] Firebase is not configured. Cannot create user.");
+          return { success: false, message: "Error: Firebase no está configurado." };
+        }
         console.log(`[AuthContext CREATE_USER_ATTEMPT] Using isolated app for: Email: ${email}, Role: ${role}`);
 
         const tempAppName = `auth-worker-${Date.now()}`;
@@ -77,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 email: newFirebaseUser.email!,
                 role: role,
                 displayName: displayName || newFirebaseUser.email?.split('@')[0] || 'Nuevo Usuario',
-                createdAt: serverTimestamp
+                createdAt: serverTimestamp()
             };
             
             if (role === 'member' && memberId) {
