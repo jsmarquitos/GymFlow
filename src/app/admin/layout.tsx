@@ -9,8 +9,9 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, where, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
 import type { AdminNotificationEntry, AdminNotificationStatus } from '@/types';
+import { useToast } from "@/hooks/use-toast";
 
 export default function AdminRouteLayout({
   children,
@@ -19,6 +20,7 @@ export default function AdminRouteLayout({
 }) {
   const { user, isLoading: authIsLoading } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
   const [isVerifying, setIsVerifying] = useState(true);
   const [notificationFlash, setNotificationFlash] = useState<AdminNotificationStatus | null>(null);
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -40,38 +42,51 @@ export default function AdminRouteLayout({
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
+    // This query is now more efficient, asking only for the single newest unread notification.
     const q = query(
       notificationsRef,
       where('notifiedAdmin', '==', false),
-      orderBy('timestamp', 'desc')
+      orderBy('timestamp', 'desc'),
+      limit(1)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-        if (snapshot.empty) {
-            return;
-        }
+    const unsubscribe = onSnapshot(q, 
+      (snapshot) => {
+        // If the query result is not empty, there is at least one unread notification.
+        if (!snapshot.empty) {
+            const notificationDoc = snapshot.docs[0]; // Get the newest one
+            const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
 
-        const processChanges = async () => {
-            for (const docChange of snapshot.docChanges()) {
-                if (docChange.type === 'added') {
-                    const notification = { id: docChange.doc.id, ...docChange.doc.data() } as AdminNotificationEntry & { id: string };
-                    
-                    setNotificationFlash(notification.checkinStatus);
+            const processNewest = async () => {
+                // Set the visual flash
+                setNotificationFlash(notification.checkinStatus);
 
-                    const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-                    await updateDoc(notificationDocRef, { notifiedAdmin: true });
+                // Mark this specific notification as read in Firestore so it's not fetched again
+                const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+                await updateDoc(notificationDocRef, { notifiedAdmin: true });
 
-                    if (notificationTimeoutRef.current) {
-                        clearTimeout(notificationTimeoutRef.current);
-                    }
-                    notificationTimeoutRef.current = setTimeout(() => {
-                        setNotificationFlash(null);
-                    }, 4000);
+                // Clear any previous timer to avoid glitches
+                if (notificationTimeoutRef.current) {
+                    clearTimeout(notificationTimeoutRef.current);
                 }
-            }
-        };
+                // Set a new timer to clear the flash effect after a few seconds
+                notificationTimeoutRef.current = setTimeout(() => {
+                    setNotificationFlash(null);
+                }, 4000);
+            };
 
-        processChanges().catch(console.error);
+            processNewest().catch(console.error);
+        }
+    }, 
+    (error) => {
+      // This is crucial: if there's a permission error or any other issue, notify the user.
+      console.error("Error en el listener de notificaciones en tiempo real:", error);
+      toast({
+        title: "Error de Notificaciones",
+        description: "No se pudo conectar para recibir notificaciones. Es posible que haya un problema de permisos.",
+        variant: "destructive",
+        duration: 10000,
+      });
     });
 
     return () => {
@@ -80,7 +95,7 @@ export default function AdminRouteLayout({
             clearTimeout(notificationTimeoutRef.current);
         }
     };
-  }, [user]);
+  }, [user, toast]);
 
 
   if (authIsLoading || isVerifying) {
