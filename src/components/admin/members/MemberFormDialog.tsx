@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -37,7 +38,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
         .regex(/^\d+$/, "El DNI solo debe contener números.")
         .length(8, "El DNI debe tener exactamente 8 dígitos."),
   phone: z.string().max(30, "El teléfono no puede exceder los 30 caracteres.").optional().or(z.literal('')),
-  email: z.string().email({ message: "Formato de email inválido." }).min(1, "El email es requerido para crear la cuenta de usuario del miembro."),
+  email: z.string().email("Formato de email inválido.").optional().or(z.literal('')),
   status: z.enum(["Activo", "Inactivo", "Suspendido"], {
     errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
   }),
@@ -372,12 +373,12 @@ export function MemberFormDialog({
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico (único)</FormLabel>
+                      <FormLabel>Correo Electrónico (Opcional, único)</FormLabel>
                       <FormControl>
-                        <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} />
+                        <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} value={field.value ?? ''} />
                       </FormControl>
                        <FormDescription>
-                        Necesario para crear la cuenta de usuario y que el miembro pueda iniciar sesión.
+                        Si se proporciona, se creará una cuenta de usuario para que el miembro pueda iniciar sesión.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
