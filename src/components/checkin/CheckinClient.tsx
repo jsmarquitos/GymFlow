@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -64,11 +65,10 @@ const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotif
 
 interface CheckinClientProps {
   onVipCheckinStatusChange: (isVipActive: boolean) => void;
-  onBirthdayStatusChange: (isBirthday: boolean) => void;
   onCheckinStatusChange: (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => void;
 }
 
-export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange, onCheckinStatusChange }: CheckinClientProps) {
+export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange }: CheckinClientProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,15 +101,14 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     setError(null);
     setIsSubmitting(false);
     onVipCheckinStatusChange(false);
-    onBirthdayStatusChange(false);
     onCheckinStatusChange('idle');
     focusDniInput();
-  }, [form, onVipCheckinStatusChange, onBirthdayStatusChange, onCheckinStatusChange, focusDniInput]);
+  }, [form, onVipCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
     if (memberDisplayInfo || error) {
       clearResetTimer();
-      const duration = memberDisplayInfo?.isBirthday ? 8000 : 4000;
+      const duration = 4000;
       resetTimerRef.current = setTimeout(() => {
         handleClear();
       }, duration);
@@ -140,7 +139,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     setError(null);
     clearResetTimer();
     onVipCheckinStatusChange(false);
-    onBirthdayStatusChange(false);
     onCheckinStatusChange('idle');
 
     await new Promise(resolve => setTimeout(resolve, 700));
@@ -151,7 +149,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       onCheckinStatusChange(displayInfo.messageType);
       setMemberDisplayInfo(displayInfo);
       
-      const statusForLog = displayInfo.isBirthday ? 'success' : displayInfo.messageType;
+      const statusForLog = displayInfo.messageType;
       await logCheckinEventToFirestore({
         memberId: member?.id, memberName: member?.name, dniSearched: data.dni, statusShown: statusForLog, messageShown: displayInfo.message
       });
@@ -171,19 +169,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       return;
     }
 
-    const today = new Date();
-    const todayMonthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    const memberBirthMonthDay = member.birthDate ? member.birthDate.substring(5) : null;
-    if (member.birthDate && todayMonthDay === memberBirthMonthDay) {
-      onBirthdayStatusChange(true);
-      const plan = member.subscriptionPlanId ? await getPlanByIdAction(member.subscriptionPlanId) : null;
-      const planName = plan ? plan.name : 'Sin Plan';
-      await handleCheckinResult({
-        name: member.name, status: member.status, planName: planName, message: `¡Feliz Cumpleaños, ${member.name.split(" ")[0]}! Te deseamos un hermoso día.`, messageType: "success", isBirthday: true,
-      });
-      return;
-    }
+    // --- Start of Validation Logic ---
 
+    // 1. VIP Member Check
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
       onVipCheckinStatusChange(true);
       const plan = await getPlanByIdAction(VIP_PLAN_ID);
@@ -193,9 +181,11 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       return;
     }
 
+    // 2. Dependent Member Check
     if (member.primaryMemberId) {
       const primaryMember = await findMemberById(member.primaryMemberId);
       if (primaryMember) {
+        // VIP check for primary member
         if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
           onVipCheckinStatusChange(true);
           await handleCheckinResult({
@@ -204,6 +194,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
           return;
         }
 
+        // Standard family plan check for primary member
         const primaryPlan = primaryMember.subscriptionPlanId ? await getPlanByIdAction(primaryMember.subscriptionPlanId) : null;
         if (primaryPlan && primaryPlan.isFamilyPlan) {
           const primaryMemberPayments = (await getPaymentsByMemberIdAction(primaryMember.id)).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -230,6 +221,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
       return;
     }
 
+    // 3. Standard Member Check
     const plan = member.subscriptionPlanId ? await getPlanByIdAction(member.subscriptionPlanId) : null;
     const memberPlanName = plan ? plan.name : 'Sin Plan';
     const memberPayments = (await getPaymentsByMemberIdAction(member.id)).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -254,8 +246,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     await handleCheckinResult(displayInfo);
   };
 
-  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean) => {
-    if (isBirthday) return 'text-yellow-800 dark:text-yellow-100';
+  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
     if (isVip) return 'text-yellow-800 dark:text-yellow-100';
     if (status === "success") return "text-green-700 dark:text-green-300";
     if (status === "warning") return "text-orange-700 dark:text-orange-300";
@@ -263,9 +254,8 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     return "text-foreground";
   };
 
-  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean, isBirthday?: boolean) => {
+  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean) => {
     const iconSize = "h-20 w-20";
-    if (isBirthday) return <Star className={cn(iconSize, "mx-auto text-yellow-400 fill-yellow-500")} />;
     if (isVip) return <Star className={cn(iconSize, "mx-auto")} />;
     if (isDependent && status === "success") return <Users2Icon className={cn(iconSize, "mx-auto")} />;
     if (status === "success") return <CheckCircle className={cn(iconSize, "mx-auto")} />;
@@ -335,12 +325,11 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
 
           {memberDisplayInfo && (
             <div className={cn("text-center space-y-4 p-4 rounded-lg transition-colors duration-300")}>
-              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>
-                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday)}
+              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
+                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent)}
               </div>
-              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>{memberDisplayInfo.message}</p>
+              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
               <Card className={cn("text-left mt-6 shadow-md",
-                memberDisplayInfo.isBirthday ? 'bg-yellow-100/80 dark:bg-yellow-700/50 border-yellow-500' :
                 memberDisplayInfo.isVip ? 'bg-gray-200/80 dark:bg-gray-800/50 border-yellow-500' :
                 memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
                 memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
@@ -349,7 +338,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
               )}>
                 <CardHeader className="pb-3 pt-4 px-5">
                   <CardTitle className={cn("text-2xl flex items-center",
-                    memberDisplayInfo.isBirthday ? 'text-yellow-800 dark:text-amber-200' :
                     memberDisplayInfo.isVip ? 'text-yellow-400 dark:text-amber-200' :
                     memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
                     memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
@@ -360,7 +348,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={cn("space-y-2 text-lg px-5 pb-5",
-                   memberDisplayInfo.isBirthday ? 'text-yellow-900 dark:text-amber-100' :
                    memberDisplayInfo.isVip ? 'text-gray-900 dark:text-gray-100' :
                    memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
                    memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
@@ -374,7 +361,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
                   <div className="flex items-center">
                     <span className={cn("mr-2.5 p-1 rounded-full h-3 w-3 inline-block",
                       memberDisplayInfo.status === 'Activo' ? (
-                        memberDisplayInfo.isBirthday ? 'bg-yellow-500' :
                         memberDisplayInfo.messageType === 'success' ? 'bg-green-500' :
                         'bg-gray-500'
                       ) : memberDisplayInfo.status === 'Inactivo' ? 'bg-gray-500' : 'bg-red-500',

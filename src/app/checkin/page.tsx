@@ -7,28 +7,11 @@ import { useGymSettings } from '@/hooks/useGymSettings';
 import { Loader2, ShieldCheckIcon, Star } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import type { MemberDisplayInfo } from '@/types';
-import Confetti from 'react-confetti';
 
 export default function CheckinPage() {
   const { settings, isLoading: isLoadingSettings } = useGymSettings();
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
-  const [isBirthday, setIsBirthday] = useState(false);
-  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
-
-  useEffect(() => {
-    const handleResize = () => {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
-    if (typeof window !== 'undefined') {
-        handleResize();
-        window.addEventListener('resize', handleResize);
-        return () => window.removeEventListener('resize', handleResize);
-    }
-  }, []);
 
   const attemptFullscreen = useCallback(async () => {
     try {
@@ -63,21 +46,12 @@ export default function CheckinPage() {
     }
   };
 
-  const handleBirthdayStatus = (isBirthdayActive: boolean) => {
-    setIsBirthday(isBirthdayActive);
-    if (isBirthdayActive) {
-      setOverallCheckinStatus('success');
-    }
-  };
-
   const handleOverallCheckinStatus = (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => {
     setOverallCheckinStatus(status);
   };
 
   let backgroundClass = "bg-gradient-to-br from-background to-muted/30";
-  if (isBirthday) {
-    backgroundClass = "bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500";
-  } else if (isVipFlowActive) {
+  if (isVipFlowActive) {
     backgroundClass = "bg-gradient-to-br from-gray-700 via-gray-900 to-black";
   } else {
     switch (overallCheckinStatus) {
@@ -103,11 +77,7 @@ export default function CheckinPage() {
   let secondaryTextColor = "text-primary";
   let mutedTextColor = "text-muted-foreground";
 
-  if (isBirthday) {
-    primaryTextColor = "text-yellow-900";
-    secondaryTextColor = "text-orange-800";
-    mutedTextColor = "text-yellow-700";
-  } else if (isVipFlowActive) {
+  if (isVipFlowActive) {
     primaryTextColor = "text-yellow-300";
     secondaryTextColor = "text-yellow-200";
     mutedTextColor = "text-gray-400";
@@ -134,14 +104,9 @@ export default function CheckinPage() {
       "flex flex-col items-center justify-center min-h-[calc(100vh-0px)] p-2 sm:p-4 transition-colors duration-500 relative",
       backgroundClass
     )}>
-      {isBirthday && <Confetti width={windowSize.width} height={windowSize.height} recycle={false} numberOfPieces={400} />}
 
       <header className="mb-12 text-center">
-        {isBirthday ? (
-          <Star className={cn("mx-auto h-20 w-20 mb-6 text-yellow-300 fill-yellow-400", secondaryTextColor)} />
-        ) : (
-          <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
-        )}
+        <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
         
         {isLoadingSettings ? (
           <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} />
@@ -157,7 +122,7 @@ export default function CheckinPage() {
           "text-3xl sm:text-4xl font-bold",
           secondaryTextColor
         )}>
-          {isBirthday ? "¡Feliz Cumpleaños!" : "Ingresá tu DNI"}
+          Ingresá tu DNI
         </h2>
         <p className={cn(
           "text-lg mt-3",
@@ -170,7 +135,6 @@ export default function CheckinPage() {
         <CheckinClient
           onVipCheckinStatusChange={handleVipCheckinStatus}
           onCheckinStatusChange={handleOverallCheckinStatus}
-          onBirthdayStatusChange={handleBirthdayStatus}
         />
       </div>
       <footer className={cn("mt-12 text-center text-xs", mutedTextColor)}>
