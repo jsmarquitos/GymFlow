@@ -178,6 +178,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     let isVipMember = false;
     let isVipDependent = false;
     
+    // Determine VIP status and plan name correctly
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
         isVipMember = true;
         memberPlanName = getPlanById(VIP_PLAN_ID)?.name || VIP_PLAN_NAME;
@@ -437,3 +438,5 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
     </div>
   );
 }
+
+    
