@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
-import type { PaymentRecord, PaymentMethod, PaymentStatus, AdminMember } from "@/types";
+import type { PaymentRecord, PaymentMethod, PaymentStatus, AdminMember, TransactionType, IncomeCategory } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +27,8 @@ import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { usePayments } from "@/hooks/usePayments"; 
-import { useMembers } from "@/hooks/useMembers";   
+import { useMembers } from "@/hooks/useMembers";
+import { useAccounting } from "@/hooks/useAccounting";   
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -48,6 +49,7 @@ const formatCsvCell = (value: any): string => {
 export function PaymentsClient({}: PaymentsClientProps) {
   const { payments, addPayment, updatePayment, deletePayment: deletePaymentFromContext, isLoading: isLoadingPayments } = usePayments();
   const { members, isLoading: isLoadingMembers, getMemberById } = useMembers();
+  const { addAccountingEntry, deleteAccountingEntryByPaymentId, updateAccountingEntryByPaymentId } = useAccounting();
   const { toast } = useToast();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -71,8 +73,25 @@ export function PaymentsClient({}: PaymentsClientProps) {
       toast({ title: "Error", description: "No se encontró el miembro seleccionado.", variant: "destructive" });
       return;
     }
-    await addPayment(newPaymentData, member.name); 
-    toast({ title: "Pago Añadido", description: `El pago para ${member.name} ha sido registrado.` });
+    
+    const paymentWithMemberName = { ...newPaymentData, memberName: member.name };
+    const addedPayment = await addPayment(paymentWithMemberName);
+
+    if (addedPayment) {
+        const accountingEntryData = {
+            date: addedPayment.paymentDate, 
+            type: 'Ingreso' as TransactionType,
+            category: 'Cuota de Membresía' as IncomeCategory,
+            description: `Pago cuota de ${addedPayment.memberName}`,
+            amount: addedPayment.amount,
+            memberId: addedPayment.memberId,
+            memberName: addedPayment.memberName,
+            relatedPaymentId: addedPayment.id,
+            notes: `Registro automático por pago de cuota. ${addedPayment.notes || ''}`.trim(),
+        };
+        await addAccountingEntry(accountingEntryData);
+        toast({ title: "Pago Registrado", description: `El pago para ${member.name} y su asiento contable han sido creados.` });
+    }
   };
   
   const handleUpdatePaymentSubmit = async (updatedPaymentData: PaymentRecord) => {
@@ -86,16 +105,25 @@ export function PaymentsClient({}: PaymentsClientProps) {
       memberName: member.name, 
      };
     await updatePayment(paymentWithDetails);
-    toast({ title: "Pago Actualizado", description: `El pago para ${member.name} ha sido actualizado.` });
+    await updateAccountingEntryByPaymentId(paymentWithDetails.id, {
+        date: paymentWithDetails.paymentDate,
+        amount: paymentWithDetails.amount,
+        description: `Pago cuota de ${paymentWithDetails.memberName}`,
+        notes: `Registro automático por pago de cuota. ${paymentWithDetails.notes || ''}`.trim(),
+        memberId: paymentWithDetails.memberId,
+        memberName: paymentWithDetails.memberName,
+    });
+    toast({ title: "Pago Actualizado", description: `El pago para ${member.name} y su asiento contable han sido actualizados.` });
   };
 
   const handleDeletePayment = async () => {
     if (deletingPaymentId) {
       const paymentToDelete = payments.find(p => p.id === deletingPaymentId);
       await deletePaymentFromContext(deletingPaymentId);
+      await deleteAccountingEntryByPaymentId(deletingPaymentId); // Also delete accounting entry
       setDeletingPaymentId(null);
       if (paymentToDelete) {
-        toast({ title: "Pago Eliminado", description: `El pago de ${paymentToDelete.memberName} ha sido eliminado.`, variant: "destructive" });
+        toast({ title: "Pago Eliminado", description: `El pago de ${paymentToDelete.memberName} y su asiento contable han sido eliminados.`, variant: "destructive" });
       }
     }
   };
@@ -301,7 +329,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
       <AlertDialog open={!!deletingPaymentId} onOpenChange={(isOpen) => !isOpen && setDeletingPaymentId(null)}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>¿Estás seguro?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de pago.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>¿Estás seguro?</AlertDialogTitle><AlertDialogDescription>Esta acción no se puede deshacer. Esto eliminará permanentemente el registro de pago y su asiento contable asociado.</AlertDialogDescription></AlertDialogHeader>
           <AlertDialogFooter><AlertDialogCancel onClick={() => setDeletingPaymentId(null)}>Cancelar</AlertDialogCancel><AlertDialogAction onClick={handleDeletePayment} className="bg-destructive hover:bg-destructive/90">Eliminar</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -5,7 +5,7 @@ import type { AccountingEntry } from "@/types";
 import { MOCK_ACCOUNTING_ENTRIES } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, where, getDocs, limit } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast"; 
@@ -15,9 +15,11 @@ interface AccountingContextType {
   addAccountingEntry: (newEntry: Omit<AccountingEntry, 'id'>) => Promise<void>;
   updateAccountingEntry: (updatedEntry: AccountingEntry) => Promise<void>;
   deleteAccountingEntry: (entryId: string) => Promise<void>;
+  deleteAccountingEntryByPaymentId: (paymentId: string) => Promise<void>;
+  updateAccountingEntryByPaymentId: (paymentId: string, updatedData: Partial<Omit<AccountingEntry, 'id' | 'relatedPaymentId'>>) => Promise<void>;
   isLoading: boolean;
   getEntryById: (entryId: string) => AccountingEntry | undefined;
-  getEntryByInvoiceNumber: (invoiceNumber: string) => AccountingEntry | undefined; // Nueva función
+  getEntryByInvoiceNumber: (invoiceNumber: string) => AccountingEntry | undefined;
 }
 
 export const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
@@ -182,6 +184,40 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const deleteAccountingEntryByPaymentId = useCallback(async (paymentId: string) => {
+    if (!db) return;
+    try {
+      const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
+      const querySnapshot = await getDocs(q);
+      if (!querySnapshot.empty) {
+        const entryDocRef = querySnapshot.docs[0].ref;
+        await deleteDoc(entryDocRef);
+      } else {
+        console.warn(`[AccountingContext] No accounting entry found for paymentId ${paymentId} to delete.`);
+      }
+    } catch (error) {
+      console.error(`Error deleting accounting entry for paymentId ${paymentId}:`, error);
+      toast({ title: "Error Contable", description: "No se pudo eliminar el asiento contable asociado al pago.", variant: "destructive" });
+    }
+  }, []);
+
+  const updateAccountingEntryByPaymentId = useCallback(async (paymentId: string, updatedData: Partial<Omit<AccountingEntry, 'id' | 'relatedPaymentId'>>) => {
+    if (!db) return;
+    try {
+      const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
+      const querySnapshot = await getDocs(q);
+      if (!querySnapshot.empty) {
+        const entryDocRef = querySnapshot.docs[0].ref;
+        await updateDoc(entryDocRef, updatedData);
+      } else {
+        console.warn(`[AccountingContext] No accounting entry found for paymentId ${paymentId} to update.`);
+      }
+    } catch (error) {
+      console.error(`Error updating accounting entry for paymentId ${paymentId}:`, error);
+      toast({ title: "Error Contable", description: "No se pudo actualizar el asiento contable asociado al pago.", variant: "destructive" });
+    }
+  }, []);
+
   const getEntryById = useCallback((entryId: string) => {
     return entries.find(entry => entry.id === entryId);
   }, [entries]);
@@ -192,7 +228,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   }, [entries]);
 
   return (
-    <AccountingContext.Provider value={{ entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading, getEntryById, getEntryByInvoiceNumber }}>
+    <AccountingContext.Provider value={{ entries, addAccountingEntry, updateAccountingEntry, deleteAccountingEntry, isLoading, getEntryById, getEntryByInvoiceNumber, deleteAccountingEntryByPaymentId, updateAccountingEntryByPaymentId }}>
       {children}
     </AccountingContext.Provider>
   );
