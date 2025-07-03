@@ -24,6 +24,8 @@ export default function AdminRouteLayout({
   const [isVerifying, setIsVerifying] = useState(true);
   const [notificationFlash, setNotificationFlash] = useState<AdminNotificationStatus | null>(null);
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const userRole = user?.role; // Use a stable primitive for the dependency array
 
   useEffect(() => {
     if (!authIsLoading) {
@@ -37,12 +39,12 @@ export default function AdminRouteLayout({
   
   // Firestore listener for check-in notifications
   useEffect(() => {
-    if (!user || !db || (user.role !== 'admin' && user.role !== 'reception')) {
+    // Depend on the stable userRole primitive
+    if (!userRole || !db || (userRole !== 'admin' && userRole !== 'reception')) {
         return;
     }
 
     const notificationsRef = collection(db, 'adminNotifications');
-    // This query is now more efficient, asking only for the single newest unread notification.
     const q = query(
       notificationsRef,
       where('notifiedAdmin', '==', false),
@@ -52,24 +54,19 @@ export default function AdminRouteLayout({
 
     const unsubscribe = onSnapshot(q, 
       (snapshot) => {
-        // If the query result is not empty, there is at least one unread notification.
         if (!snapshot.empty) {
-            const notificationDoc = snapshot.docs[0]; // Get the newest one
+            const notificationDoc = snapshot.docs[0];
             const notification = { id: notificationDoc.id, ...notificationDoc.data() } as AdminNotificationEntry & { id: string };
 
             const processNewest = async () => {
-                // Set the visual flash
                 setNotificationFlash(notification.checkinStatus);
 
-                // Mark this specific notification as read in Firestore so it's not fetched again
                 const notificationDocRef = doc(db, 'adminNotifications', notification.id);
                 await updateDoc(notificationDocRef, { notifiedAdmin: true });
 
-                // Clear any previous timer to avoid glitches
                 if (notificationTimeoutRef.current) {
                     clearTimeout(notificationTimeoutRef.current);
                 }
-                // Set a new timer to clear the flash effect after a few seconds
                 notificationTimeoutRef.current = setTimeout(() => {
                     setNotificationFlash(null);
                 }, 4000);
@@ -79,7 +76,6 @@ export default function AdminRouteLayout({
         }
     }, 
     (error) => {
-      // This is crucial: if there's a permission error or any other issue, notify the user.
       console.error("Error en el listener de notificaciones en tiempo real:", error);
       toast({
         title: "Error de Notificaciones",
@@ -95,7 +91,7 @@ export default function AdminRouteLayout({
             clearTimeout(notificationTimeoutRef.current);
         }
     };
-  }, [user, toast]);
+  }, [userRole, toast]); // Use userRole dependency
 
 
   if (authIsLoading || isVerifying) {

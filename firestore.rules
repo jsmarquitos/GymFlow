@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -100,11 +99,12 @@ service cloud.firestore {
     }
     
     match /adminNotifications/{notificationId} {
+        // PERMITIR CREACIÓN: Cualquiera (la página de check-in) puede crear una notificación.
         allow create: if true;
-        allow read, update, delete: if request.auth != null &&
-                                       exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-                                       (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
-                                        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'reception');
+        
+        // PERMITIR LECTURA/ACTUALIZACIÓN/BORRADO: Solo el personal autenticado (admin/recepción) puede interactuar.
+        // Se usa la función de ayuda que ya incluye la comprobación de existencia del documento del usuario.
+        allow read, update, delete: if isAdmin() || isReception();
     }
     
     match /accountingEntries/{entryId} {
