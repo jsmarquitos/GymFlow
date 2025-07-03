@@ -4,12 +4,12 @@
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, where, orderBy, limit, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, where, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import type { AdminNotificationEntry, AdminNotificationStatus } from '@/types';
 
 export default function AdminRouteLayout({
@@ -21,6 +21,7 @@ export default function AdminRouteLayout({
   const router = useRouter();
   const [isVerifying, setIsVerifying] = useState(true);
   const [notificationFlash, setNotificationFlash] = useState<AdminNotificationStatus | null>(null);
+  const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!authIsLoading) {
@@ -34,40 +35,51 @@ export default function AdminRouteLayout({
   
   // Firestore listener for check-in notifications
   useEffect(() => {
-    if (!user || !db || (user.role !== 'admin' && user.role !== 'reception')) return;
+    if (!user || !db || (user.role !== 'admin' && user.role !== 'reception')) {
+        return;
+    }
 
     const notificationsRef = collection(db, 'adminNotifications');
     const q = query(
       notificationsRef,
       where('notifiedAdmin', '==', false),
-      orderBy('timestamp', 'desc'),
-      limit(1)
+      orderBy('timestamp', 'desc')
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      snapshot.docChanges().forEach(async (change) => {
-        if (change.type === "added") {
-          const notification = { id: change.doc.id, ...change.doc.data() } as AdminNotificationEntry & { id: string };
-          
-          setNotificationFlash(notification.checkinStatus);
-
-          const notificationDocRef = doc(db, 'adminNotifications', notification.id);
-          try {
-            await updateDoc(notificationDocRef, { notifiedAdmin: true });
-          } catch (error) {
-            console.error("Error al marcar la notificación como vista:", error);
-          }
-          
-          setTimeout(() => {
-            setNotificationFlash(null);
-          }, 4000); // El flash visual dura 4 segundos
+        if (snapshot.empty) {
+            return;
         }
-      });
-    }, (error) => {
-        console.error("Error en el listener de notificaciones:", error);
+
+        const processChanges = async () => {
+            for (const docChange of snapshot.docChanges()) {
+                if (docChange.type === 'added') {
+                    const notification = { id: docChange.doc.id, ...docChange.doc.data() } as AdminNotificationEntry & { id: string };
+                    
+                    setNotificationFlash(notification.checkinStatus);
+
+                    const notificationDocRef = doc(db, 'adminNotifications', notification.id);
+                    await updateDoc(notificationDocRef, { notifiedAdmin: true });
+
+                    if (notificationTimeoutRef.current) {
+                        clearTimeout(notificationTimeoutRef.current);
+                    }
+                    notificationTimeoutRef.current = setTimeout(() => {
+                        setNotificationFlash(null);
+                    }, 4000);
+                }
+            }
+        };
+
+        processChanges().catch(console.error);
     });
 
-    return () => unsubscribe();
+    return () => {
+        unsubscribe();
+        if (notificationTimeoutRef.current) {
+            clearTimeout(notificationTimeoutRef.current);
+        }
+    };
   }, [user]);
 
 

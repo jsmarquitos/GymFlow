@@ -4,145 +4,117 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Helper Functions to check user authentication and roles
-    // These functions centralize logic for reuse in multiple rules.
-
+    // =================================
+    // Helper Functions
+    // =================================
     function isAuth() {
-      // Returns true if the user is authenticated.
       return request.auth != null;
     }
-    
-    function userExists(userId) {
-      // Safely checks if a user's document exists in the /users collection.
-      // This is crucial to prevent errors when trying to read a non-existent document.
-      return exists(/databases/$(database)/documents/users/$(userId));
-    }
-    
-    function getUserData(userId) {
-      // Gets the data object for a given user ID.
-      // Should be used ONLY after a userExists() check.
-      return get(/databases/$(database)/documents/users/$(userId)).data;
-    }
-    
+
     function isOwner(userId) {
-      // Checks if the requesting user is the owner of the document.
       return isAuth() && request.auth.uid == userId;
     }
-    
+
+    // Securely checks if the requesting user is an Admin or Reception staff.
+    // It first verifies the user's document exists before checking the role.
     function isStaff() {
-      // Checks if the user has an 'admin' or 'reception' role.
-      // Safely verifies user existence before checking the role.
-      return isAuth() && userExists(request.auth.uid) && 
-             (getUserData(request.auth.uid).role == 'admin' || getUserData(request.auth.uid).role == 'reception');
-    }
-    
-    function isAdmin() {
-      // Checks if the user has the 'admin' role.
-      // Safely verifies user existence before checking the role.
-      return isAuth() && userExists(request.auth.uid) && getUserData(request.auth.uid).role == 'admin';
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuth() &&
+             exists(userDocPath) &&
+             (get(userDocPath).data.role == 'admin' || get(userDocPath).data.role == 'reception');
     }
 
+    // Securely checks if the requesting user is an Admin.
+    function isAdmin() {
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuth() &&
+             exists(userDocPath) &&
+             get(userDocPath).data.role == 'admin';
+    }
+
+    // Securely checks if the requesting user is a Member.
+    function isMember() {
+      let userDocPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuth() &&
+             exists(userDocPath) &&
+             get(userDocPath).data.role == 'member';
+    }
+    
+    // =================================
     // Collection Rules
+    // =================================
     
     match /users/{userId} {
-      // Any authenticated user can create their OWN document upon first sign-in.
-      // Admins can create user documents for others (e.g., pre-creating accounts).
-      allow create: if isOwner(userId) || isAdmin();
-
-      // An authenticated user can read their own profile.
-      // Staff (admin/reception) can read any user profile.
-      allow read: if isOwner(userId) || isStaff();
-      
-      // An admin can update any user's data (e.g., change their role).
-      // A user can update their own data, BUT CANNOT change their own role.
-      allow update: if isAdmin() || (isOwner(userId) && !('role' in request.resource.data));
-      
-      // Only an admin can delete a user document.
+      allow read: if isStaff() || isOwner(userId);
+      // Admin can update any role. User can update own doc but not their role.
+      allow update: if isAdmin() || (isOwner(userId) && !("role" in request.resource.data));
+      // A new user can create their own document. Staff can create users.
+      allow create: if isOwner(userId) || isStaff();
       allow delete: if isAdmin();
     }
     
-    // Rules for all other collections.
-    // The {path=**} wildcard ensures these rules apply even if collections are nested later.
-    match /{path=**}/members/{memberId} {
-      // Anyone can read member data (for unauthenticated check-in kiosk).
-      // Staff can create, update, and delete member records.
-      allow read: if true;
+    match /members/{memberId} {
+      // Allow unauthenticated reads for check-in kiosk.
+      allow read: if request.auth == null || isStaff() || isMember();
       allow write: if isStaff();
     }
     
-    match /{path=**}/subscriptionPlans/{planId} {
-      // Anyone can read plan details (to display on public schedule/info pages).
-      // Only admins can create, update, or delete subscription plans.
+    match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    match /{path=**}/hierarchyLevels/{levelId} {
-      // Only staff can read hierarchy levels (e.g., to assign them in a dropdown).
-      // Only admins can create, update, or delete hierarchy levels.
+    match /hierarchyLevels/{levelId} {
       allow read: if isStaff();
       allow write: if isAdmin();
     }
     
-    match /{path=**}/classes/{classId} {
-      // Anyone can read class schedules.
-      // Only staff can manage class schedules.
+    match /classes/{classId} {
       allow read: if true;
       allow write: if isStaff();
     }
     
-    match /{path=**}/classBookings/{bookingId} {
-      // Any authenticated user can read bookings (e.g., to check for available slots).
+    match /classBookings/{bookingId} {
       allow read: if isAuth();
-
-      // A user can only create a booking for themselves.
-      allow create: if isOwner(request.resource.data.userId);
-      
-      // The user who made the booking can delete it. Staff can also delete bookings.
-      allow delete: if isOwner(resource.data.userId) || isStaff();
-
-      // Bookings should not be updatable, only created or deleted.
-      allow update: if false;
+      // Member can create their own booking.
+      allow create: if isMember() && request.resource.data.userId == request.auth.uid;
+      // Staff or the owner of the booking can delete it.
+      allow delete: if isStaff() || isOwner(resource.data.userId);
     }
     
-    match /{path=**}/instructors/{instructorId} {
-      // Instructor info is public for schedules.
-      // Only admins can manage instructors.
+    match /instructors/{instructorId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    match /{path=**}/payments/{paymentId} {
-      // Only staff can read, create, update, or delete payment records.
-      allow read, write: if isStaff();
+    match /payments/{paymentId} {
+      allow read: if isStaff() || isMember();
+      allow write: if isStaff();
     }
     
-    match /{path=**}/gym_config/{docId} {
-      // Gym settings (name, address) are public.
-      // Only admins can change gym settings.
+    match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    match /{path=**}/checkinLogs/{logId} {
-      // Staff can read logs to see attendance.
-      // Anyone can create a log (from the check-in kiosk).
-      // Logs are immutable once created.
+    match /checkinLogs/{logId} {
       allow read: if isStaff();
+      // Unauthenticated check-in kiosk can create logs.
       allow create: if true;
-      allow update, delete: if false;
+      allow update, delete: if false; // Logs are immutable.
     }
     
-    match /{path=**}/adminNotifications/{notificationId} {
-      // Staff can read, update (e.g., mark as read), and delete notifications.
-      // Anyone can create a notification (from the check-in kiosk).
-      allow read, update, delete: if isStaff();
+    match /adminNotifications/{notificationId} {
+      // Staff can read and update (to mark as notified).
+      allow read, update: if isStaff();
+      // Unauthenticated check-in kiosk can create notifications.
       allow create: if true;
+      allow delete: if isStaff();
     }
     
-    match /{path=**}/accountingEntries/{entryId} {
-      // Only staff can manage accounting entries.
-      allow read, write: if isStaff();
+    match /accountingEntries/{entryId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
     }
   }
 }
