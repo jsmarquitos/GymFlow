@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
@@ -5,11 +6,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, IdCard, Star, Users, Home, Award, CalendarDays, Mail, Phone, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
-import { differenceInYears, parseISO, isValid } from 'date-fns';
 
 interface MembersTableProps {
   members: AdminMember[];
@@ -28,7 +28,6 @@ interface MembersTableProps {
 export function MembersTable({ 
   members, 
   availablePlans, 
-  availableHierarchies, 
   onEdit, 
   onDelete,
   currentPage,
@@ -38,18 +37,7 @@ export function MembersTable({
   totalMembersCount,
   itemsPerPage
 }: MembersTableProps) {
-  const { getMemberById, getDependentsOfMember } = useMembers();
-
-  const calculateAge = (birthDateString?: string): string => {
-    if (!birthDateString) return "-";
-    try {
-      const birthDate = parseISO(birthDateString);
-      if (!isValid(birthDate)) return "-";
-      return differenceInYears(new Date(), birthDate).toString();
-    } catch {
-      return "-";
-    }
-  };
+  const { getDependentsOfMember } = useMembers();
 
   const getPlanBadge = (planId: string | null, isPrimaryMemberWithFamilyPlan: boolean) => {
     if (!planId && isPrimaryMemberWithFamilyPlan) {
@@ -75,12 +63,6 @@ export function MembersTable({
     }
     
     return <Badge variant={badgeVariant} className={badgeClasses}>{plan.name}</Badge>;
-  };
-
-  const getHierarchyName = (hierarchyId: string | null | undefined): string => {
-    if (!hierarchyId) return "N/A";
-    const hierarchy = availableHierarchies.find(h => h.id === hierarchyId);
-    return hierarchy ? hierarchy.name : "Desconocida";
   };
 
   const getStatusBadge = (status: AdminMember["status"]) => {
@@ -118,29 +100,23 @@ export function MembersTable({
 
   const getRelationshipInfo = (member: AdminMember) => {
     if (member.primaryMemberId) {
-      const primaryMember = typeof getMemberById === 'function' ? getMemberById(member.primaryMemberId) : null;
+      const primaryMember = members.find(m => m.id === member.primaryMemberId);
       return (
         <div className="flex items-center text-xs text-blue-600 dark:text-blue-400" title={`Adherente de ${primaryMember?.name || 'N/A'}`}>
-          <Users className="mr-1 h-3 w-3"/> Adherente de: {primaryMember?.name || "Desconocido"}
+          <Users className="mr-1 h-3 w-3"/> Adherente
         </div>
       );
     }
     
-    const dependents = typeof getDependentsOfMember === 'function' ? getDependentsOfMember(member.id) : [];
+    const dependents = getDependentsOfMember(member.id);
     const plan = availablePlans.find(p => p.id === member.subscriptionPlanId);
 
-    if (plan?.isFamilyPlan && dependents.length > 0) {
+    if (plan?.isFamilyPlan) {
       return (
         <div className="flex items-center text-xs text-purple-600 dark:text-purple-400" title={`Titular con ${dependents.length} adherente(s)`}>
-         <Home className="mr-1 h-3 w-3" /> Titular ({dependents.length} adher.)
+         <Home className="mr-1 h-3 w-3" /> Titular ({dependents.length})
         </div>
       );
-    } else if (plan?.isFamilyPlan && dependents.length === 0) {
-        return (
-         <div className="flex items-center text-xs text-purple-600 dark:text-purple-400" title={`Titular sin adherentes asignados`}>
-           <Home className="mr-1 h-3 w-3" /> Titular (0 adher.)
-         </div>
-        );
     }
     return <span className="text-xs text-muted-foreground">-</span>;
   };
@@ -158,87 +134,66 @@ export function MembersTable({
         <TableCaption>Mostrando {startIndex} a {endIndex} de {totalMembersCount} miembros.</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Jerarquía</TableHead>
-            <TableHead>Apellido y Nombre</TableHead>
-            <TableHead>Edad</TableHead>
-            <TableHead>DNI</TableHead>
-            <TableHead>Teléfono</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Plan Actual</TableHead>
-            <TableHead>Relación Familiar</TableHead>
-            <TableHead>Fecha de Ingreso</TableHead>
-            <TableHead>Estado</TableHead>
-            <TableHead className="text-right w-[80px]">Acciones</TableHead>
+            <TableHead>Miembro</TableHead>
+            <TableHead className="hidden md:table-cell">Plan Actual</TableHead>
+            <TableHead className="hidden sm:table-cell">Estado</TableHead>
+            <TableHead className="hidden lg:table-cell">Fecha de Ingreso</TableHead>
+            <TableHead className="hidden xl:table-cell">Relación Familiar</TableHead>
+            <TableHead className="text-right">Acciones</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {members.map((member) => {
             const isPrimaryMemberWithFamilyPlan = !!(availablePlans.find(p => p.id === member.subscriptionPlanId)?.isFamilyPlan);
             return (
-            <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
-              <TableCell className="text-xs">
-                <div className="flex items-center">
-                  <Award className="mr-1 h-3 w-3 text-muted-foreground"/>
-                  {getHierarchyName(member.hierarchyId)}
-                </div>
-              </TableCell>
-              <TableCell className="font-medium">
-                <div className="flex items-center">
-                  {member.name}
-                  {member.subscriptionPlanId === VIP_PLAN_ID && (
-                    <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-xs text-center">{calculateAge(member.birthDate)}</TableCell>
-              <TableCell className="text-xs">
-                <div className="flex items-center">
-                  <IdCard className="mr-1 h-3 w-3 text-muted-foreground"/> 
-                  {member.dni || "-"}
-                </div>
-              </TableCell>
-              <TableCell className="text-xs">
-                <div className="flex items-center">
-                  <Phone className="mr-1 h-3 w-3 text-muted-foreground"/> 
-                  {member.phone || "-"}
-                </div>
-              </TableCell>
-              <TableCell className="text-xs">
-                 <div className="flex items-center">
-                  <Mail className="mr-1 h-3 w-3 text-muted-foreground"/>
-                  {member.email}
-                 </div>
-              </TableCell>
-              <TableCell>{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
-              <TableCell>{getRelationshipInfo(member)}</TableCell>
-              <TableCell className="text-xs">
-                <div className="flex items-center">
-                    <CalendarDays className="mr-1 h-3 w-3 text-muted-foreground"/>
-                    {formatDate(member.joinDate)}
-                </div>
-              </TableCell>
-              <TableCell>{getStatusBadge(member.status)}</TableCell>
-              <TableCell className="text-right">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
-                      <span className="sr-only">Abrir menú</span>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(member)}>
-                      <Edit className="mr-2 h-4 w-4" /> Editar
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onDelete(member.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                      <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TableCell>
-            </TableRow>
-          );
-        })}
+              <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
+                <TableCell>
+                  <div className="font-medium flex items-center">
+                    {member.name}
+                    {member.subscriptionPlanId === VIP_PLAN_ID && (
+                      <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    DNI: {member.dni || "-"}
+                  </div>
+                  <div className="sm:hidden mt-2">
+                    {getStatusBadge(member.status)}
+                  </div>
+                  <div className="md:hidden mt-1">
+                    {getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}
+                  </div>
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
+                <TableCell className="hidden sm:table-cell">{getStatusBadge(member.status)}</TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <div className="flex items-center text-xs">
+                      <CalendarDays className="mr-1 h-3 w-3 text-muted-foreground"/>
+                      {formatDate(member.joinDate)}
+                  </div>
+                </TableCell>
+                <TableCell className="hidden xl:table-cell">{getRelationshipInfo(member)}</TableCell>
+                <TableCell className="text-right">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Abrir menú</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => onEdit(member)}>
+                        <Edit className="mr-2 h-4 w-4" /> Editar
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onDelete(member.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                        <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
       <div className="flex items-center justify-between p-4 border-t">
