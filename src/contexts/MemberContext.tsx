@@ -2,10 +2,12 @@
 "use client";
 
 import type { AdminMember } from "@/types";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { MOCK_ADMIN_MEMBERS } from '@/lib/constants';
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs, where, limit } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth"; 
+import { v4 as uuidv4 } from 'uuid';
 
 interface MemberContextType {
   members: AdminMember[];
@@ -27,6 +29,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<AdminMember[]>([]);
   const [isLoading, setIsLoading] = useState(true); 
   const { user, isLoading: authIsLoading } = useAuth(); 
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -40,7 +43,20 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       }
 
       const q = query(collection(db, MEMBERS_COLLECTION));
-      unsubscribe = onSnapshot(q, (querySnapshot) => {
+      unsubscribe = onSnapshot(q, async (querySnapshot) => {
+        if (querySnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0 && !hasSeeded.current) {
+          hasSeeded.current = true;
+          console.log('[MemberContext] Firestore collection empty, seeding mock members...');
+          const batch = writeBatch(db);
+          MOCK_ADMIN_MEMBERS.forEach(member => {
+            const memberId = member.id || uuidv4();
+            const docRef = doc(db, MEMBERS_COLLECTION, memberId);
+            batch.set(docRef, { ...member, id: memberId });
+          });
+          await batch.commit();
+          return;
+        }
+        
         const fetchedMembers = querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data(),
@@ -58,10 +74,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     };
 
     if (!authIsLoading) { 
-      // Load members if:
-      // 1. User is admin
-      // 2. User is reception
-      // 3. No user is logged in (for check-in page anonymous access to member data by DNI)
       if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) { 
         setIsLoading(true); 
         loadMembers();
@@ -117,12 +129,10 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     try {
       const batch = writeBatch(db);
 
-      // 1. Delete the member document
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
       batch.delete(memberDocRef);
       console.log(`[MemberContext] Member ${memberId} queued for deletion.`);
 
-      // 2. Find and delete the corresponding user document from the 'users' collection
       const usersCollectionRef = collection(db, USERS_COLLECTION);
       const q = query(usersCollectionRef, where("memberId", "==", memberId), limit(1));
       
@@ -136,12 +146,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         console.log(`[MemberContext] No user document found linked to member ${memberId}. No user doc to delete.`);
       }
 
-      // 3. Commit the batch
       await batch.commit();
       console.log(`[MemberContext] Deletion batch for member ${memberId} committed successfully.`);
       
-      // The onSnapshot listeners will update the local state automatically.
-
     } catch (error) {
       console.error("Error al eliminar miembro y/o usuario de Firestore (MemberContext):", error);
     }

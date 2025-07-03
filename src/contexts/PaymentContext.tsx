@@ -2,11 +2,13 @@
 "use client";
 
 import type { PaymentRecord } from "@/types";
-import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
+import { MOCK_PAYMENT_RECORDS } from "@/lib/constants";
+import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
+import { v4 as uuidv4 } from 'uuid';
 
 interface PaymentContextType {
   payments: PaymentRecord[];
@@ -25,6 +27,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: authIsLoading } = useAuth();
+  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
@@ -38,7 +41,20 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       }
 
       const q = query(collection(db, PAYMENTS_COLLECTION), orderBy('paymentDate', 'desc'));
-      unsubscribe = onSnapshot(q, (querySnapshot) => {
+      unsubscribe = onSnapshot(q, async (querySnapshot) => {
+        if (querySnapshot.empty && MOCK_PAYMENT_RECORDS.length > 0 && !hasSeeded.current) {
+          hasSeeded.current = true;
+          console.log('[PaymentContext] Firestore collection empty, seeding mock payments...');
+          const batch = writeBatch(db);
+          MOCK_PAYMENT_RECORDS.forEach(payment => {
+            const paymentId = payment.id || uuidv4();
+            const docRef = doc(db, PAYMENTS_COLLECTION, paymentId);
+            batch.set(docRef, { ...payment, id: paymentId });
+          });
+          await batch.commit();
+          return;
+        }
+
         const fetchedPayments = querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
