@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -153,134 +152,117 @@ export function CheckinClient({ onVipCheckinStatusChange, onBirthdayStatusChange
 
     const member = await findMemberByDni(data.dni);
 
+    // Reusable function to set final state and log
+    const handleCheckinResult = async (displayInfo: MemberDisplayInfo) => {
+      onCheckinStatusChange(displayInfo.messageType);
+      setMemberDisplayInfo(displayInfo);
+      
+      const statusForLog = displayInfo.isBirthday ? 'success' : displayInfo.messageType;
+      await logCheckinEventToFirestore({
+        memberId: member?.id, memberName: member?.name, dniSearched: data.dni, statusShown: statusForLog, messageShown: displayInfo.message
+      });
+      await logAdminNotificationToFirestore({
+        dniSearched: data.dni, memberId: member?.id, memberName: member?.name, checkinMessage: displayInfo.message, checkinStatus: statusForLog
+      });
+      setIsSubmitting(false);
+    };
+
     if (!member) {
       const errorMessage = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
       setError(errorMessage);
       setIsSubmitting(false);
       onCheckinStatusChange('info');
       await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
-      await logAdminNotificationToFirestore({
-          dniSearched: data.dni,
-          checkinMessage: errorMessage,
-          checkinStatus: 'info'
-      });
+      await logAdminNotificationToFirestore({ dniSearched: data.dni, checkinMessage: errorMessage, checkinStatus: 'info' });
       return;
     }
 
-    // --- Main Logic Flow ---
-    let displayInfo: MemberDisplayInfo | null = null;
-    
+    // --- NEW RESTRUCTURED LOGIC FLOW ---
+
     // Priority 1: Birthday
     const today = new Date();
     const todayMonthDay = `${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
     const memberBirthMonthDay = member.birthDate ? member.birthDate.substring(5) : null;
-    const isBirthday = !!(member.birthDate && todayMonthDay === memberBirthMonthDay);
-
-    if (isBirthday) {
+    if (member.birthDate && todayMonthDay === memberBirthMonthDay) {
       onBirthdayStatusChange(true);
       const planName = member.subscriptionPlanId ? getPlanById(member.subscriptionPlanId)?.name : 'Sin Plan';
-      displayInfo = {
-        name: member.name,
-        status: member.status,
-        planName: planName,
-        message: `¡Feliz Cumpleaños, ${member.name.split(" ")[0]}! Te deseamos un hermoso día.`,
-        messageType: "success",
-        isBirthday: true,
-      };
-    } else {
-      // Priority 2: Direct VIP Member
-      if (member.subscriptionPlanId === VIP_PLAN_ID) {
-        onVipCheckinStatusChange(true);
-        displayInfo = {
-          name: member.name,
-          status: member.status,
-          planName: getPlanById(VIP_PLAN_ID)?.name || VIP_PLAN_NAME,
-          message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios.`,
-          messageType: "success",
-          isVip: true,
-        };
-      } 
-      // Priority 3: Dependent Member (could be VIP dependent or regular family plan dependent)
-      else if (member.primaryMemberId) {
-        const primaryMember = await findMemberById(member.primaryMemberId);
-        if (primaryMember) {
-          // Check if primary member is VIP
-          if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
-            onVipCheckinStatusChange(true);
-            displayInfo = {
-              name: member.name,
-              status: member.status,
-              planName: `Adherente V.I.P. (de ${primaryMember.name})`,
-              message: `¡Acceso V.I.P. (Adherente) Concedido! Beneficios a través de ${primaryMember.name}.`,
-              messageType: "success",
-              isVip: true,
-              isDependent: true,
-              primaryMemberName: primaryMember.name,
-            };
-          } else {
-            // Regular family plan dependent logic
-            const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
-            if (primaryPlan && primaryPlan.isFamilyPlan) {
-              const primaryMemberPayments = getPaymentsByMemberId(primaryMember.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
-              const latestPrimaryValidPayment = primaryMemberPayments[0] || null;
-              const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
-              const todayDate = new Date(); todayDate.setHours(0, 0, 0, 0);
+      await handleCheckinResult({
+        name: member.name, status: member.status, planName: planName, message: `¡Feliz Cumpleaños, ${member.name.split(" ")[0]}! Te deseamos un hermoso día.`, messageType: "success", isBirthday: true,
+      });
+      return;
+    }
 
-              if (primaryMember.status === "Activo" && primaryPaidUntilDate && primaryPaidUntilDate >= todayDate) {
-                if (member.status === "Activo") {
-                  displayInfo = { name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `¡Bienvenido/a, ${member.name.split(" ")[0]}! Acceso concedido como adherente.`, messageType: "success", isDependent: true, primaryMemberName: primaryMember.name };
-                } else {
-                  displayInfo = { name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `Tu cuenta de adherente está ${member.status.toLowerCase()}. Consulta en recepción.`, messageType: "error", isDependent: true, primaryMemberName: primaryMember.name };
-                }
-              } else {
-                 const reason = (primaryMember.status !== "Activo") ? `El titular no está activo.` : !primaryPaidUntilDate ? `El titular no tiene pagos.` : `El pago del titular expiró.`;
-                displayInfo = { name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `El Plan Familiar del titular no está al día. ${reason}`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name };
-              }
+    // Priority 2: VIP (Direct)
+    if (member.subscriptionPlanId === VIP_PLAN_ID) {
+      onVipCheckinStatusChange(true);
+      await handleCheckinResult({
+        name: member.name, status: member.status, planName: getPlanById(VIP_PLAN_ID)?.name || VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}! Disfruta de tus beneficios.`, messageType: "success", isVip: true,
+      });
+      return;
+    }
+
+    // Priority 3: Dependent (VIP or Regular)
+    if (member.primaryMemberId) {
+      const primaryMember = await findMemberById(member.primaryMemberId);
+      if (primaryMember) {
+        // VIP Dependent
+        if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
+          onVipCheckinStatusChange(true);
+          await handleCheckinResult({
+            name: member.name, status: member.status, planName: `Adherente V.I.P. (de ${primaryMember.name})`, message: `¡Acceso V.I.P. (Adherente) Concedido! Beneficios a través de ${primaryMember.name}.`, messageType: "success", isVip: true, isDependent: true, primaryMemberName: primaryMember.name,
+          });
+          return;
+        }
+
+        // Regular Dependent - Check primary member's payments
+        const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
+        if (primaryPlan && primaryPlan.isFamilyPlan) {
+          const primaryMemberPayments = getPaymentsByMemberId(primaryMember.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+          const latestPrimaryValidPayment = primaryMemberPayments[0] || null;
+          const primaryPaidUntilDate = latestPrimaryValidPayment ? new Date(latestPrimaryValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
+          const todayDate = new Date(); todayDate.setHours(0, 0, 0, 0);
+
+          if (primaryMember.status === "Activo" && primaryPaidUntilDate && primaryPaidUntilDate >= todayDate) {
+            if (member.status === "Activo") {
+              await handleCheckinResult({ name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `¡Bienvenido/a, ${member.name.split(" ")[0]}! Acceso concedido como adherente.`, messageType: "success", isDependent: true, primaryMemberName: primaryMember.name });
             } else {
-              displayInfo = { name: member.name, status: member.status, planName: "Adherente (Sin plan familiar)", message: `Tu titular (${primaryMember.name}) no tiene un Plan Familiar activo.`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name };
+              await handleCheckinResult({ name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `Tu cuenta de adherente está ${member.status.toLowerCase()}. Consulta en recepción.`, messageType: "error", isDependent: true, primaryMemberName: primaryMember.name });
             }
-          }
-        } else {
-          displayInfo = { name: member.name, status: member.status, planName: "Adherente (Error)", message: "Error al verificar tu estado. No se encontró el titular.", messageType: "error", isDependent: true };
-        }
-      } 
-      // Priority 4: Regular, non-dependent member
-      else {
-        const memberPlanName = member.subscriptionPlanId ? getPlanById(member.subscriptionPlanId)?.name : 'Sin Plan';
-        const memberPayments = getPaymentsByMemberId(member.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
-        const latestValidPayment = memberPayments[0] || null;
-        const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
-        const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
-        const todayDate = new Date(); todayDate.setHours(0, 0, 0, 0);
-
-        if (member.status === "Activo") {
-          if (paidUntilDate && paidUntilDate >= todayDate) {
-            displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `¡Bienvenido/a de nuevo, ${member.name.split(" ")[0]}!`, messageType: "success" };
-          } else if (paidUntilDate) {
-            displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `Tu último pago cubrió hasta el ${paidUntil}. Por favor, regulariza tu situación.`, messageType: "warning" };
           } else {
-            displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `No encontramos un pago activo para tu plan. Por favor, consulta en recepción.`, messageType: "warning" };
+            const reason = (primaryMember.status !== "Activo") ? `El titular no está activo.` : !primaryPaidUntilDate ? `El titular no tiene pagos.` : `El pago del titular expiró.`;
+            await handleCheckinResult({ name: member.name, status: member.status, planName: `Adherente (Plan Familiar de ${primaryMember.name})`, message: `El Plan Familiar del titular no está al día. ${reason}`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name });
           }
         } else {
-          const message = member.status === "Suspendido" ? `Acceso denegado. Tu cuenta está suspendida.` : `Tu cuenta está inactiva.`;
-          displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `${message} Por favor, consulta en recepción.`, messageType: "error" };
+          await handleCheckinResult({ name: member.name, status: member.status, planName: "Adherente (Sin plan familiar)", message: `Tu titular (${primaryMember.name}) no tiene un Plan Familiar activo.`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name });
         }
+      } else {
+        await handleCheckinResult({ name: member.name, status: member.status, planName: "Adherente (Error)", message: "Error al verificar tu estado. No se encontró el titular.", messageType: "error", isDependent: true });
       }
+      return;
     }
-    
-    if (displayInfo) {
-      onCheckinStatusChange(displayInfo.messageType);
-      setMemberDisplayInfo(displayInfo);
-      
-      const statusForLog = displayInfo.isBirthday ? 'success' : displayInfo.messageType;
-      await logCheckinEventToFirestore({
-        memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: statusForLog, messageShown: displayInfo.message
-      });
-      await logAdminNotificationToFirestore({
-        dniSearched: data.dni, memberId: member.id, memberName: member.name, checkinMessage: displayInfo.message, checkinStatus: statusForLog
-      });
+
+    // Priority 4: Regular Member (Not VIP, Not Dependent)
+    const memberPlanName = member.subscriptionPlanId ? getPlanById(member.subscriptionPlanId)?.name : 'Sin Plan';
+    const memberPayments = getPaymentsByMemberId(member.id).filter(p => p.status === "Pagado").sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+    const latestValidPayment = memberPayments[0] || null;
+    const paidUntil = latestValidPayment ? formatDate(latestValidPayment.coveredPeriodEnd) : undefined;
+    const paidUntilDate = latestValidPayment ? new Date(latestValidPayment.coveredPeriodEnd + 'T00:00:00') : null;
+    const todayDate = new Date(); todayDate.setHours(0, 0, 0, 0);
+
+    let displayInfo: MemberDisplayInfo;
+    if (member.status === "Activo") {
+      if (paidUntilDate && paidUntilDate >= todayDate) {
+        displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `¡Bienvenido/a de nuevo, ${member.name.split(" ")[0]}!`, messageType: "success" };
+      } else if (paidUntilDate) {
+        displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `Tu último pago cubrió hasta el ${paidUntil}. Por favor, regulariza tu situación.`, messageType: "warning" };
+      } else {
+        displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `No encontramos un pago activo para tu plan. Por favor, consulta en recepción.`, messageType: "warning" };
+      }
+    } else {
+      const message = member.status === "Suspendido" ? `Acceso denegado. Tu cuenta está suspendida.` : `Tu cuenta está inactiva.`;
+      displayInfo = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `${message} Por favor, consulta en recepción.`, messageType: "error" };
     }
-    setIsSubmitting(false);
+    await handleCheckinResult(displayInfo);
   };
 
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean) => {
