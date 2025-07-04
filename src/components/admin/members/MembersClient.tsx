@@ -18,6 +18,16 @@ import { useGymSettings } from "@/hooks/useGymSettings";
 import { useRouter } from "next/navigation";
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
@@ -32,6 +42,7 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [promptForPayment, setPromptForPayment] = useState<{ id: string; name: string } | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -54,22 +65,22 @@ export function MembersClient() {
         );
     } else {
          toast({
-            title: "Advertencia: Miembro sin email",
-            description: `El miembro "${addedMember.name}" fue creado sin email y no podrá iniciar sesión.`,
+            title: "Miembro registrado sin email",
+            description: "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos",
             variant: 'default',
             duration: 8000
         });
     }
     
-    // Show a final, clear toast indicating success and redirection.
+    // Show a final, clear toast indicating success.
     toast({
         title: "Miembro Creado Exitosamente",
-        description: `Serás redirigido para registrar el primer pago de ${addedMember.name}.`,
-        duration: 6000
+        description: `El miembro "${addedMember.name}" ha sido guardado.`,
+        duration: 4000
     });
     
-    // Automatic redirection to the payments page
-    router.push(`/admin/payments?newMemberId=${addedMember.id}&newMemberName=${encodeURIComponent(addedMember.name)}`);
+    // Set state to trigger the payment prompt dialog
+    setPromptForPayment({ id: addedMember.id, name: addedMember.name });
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
@@ -339,8 +350,29 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
+      <AlertDialog open={!!promptForPayment} onOpenChange={(isOpen) => !isOpen && setPromptForPayment(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Registrar Primer Pago?</AlertDialogTitle>
+            <AlertDialogDescription>
+              El miembro "{promptForPayment?.name}" ha sido creado. ¿Deseas registrar su primer pago ahora?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPromptForPayment(null)}>Ahora No</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (promptForPayment) {
+                  router.push(`/admin/payments?newMemberId=${promptForPayment.id}&newMemberName=${encodeURIComponent(promptForPayment.name)}`);
+                }
+                setPromptForPayment(null);
+              }}
+            >
+              Sí, Registrar Pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
-
-    
