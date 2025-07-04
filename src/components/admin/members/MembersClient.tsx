@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,7 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [memberForPayment, setMemberForPayment] = useState<AdminMember | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -50,16 +51,14 @@ export function MembersClient() {
     const addedMember = await addMember(memberData);
     if (!addedMember) return;
 
-    toast({
-        title: "Miembro Creado en Base de Datos",
-        description: `El miembro "${addedMember.name}" ha sido registrado. A continuación se creará su cuenta de acceso.`,
-        duration: 4000,
-    });
+    // Show the payment prompt right after creating the member in the DB
+    setMemberForPayment(addedMember);
 
-    if (addedMember.email && addedMember.dni) {
+    // User account creation and toasts can proceed
+    if (addedMember.email) {
         const authResult = await createNewUserWithRole(
             addedMember.email,
-            addedMember.dni,
+            addedMember.dni || addedMember.email, // Use DNI as password, fallback to email
             'member',
             addedMember.name,
             addedMember.id
@@ -81,7 +80,7 @@ export function MembersClient() {
         }
     } else {
       toast({
-        title: "Advertencia: Datos Incompletos",
+        title: "Advertencia: Correo no proporcionado",
         description:
           "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos",
         variant: 'default',
@@ -357,6 +356,29 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
+       <AlertDialog open={!!memberForPayment} onOpenChange={() => setMemberForPayment(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Registrar Pago</AlertDialogTitle>
+            <AlertDialogDescription>
+              El miembro "{memberForPayment?.name}" ha sido creado. ¿Deseas registrar su primer pago ahora?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setMemberForPayment(null)}>Ahora no</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (memberForPayment) {
+                router.push(`/admin/payments?newMemberId=${memberForPayment.id}`);
+              }
+              setMemberForPayment(null);
+            }}>
+              Sí, registrar pago
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
+
+    

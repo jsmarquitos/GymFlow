@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { PaymentRecord, PaymentMethod, PaymentStatus, AdminMember, TransactionType, IncomeCategory } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,8 @@ import { useToast } from "@/hooks/use-toast";
 import { usePayments } from "@/hooks/usePayments"; 
 import { useMembers } from "@/hooks/useMembers";
 import { useAccounting } from "@/hooks/useAccounting";   
+import { useRouter, useSearchParams } from "next/navigation";
+
 
 interface PaymentsClientProps {
   // Props removed as data comes from context
@@ -51,6 +53,8 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const { members, isLoading: isLoadingMembers, getMemberById } = useMembers();
   const { addAccountingEntry, deleteAccountingEntryByPaymentId, updateAccountingEntryByPaymentId } = useAccounting();
   const { toast } = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<PaymentRecord | null>(null);
@@ -66,6 +70,20 @@ export function PaymentsClient({}: PaymentsClientProps) {
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
+  const [initialMemberInfo, setInitialMemberInfo] = useState<{ id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    const newMemberId = searchParams.get('newMemberId');
+    if (newMemberId && members.length > 0) {
+      const member = getMemberById(newMemberId);
+      if (member) {
+        setInitialMemberInfo({ id: member.id, name: member.name });
+        setIsFormOpen(true);
+        // Clean the URL to avoid re-triggering on refresh
+        router.replace('/admin/payments', { scroll: false });
+      }
+    }
+  }, [searchParams, members, getMemberById, router]);
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
@@ -92,6 +110,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
         await addAccountingEntry(accountingEntryData);
         toast({ title: "Pago Registrado", description: `El pago para ${member.name} y su asiento contable han sido creados.` });
     }
+    setInitialMemberInfo(null);
   };
   
   const handleUpdatePaymentSubmit = async (updatedPaymentData: PaymentRecord) => {
@@ -129,11 +148,13 @@ export function PaymentsClient({}: PaymentsClientProps) {
   };
 
   const openFormForEdit = (paymentItem: PaymentRecord) => {
+    setInitialMemberInfo(null);
     setEditingPayment(paymentItem);
     setIsFormOpen(true);
   };
   
   const openFormForAdd = () => {
+    setInitialMemberInfo(null);
     setEditingPayment(null);
     setIsFormOpen(true);
   };
@@ -325,6 +346,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
         paymentItem={editingPayment} 
         members={members} 
         onSubmit={editingPayment ? handleUpdatePaymentSubmit : handleAddPaymentSubmit}
+        initialMemberInfo={initialMemberInfo}
       />
 
       <AlertDialog open={!!deletingPaymentId} onOpenChange={(isOpen) => !isOpen && setDeletingPaymentId(null)}>
@@ -336,3 +358,5 @@ export function PaymentsClient({}: PaymentsClientProps) {
     </div>
   );
 }
+
+    
