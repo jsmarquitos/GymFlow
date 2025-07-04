@@ -15,16 +15,6 @@ import { useMembers } from "@/hooks/useMembers";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useGymSettings } from "@/hooks/useGymSettings";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useRouter } from "next/navigation";
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
@@ -42,51 +32,44 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const [memberForPayment, setMemberForPayment] = useState<AdminMember | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
 
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
     const addedMember = await addMember(memberData);
-    if (!addedMember) return;
+    if (!addedMember) {
+        // Assume addMember already showed a toast on failure.
+        return;
+    }
 
-    // Show the payment prompt right after creating the member in the DB
-    setMemberForPayment(addedMember);
-
-    // User account creation and toasts can proceed
+    // Create user account. The useAuth hook handles its own success/error toasts.
     if (addedMember.email) {
-        const authResult = await createNewUserWithRole(
+        await createNewUserWithRole(
             addedMember.email,
-            addedMember.dni || addedMember.email, // Use DNI as password, fallback to email
+            addedMember.dni || addedMember.email,
             'member',
             addedMember.name,
             addedMember.id
         );
-        if (!authResult.success && authResult.errorCode === 'auth/email-already-in-use') {
-            toast({
-                title: "Advertencia: Cuenta de Usuario Existente",
-                description: `El miembro se creó, pero ya existe una cuenta con el email ${addedMember.email}. El miembro deberá usar su contraseña anterior.`,
-                variant: "destructive",
-                duration: 15000,
-            });
-        } else if (!authResult.success) {
-             toast({
-                title: "Error al Crear Cuenta de Usuario",
-                description: `Miembro creado, pero no se pudo crear su cuenta de acceso: ${authResult.message}`,
-                variant: "destructive",
-                duration: 10000,
-            });
-        }
     } else {
-      toast({
-        title: "Advertencia: Correo no proporcionado",
-        description:
-          "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos",
-        variant: 'default',
-        duration: 10000,
-      });
+         toast({
+            title: "Advertencia: Miembro sin email",
+            description: `El miembro "${addedMember.name}" fue creado sin email y no podrá iniciar sesión.`,
+            variant: 'default',
+            duration: 8000
+        });
     }
+    
+    // Show a final, clear toast indicating success and redirection.
+    toast({
+        title: "Miembro Creado Exitosamente",
+        description: `Serás redirigido para registrar el primer pago de ${addedMember.name}.`,
+        duration: 6000
+    });
+    
+    // Automatic redirection to the payments page
+    router.push(`/admin/payments?newMemberId=${addedMember.id}`);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
@@ -356,27 +339,6 @@ export function MembersClient() {
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
-       <AlertDialog open={!!memberForPayment} onOpenChange={() => setMemberForPayment(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Registrar Pago</AlertDialogTitle>
-            <AlertDialogDescription>
-              El miembro "{memberForPayment?.name}" ha sido creado. ¿Deseas registrar su primer pago ahora?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setMemberForPayment(null)}>Ahora no</AlertDialogCancel>
-            <AlertDialogAction onClick={() => {
-              if (memberForPayment) {
-                router.push(`/admin/payments?newMemberId=${memberForPayment.id}`);
-              }
-              setMemberForPayment(null);
-            }}>
-              Sí, registrar pago
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
