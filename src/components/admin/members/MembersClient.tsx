@@ -80,12 +80,13 @@ export function MembersClient() {
             });
         }
     } else {
-        toast({
-            title: "Cuenta de Usuario No Creada",
-            description: "No se pudo crear la cuenta de acceso del miembro porque falta el email o DNI en su registro.",
-            variant: "destructive",
-            duration: 8000,
-        });
+      toast({
+        title: "Advertencia: Datos Incompletos",
+        description:
+          'Se ha registrado el miembro, pero falta el DNI o mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos',
+        variant: 'default',
+        duration: 10000,
+      });
     }
   };
 
