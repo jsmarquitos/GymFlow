@@ -37,7 +37,8 @@ const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'l
   }
   const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
   try {
-    await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
+    const newDocRef = await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
+    console.log(`[CheckinClient] Registro de check-in guardado en Firestore: ${newLogEntry.logId}`);
   } catch (error) {
     console.error("[CheckinClient] Error guardando registro de check-in en Firestore", error);
   }
@@ -54,7 +55,8 @@ const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotif
     notifiedAdmin: false
   };
   try {
-    await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
+    const newDocRef = await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
+    console.log(`[CheckinClient] Notificación para admin guardada en Firestore. Doc ID: ${newDocRef.id}`);
   } catch (error) {
     console.error("[CheckinClient] Error guardando notificación para admin en Firestore:", error);
   }
@@ -134,6 +136,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
     // Priority 1: Direct VIP Member
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
+      if (member.status !== "Activo") {
+          const message = member.status === "Suspendido" 
+              ? `Acceso V.I.P. denegado. Tu cuenta está suspendida.` 
+              : `Tu cuenta V.I.P. está inactiva.`;
+          return { name: member.name, status: member.status, planName: VIP_PLAN_NAME, message: `${message} Consulta en recepción.`, messageType: "error", isVip: true };
+      }
       return {
         name: member.name, status: member.status, planName: VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${firstName}!`, messageType: "success", isVip: true,
       };
@@ -148,6 +156,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
       // Is primary member VIP?
       if (primaryMember.subscriptionPlanId === VIP_PLAN_ID) {
+        if (primaryMember.status !== "Activo") {
+            return { name: member.name, status: member.status, planName: `Adherente V.I.P.`, message: `El titular V.I.P. (${primaryMember.name}) no se encuentra activo.`, messageType: "error", isVip: true, isDependent: true, primaryMemberName: primaryMember.name };
+        }
+        if (member.status !== "Activo") {
+            return { name: member.name, status: member.status, planName: `Adherente V.I.P.`, message: `Tu cuenta de adherente V.I.P. está ${member.status.toLowerCase()}. Consulta en recepción.`, messageType: "error", isVip: true, isDependent: true, primaryMemberName: primaryMember.name };
+        }
         return { name: member.name, status: member.status, planName: `Adherente V.I.P.`, message: `¡Acceso Concedido! Beneficios a través de ${primaryMember.name}.`, messageType: "success", isVip: true, isDependent: true, primaryMemberName: primaryMember.name };
       }
       
