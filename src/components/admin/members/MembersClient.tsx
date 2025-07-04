@@ -83,7 +83,7 @@ export function MembersClient() {
       toast({
         title: "Advertencia: Datos Incompletos",
         description:
-          'Se ha registrado el miembro, pero falta el DNI o mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos',
+          "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos",
         variant: 'default',
         duration: 10000,
       });
