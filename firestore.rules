@@ -1,115 +1,52 @@
-rules_version = '2';
 
+rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-  
-    // Helper Functions
-    function isAuth() {
-      return request.auth != null;
-    }
     
-    function userExists() {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    // Allow public read for collections needed by check-in and public schedule
+    match /members/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-
-    function getUserRole() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    match /payments/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-    
-    function isAdmin() {
-      return isAuth() && userExists() && getUserRole() == 'admin';
+    match /subscriptionPlans/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-    
-    function isReception() {
-      return isAuth() && userExists() && getUserRole() == 'reception';
+    match /classes/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-
-    function isMember() {
-      return isAuth() && userExists() && getUserRole() == 'member';
-    }
-
-    function isOwner(userId) {
-      return isAuth() && request.auth.uid == userId;
-    }
-
-    // Collection Rules
-    
-    match /users/{userId} {
-      // READ: Admins/Reception can read any user profile. A user can read their own.
-      allow read: if isAdmin() || isReception() || isOwner(userId);
-      
-      // UPDATE: Admins can update roles. A user can update their own profile, but not their role.
-      allow update: if isAdmin() || (isOwner(userId) && !("role" in request.resource.data));
-      
-      // CREATE: A new user can create their own document. Staff can create new 'member' users.
-      allow create: if isOwner(userId) || ((isAdmin() || isReception()) && request.resource.data.role == 'member');
-
-      // DELETE: Staff can delete user profiles.
-      allow delete: if isAdmin() || isReception();
-    }
-    
-    match /members/{memberId} {
-      // READ: Unauthenticated (for check-in), Staff, or the member themselves.
-      allow read: if request.auth == null || isAdmin() || isReception() || (isMember() && resource.data.userId == request.auth.uid);
-
-      // WRITE: Staff can manage members.
-      allow create, update, delete: if isAdmin() || isReception();
-    }
-    
-    match /subscriptionPlans/{planId} {
-      allow read: if true; // Publicly readable
-      allow write: if isAdmin(); // Only Admins can manage plans.
-    }
-    
-    match /hierarchyLevels/{levelId} {
-        allow read: if isAdmin() || isReception();
-        allow write: if isAdmin(); // Only Admins can manage hierarchy.
-    }
-    
-    match /classes/{classId} {
-        allow read: if true; // Publicly readable for schedules.
-        allow write: if isAdmin() || isReception();
-    }
-    
-    match /classBookings/{bookingId} {
-        allow read: if isAuth();
-        allow create: if isMember() && request.resource.data.userId == request.auth.uid;
-        allow delete: if (isOwner(resource.data.userId)) || isAdmin() || isReception();
-    }
-    
-    match /instructors/{instructorId} {
-        allow read: if true; // Publicly readable.
-        allow write: if isAdmin(); // Only Admins can manage instructors.
-    }
-    
-    match /payments/{paymentId} {
-        allow read: if isAdmin() || isReception() || (isMember() && resource.data.userId == request.auth.uid);
-        allow write: if isAdmin() || isReception();
-    }
-    
     match /gym_config/{docId} {
-        allow read: if true; // Publicly readable.
-        allow write: if isAdmin();
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-    
-    match /checkinLogs/{logId} {
-        allow read: if isAdmin() || isReception();
-        allow create: if true; // Anyone can create a log.
-        allow update, delete: if false; // Logs are immutable.
+    match /instructors/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-    
-    match /adminNotifications/{notificationId} {
-        // PERMITIR CREACIÓN: Cualquiera (la página de check-in) puede crear una notificación.
-        allow create: if true;
-        
-        // PERMITIR LECTURA/ACTUALIZACIÓN/BORRADO: Solo el personal autenticado (admin/recepción) puede interactuar.
-        // Se usa la función de ayuda que ya incluye la comprobación de existencia del documento del usuario.
-        allow read, update, delete: if isAdmin() || isReception();
+     match /hierarchyLevels/{docId} {
+      allow read: if true;
+      allow write: if request.auth != null;
     }
-    
-    match /accountingEntries/{entryId} {
-        allow read: if isAdmin() || isReception();
-        allow write: if isAdmin();
+
+    // Allow anonymous check-in client to create logs/notifications
+    match /checkinLogs/{docId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+    match /adminNotifications/{docId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+
+    // Secure all other collections.
+    // Default to requiring authentication for any other path.
+    match /{path=**} {
+      allow read, write: if request.auth != null;
     }
   }
 }
