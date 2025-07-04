@@ -69,7 +69,7 @@ export function MembersClient() {
     });
     
     // Automatic redirection to the payments page
-    router.push(`/admin/payments?newMemberId=${addedMember.id}`);
+    router.push(`/admin/payments?newMemberId=${addedMember.id}&newMemberName=${encodeURIComponent(addedMember.name)}`);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {

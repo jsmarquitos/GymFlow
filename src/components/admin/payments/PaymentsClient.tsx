@@ -74,16 +74,14 @@ export function PaymentsClient({}: PaymentsClientProps) {
 
   useEffect(() => {
     const newMemberId = searchParams.get('newMemberId');
-    if (newMemberId && members.length > 0) {
-      const member = getMemberById(newMemberId);
-      if (member) {
-        setInitialMemberInfo({ id: member.id, name: member.name });
-        setIsFormOpen(true);
-        // Clean the URL to avoid re-triggering on refresh
-        router.replace('/admin/payments', { scroll: false });
-      }
+    const newMemberName = searchParams.get('newMemberName');
+    if (newMemberId && newMemberName) {
+      setInitialMemberInfo({ id: newMemberId, name: decodeURIComponent(newMemberName) });
+      setIsFormOpen(true);
+      // Clean the URL to avoid re-triggering on refresh
+      router.replace('/admin/payments', { scroll: false });
     }
-  }, [searchParams, members, getMemberById, router]);
+  }, [searchParams, router]);
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
