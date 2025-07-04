@@ -130,10 +130,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
   }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
 
   const getCheckinStatus = async (member: AdminMember): Promise<MemberDisplayInfo> => {
+    const firstName = member.name.trim().split(" ")[0];
+
     // Priority 1: Direct VIP Member
     if (member.subscriptionPlanId === VIP_PLAN_ID) {
       return {
-        name: member.name, status: member.status, planName: VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${member.name.split(" ")[0]}!`, messageType: "success", isVip: true,
+        name: member.name, status: member.status, planName: VIP_PLAN_NAME, message: `¡Acceso V.I.P. Concedido, ${firstName}!`, messageType: "success", isVip: true,
       };
     }
 
@@ -161,7 +163,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
 
       if (primaryMember.status === "Activo" && paidUntilDate && paidUntilDate >= today) {
         return member.status === "Activo"
-          ? { name: member.name, status: member.status, planName: `Adherente (${primaryPlan.name})`, message: `¡Bienvenido/a, ${member.name.split(" ")[0]}!`, messageType: "success", isDependent: true, primaryMemberName: primaryMember.name }
+          ? { name: member.name, status: member.status, planName: `Adherente (${primaryPlan.name})`, message: `¡Bienvenido/a, ${firstName}!`, messageType: "success", isDependent: true, primaryMemberName: primaryMember.name }
           : { name: member.name, status: member.status, planName: `Adherente (${primaryPlan.name})`, message: `Tu cuenta de adherente está ${member.status.toLowerCase()}. Consulta en recepción.`, messageType: "error", isDependent: true, primaryMemberName: primaryMember.name };
       } else {
         const reason = primaryMember.status !== "Activo" ? "El titular no está activo." : !paidUntilDate ? "El titular no tiene pagos." : "El pago del titular expiró.";
@@ -184,7 +186,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange 
     }
     
     if (paidUntilDate && paidUntilDate >= today) {
-      return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `¡Bienvenido/a de nuevo, ${member.name.split(" ")[0]}!`, messageType: "success" };
+      return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `¡Bienvenido/a de nuevo, ${firstName}!`, messageType: "success" };
     }
     
     if (paidUntilDate) {
