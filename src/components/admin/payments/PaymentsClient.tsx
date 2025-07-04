@@ -78,10 +78,10 @@ export function PaymentsClient({}: PaymentsClientProps) {
     if (newMemberId && newMemberName) {
       setInitialMemberInfo({ id: newMemberId, name: decodeURIComponent(newMemberName) });
       setIsFormOpen(true);
-      // Clean the URL to avoid re-triggering on refresh
-      router.replace('/admin/payments', { scroll: false });
+      // The router.replace call is removed to prevent a race condition.
+      // The URL parameters will persist until the user navigates away, which is acceptable.
     }
-  }, [searchParams, router]);
+  }, [searchParams]);
 
   const handleAddPaymentSubmit = async (newPaymentData: Omit<PaymentRecord, 'id' | 'memberName'>) => {
     const member = getMemberById(newPaymentData.memberId);
