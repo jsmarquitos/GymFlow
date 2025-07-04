@@ -3,9 +3,9 @@
 
 import type { PaymentRecord } from "@/types";
 import { MOCK_PAYMENT_RECORDS } from "@/lib/constants";
-import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 import { v4 as uuidv4 } from 'uuid';
@@ -27,23 +27,24 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { user, isLoading: authIsLoading } = useAuth();
-  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
 
-    const loadPayments = () => {
+    const initializeAndListen = async () => {
       if (!db) {
         console.error("Firestore no está inicializado (PaymentContext).");
         setPayments([]);
         setIsLoading(false);
         return;
       }
+      setIsLoading(true);
 
-      const q = query(collection(db, PAYMENTS_COLLECTION), orderBy('paymentDate', 'desc'));
-      unsubscribe = onSnapshot(q, async (querySnapshot) => {
-        if (querySnapshot.empty && MOCK_PAYMENT_RECORDS.length > 0 && !hasSeeded.current) {
-          hasSeeded.current = true;
+      const paymentsCollectionRef = collection(db, PAYMENTS_COLLECTION);
+
+      try {
+        const initialSnapshot = await getDocs(paymentsCollectionRef);
+        if (initialSnapshot.empty && MOCK_PAYMENT_RECORDS.length > 0) {
           console.log('[PaymentContext] Firestore collection empty, seeding mock payments...');
           const batch = writeBatch(db);
           MOCK_PAYMENT_RECORDS.forEach(payment => {
@@ -52,9 +53,13 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
             batch.set(docRef, { ...payment, id: paymentId });
           });
           await batch.commit();
-          return;
         }
+      } catch(e) {
+        console.error("Error during initial payment check/seed:", e);
+      }
 
+      const q = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'));
+      unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedPayments = querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
@@ -70,14 +75,11 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
     if (!authIsLoading) {
       if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) {
-        setIsLoading(true);
-        loadPayments();
+        initializeAndListen();
       } else {
         setPayments([]);
         setIsLoading(false);
       }
-    } else {
-      setIsLoading(true);
     }
 
     return () => unsubscribe();

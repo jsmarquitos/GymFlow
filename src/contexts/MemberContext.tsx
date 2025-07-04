@@ -3,7 +3,7 @@
 
 import type { AdminMember } from "@/types";
 import { MOCK_ADMIN_MEMBERS } from '@/lib/constants';
-import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
+import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs, where, limit } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth"; 
@@ -29,23 +29,24 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<AdminMember[]>([]);
   const [isLoading, setIsLoading] = useState(true); 
   const { user, isLoading: authIsLoading } = useAuth(); 
-  const hasSeeded = useRef(false);
 
   useEffect(() => {
     let unsubscribe = () => {};
 
-    const loadMembers = () => {
+    const initializeAndListen = async () => {
       if (!db) {
         console.error("Firestore no está inicializado (MemberContext).");
         setMembers([]);
         setIsLoading(false);
         return;
       }
+      setIsLoading(true);
 
-      const q = query(collection(db, MEMBERS_COLLECTION));
-      unsubscribe = onSnapshot(q, async (querySnapshot) => {
-        if (querySnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0 && !hasSeeded.current) {
-          hasSeeded.current = true;
+      const membersCollectionRef = collection(db, MEMBERS_COLLECTION);
+      
+      try {
+        const initialSnapshot = await getDocs(membersCollectionRef);
+        if (initialSnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) {
           console.log('[MemberContext] Firestore collection empty, seeding mock members...');
           const batch = writeBatch(db);
           MOCK_ADMIN_MEMBERS.forEach(member => {
@@ -54,9 +55,13 @@ export function MemberProvider({ children }: { children: ReactNode }) {
             batch.set(docRef, { ...member, id: memberId });
           });
           await batch.commit();
-          return;
         }
-        
+      } catch (e) {
+        console.error("Error during initial member check/seed:", e);
+      }
+
+      const q = query(membersCollectionRef);
+      unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedMembers = querySnapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data(),
@@ -73,16 +78,13 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       });
     };
 
-    if (!authIsLoading) { 
-      if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) { 
-        setIsLoading(true); 
-        loadMembers();
-      } else { 
+    if (!authIsLoading) {
+      if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) {
+        initializeAndListen();
+      } else {
         setMembers([]);
         setIsLoading(false);
       }
-    } else {
-      setIsLoading(true);
     }
 
     return () => unsubscribe();
