@@ -31,13 +31,16 @@ export default function LoginPage() {
   useEffect(() => {
     // Only attempt redirection if auth is not loading and user state is definitive
     if (!authIsLoading && user) {
-      if (user.role === 'admin') {
+      if (user.role === 'admin' || user.role === 'reception') {
         router.replace('/admin/members');
+      } else if (user.role === 'member') {
+        router.replace('/schedule');
       } else {
+        // Fallback for any other case, though it shouldn't happen for logged-in users.
         router.replace('/');
       }
     }
-  }, [user, authIsLoading, router]); // Added authIsLoading to dependency array
+  }, [user, authIsLoading, router]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),

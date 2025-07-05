@@ -4,7 +4,7 @@
 import type { User as AppUserType, UserRole, UserDocument } from '@/types';
 import { useRouter, usePathname } from 'next/navigation';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { auth, db, serverTimestamp, isFirebaseConfigured } from '@/lib/firebaseConfig';
+import { auth, db, serverTimestamp, isFirebaseConfigured, firebaseConfig } from '@/lib/firebaseConfig';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -153,6 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (appUserToSet.role && pathname === '/login') {
             if (appUserToSet.role === 'admin' || appUserToSet.role === 'reception') {
                 router.replace('/admin/members');
+            } else if (appUserToSet.role === 'member') {
+                router.replace('/schedule');
             } else {
                  router.replace('/');
             }
