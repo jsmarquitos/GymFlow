@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -89,7 +88,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md shadow-xl">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold text-primary">Iniciar Sesión</CardTitle>
-          <CardDescription>Ingresa tus credenciales para acceder a {gymName}.</CardDescription>
+          <CardDescription>Ingresa tus credenciales.</CardDescription>
         </CardHeader>
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <CardContent className="space-y-6">
