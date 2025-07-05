@@ -1,6 +1,6 @@
-import SchedulePage from "./schedule/page";
+import LoginPage from "./login/page";
 
 export default function HomePage() {
-  // Render the schedule page content as the home page
-  return <SchedulePage />;
+  // Render the login page content as the home page
+  return <LoginPage />;
 }
