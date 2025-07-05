@@ -109,10 +109,10 @@ export default function AdminRouteLayout({
   }
 
   const flashClass = {
-    success: 'bg-green-500/10',
-    warning: 'bg-yellow-500/10',
-    error: 'bg-red-500/10',
-    info: 'bg-blue-500/10',
+    success: 'bg-green-500/25',
+    warning: 'bg-yellow-500/25',
+    error: 'bg-red-500/25',
+    info: 'bg-blue-500/25',
   }[notificationFlash || ''] || '';
 
   return (
