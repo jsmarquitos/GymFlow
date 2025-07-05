@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { HierarchyLevel } from "@/types";
@@ -25,7 +24,6 @@ export function HierarchyTable({ levels, onEdit, onDelete }: HierarchyTableProps
         <TableHeader>
           <TableRow>
             <TableHead className="w-[50px] text-center"><Award className="inline-block h-5 w-5 text-primary" /></TableHead>
-            <TableHead className="w-[80px]">Orden</TableHead>
             <TableHead>Nombre del Nivel</TableHead>
             <TableHead>Descripción</TableHead>
             <TableHead className="text-right w-[100px]">Acciones</TableHead>
@@ -39,7 +37,6 @@ export function HierarchyTable({ levels, onEdit, onDelete }: HierarchyTableProps
                     <Award className="h-5 w-5 text-primary" />
                   </div>
               </TableCell>
-              <TableCell className="font-mono text-center">{level.order ?? 0}</TableCell>
               <TableCell className="font-medium">{level.name}</TableCell>
               <TableCell className="text-sm text-muted-foreground">{level.description || "Sin descripción"}</TableCell>
               <TableCell className="text-right">
