@@ -37,6 +37,7 @@ export interface HierarchyLevel {
   id: string;
   name: string;
   description?: string;
+  order: number;
 }
 
 export interface AdminMember { 

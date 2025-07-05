@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { HierarchyLevel } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Loader2, PlusCircle } from "lucide-react";
@@ -19,39 +19,66 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useToast } from "@/hooks/use-toast";
+import { arrayMove } from "@dnd-kit/sortable";
+import type { DragEndEvent } from "@dnd-kit/core";
 
 export function HierarchyClient() {
   const { 
-    hierarchyLevels, 
+    hierarchyLevels: initialLevels, 
     addHierarchyLevel, 
     updateHierarchyLevel, 
-    deleteHierarchyLevel, 
+    deleteHierarchyLevel,
+    updateHierarchyOrder,
     isLoading 
   } = useHierarchyLevels();
   const { toast } = useToast();
 
+  const [activeLevels, setActiveLevels] = useState<HierarchyLevel[]>([]);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingLevel, setEditingLevel] = useState<HierarchyLevel | null>(null);
   const [deletingLevelId, setDeletingLevelId] = useState<string | null>(null);
+  
+  useEffect(() => {
+    setActiveLevels(initialLevels);
+  }, [initialLevels]);
 
-  const handleAddSubmit = (newLevelData: Omit<HierarchyLevel, 'id'>) => {
+
+  const handleAddSubmit = (newLevelData: Pick<HierarchyLevel, 'name' | 'description'>) => {
     addHierarchyLevel(newLevelData);
     toast({ title: "Jerarquía Añadida", description: `El nivel "${newLevelData.name}" ha sido creado.` });
   };
 
-  const handleUpdateSubmit = (updatedLevelData: HierarchyLevel) => {
-    updateHierarchyLevel(updatedLevelData);
-    toast({ title: "Jerarquía Actualizada", description: `El nivel "${updatedLevelData.name}" ha sido actualizado.` });
+  const handleUpdateSubmit = (updatedData: Pick<HierarchyLevel, 'name' | 'description'>) => {
+    if (editingLevel) {
+      updateHierarchyLevel(editingLevel.id, updatedData);
+      toast({ title: "Jerarquía Actualizada", description: `El nivel "${editingLevel.name}" ha sido actualizado.` });
+    }
   };
 
   const handleDelete = () => {
     if (deletingLevelId) {
-      const levelToDelete = hierarchyLevels.find(level => level.id === deletingLevelId);
+      const levelToDelete = activeLevels.find(level => level.id === deletingLevelId);
       deleteHierarchyLevel(deletingLevelId);
       setDeletingLevelId(null);
       if (levelToDelete) {
         toast({ title: "Jerarquía Eliminada", description: `El nivel "${levelToDelete.name}" ha sido eliminado.`, variant: "destructive" });
       }
+    }
+  };
+  
+  const handleOrderChange = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      setActiveLevels((levels) => {
+        const oldIndex = levels.findIndex((l) => l.id === active.id);
+        const newIndex = levels.findIndex((l) => l.id === over.id);
+        const reorderedLevels = arrayMove(levels, oldIndex, newIndex);
+        
+        const orderedIds = reorderedLevels.map(l => l.id);
+        updateHierarchyOrder(orderedIds);
+
+        return reorderedLevels;
+      });
     }
   };
 
@@ -88,9 +115,10 @@ export function HierarchyClient() {
       </div>
 
       <HierarchyTable
-        levels={hierarchyLevels}
+        levels={activeLevels}
         onEdit={openFormForEdit}
         onDelete={openDeleteConfirm}
+        onOrderChange={handleOrderChange}
       />
 
       <HierarchyFormDialog

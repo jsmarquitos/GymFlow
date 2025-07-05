@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo } from "react";
@@ -9,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
 const hierarchyFormSchema = z.object({
   name: z.string().min(2, "La jerarquía debe tener al menos 2 caracteres.").max(100, "La jerarquía no puede exceder los 100 caracteres."),
@@ -22,7 +23,7 @@ interface HierarchyFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   level: HierarchyLevel | null;
-  onSubmit: (data: HierarchyLevel | Omit<HierarchyLevel, 'id'>) => void;
+  onSubmit: (data: Pick<HierarchyLevel, 'name' | 'description'>) => void;
 }
 
 export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: HierarchyFormDialogProps) {
@@ -50,11 +51,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
   }, [level, isOpen, form, defaultFormValues]); 
 
   const handleSubmit: SubmitHandler<HierarchyFormValues> = (data) => {
-    if (level) {
-      onSubmit({ ...level, ...data });
-    } else {
-      onSubmit(data);
-    }
+    onSubmit(data);
     onOpenChange(false);
   };
 
