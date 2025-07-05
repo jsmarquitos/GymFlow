@@ -7,7 +7,6 @@ import { useEffect, useState, useRef } from "react";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/admin/layout/AdminSidebar";
 import { AdminPageHeader } from "@/components/admin/layout/AdminPageHeader";
-import { SoundManager } from "@/components/admin/layout/SoundManager";
 import { db } from "@/lib/firebaseConfig";
 import { collection, query, orderBy, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore';
 import type { AdminNotificationEntry } from '@/types';
@@ -24,7 +23,7 @@ export default function AdminRouteLayout({
   const router = useRouter();
   const { toast } = useToast();
   const [isVerifying, setIsVerifying] = useState(true);
-  const { notificationFlash, setNotificationFlash, setSoundToPlay } = useNotification();
+  const { notificationFlash, setNotificationFlash } = useNotification();
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const processedNotificationIds = useRef(new Set<string>());
   
@@ -64,8 +63,6 @@ export default function AdminRouteLayout({
             
             // Trigger visual flash
             setNotificationFlash(notification.checkinStatus);
-            // Trigger sound alert
-            setSoundToPlay(notification.checkinStatus);
 
             // Mark as notified in Firestore. This is good practice to prevent re-processing
             // by other sessions or if the app logic changes.
@@ -100,7 +97,7 @@ export default function AdminRouteLayout({
             clearTimeout(notificationTimeoutRef.current);
         }
     };
-  }, [userRole, toast, setNotificationFlash, setSoundToPlay]);
+  }, [userRole, toast, setNotificationFlash]);
 
 
   if (authIsLoading || isVerifying) {
@@ -124,7 +121,6 @@ export default function AdminRouteLayout({
       <AdminSidebar />
       <SidebarInset className={cn("transition-colors duration-500", flashClass)}>
         <AdminPageHeader />
-        <SoundManager />
         <div className="px-4 pt-6 pb-6 sm:px-6">
           {children}
         </div>
