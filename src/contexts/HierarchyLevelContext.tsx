@@ -5,7 +5,7 @@ import type { HierarchyLevel } from "@/types";
 import { MOCK_HIERARCHY_LEVELS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth"; 
 
@@ -39,7 +39,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
         return; 
       }
       const hierarchyCollectionRef = collection(db, HIERARCHY_COLLECTION);
-      const q = query(hierarchyCollectionRef, orderBy("order", "asc"));
+      const q = query(hierarchyCollectionRef);
       
       unsubscribe = onSnapshot(q, async (snapshot) => {
         if (snapshot.empty && !hasSeeded.current) {
@@ -81,7 +81,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
   const addHierarchyLevel = async (newLevelData: Omit<HierarchyLevel, 'id'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      await addDoc(collection(db, HIERARCHY_COLLECTION), { ...newLevelData, order: newLevelData.order ?? 0 });
+      await addDoc(collection(db, HIERARCHY_COLLECTION), newLevelData);
     } catch (error) {
       console.error("Error al añadir nivel de jerarquía a Firestore:", error);
     }
@@ -91,7 +91,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
       const levelDocRef = doc(db, HIERARCHY_COLLECTION, updatedLevelData.id);
-      await updateDoc(levelDocRef, { ...updatedLevelData, order: updatedLevelData.order ?? 0 });
+      await updateDoc(levelDocRef, updatedLevelData);
     } catch (error) {
       console.error("Error al actualizar nivel de jerarquía en Firestore:", error);
     }
