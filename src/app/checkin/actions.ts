@@ -1,4 +1,3 @@
-
 'use server';
 
 import { unstable_noStore as noStore } from 'next/cache';
@@ -96,6 +95,15 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
+  // --- Inactive Member Logic ---
+  if (member.status === 'Inactivo') {
+    const message = "Acceso denegado. Tu cuenta está inactiva. Por favor, consulta en recepción.";
+    const result = { name: member.name, status: member.status, message, messageType: "error", isBirthday };
+    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+    return result;
+  }
+  
   // --- Dependent Member Logic ---
   if (member.primaryMemberId) {
     const primaryMemberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, member.primaryMemberId));
@@ -161,25 +169,27 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   
   // --- Warning/Suspension Logic for Individual Member ---
   try {
-    const updatedMember = await runTransaction(db, async (transaction) => {
+    const updatedMemberData = await runTransaction(db, async (transaction) => {
         const memberRef = doc(db, MEMBERS_COLLECTION, member.id);
         const memberSnapshot = await transaction.get(memberRef);
         if (!memberSnapshot.exists()) throw new Error("Member not found in transaction");
 
-        const currentWarningCount = memberSnapshot.data().warningCount || 0;
+        const currentData = memberSnapshot.data();
+        const currentWarningCount = currentData.warningCount || 0;
+        const newWarningCount = currentWarningCount + 1;
         
-        if (currentWarningCount + 1 >= SUSPENSION_THRESHOLD) {
-            transaction.update(memberRef, { status: "Suspendido", warningCount: currentWarningCount + 1 });
-            return { ...memberSnapshot.data(), status: "Suspendido", warningCount: currentWarningCount + 1 };
+        if (newWarningCount >= SUSPENSION_THRESHOLD) {
+            transaction.update(memberRef, { status: "Suspendido", warningCount: newWarningCount });
+            return { ...currentData, status: "Suspendido", warningCount: newWarningCount };
         } else {
-            transaction.update(memberRef, { warningCount: currentWarningCount + 1 });
-            return { ...memberSnapshot.data(), warningCount: currentWarningCount + 1 };
+            transaction.update(memberRef, { warningCount: newWarningCount });
+            return { ...currentData, warningCount: newWarningCount };
         }
     });
     
     const paidUntil = latestPayment ? formatDate(latestPayment.coveredPeriodEnd) : undefined;
     
-    if(updatedMember.status === 'Suspendido') {
+    if(updatedMemberData.status === 'Suspendido') {
         const message = "Acceso denegado. Cuenta suspendida por falta de pago. Por favor, regulariza tu situación.";
         const result = { name: member.name, status: 'Suspendido', planName: memberPlanName, paidUntil, message, messageType: "error", isBirthday };
         await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
@@ -188,7 +198,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
 
     const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
-    const message = `${warningReason} Aviso ${updatedMember.warningCount} de ${SUSPENSION_THRESHOLD}.`;
+    const message = `${warningReason} Aviso ${updatedMemberData.warningCount} de ${SUSPENSION_THRESHOLD}.`;
     const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning", isBirthday };
     await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
     await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
