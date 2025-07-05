@@ -4,12 +4,12 @@ import { useEffect, useRef } from 'react';
 import { useNotification } from '@/hooks/useNotification';
 import type { AdminNotificationStatus } from '@/types';
 
-// URLs for sound effects from a reliable CDN
+// URLs for shorter sound effects from a reliable CDN
 const sounds: Record<AdminNotificationStatus, string> = {
-  success: 'https://cdn.freesound.org/previews/270/270319_5123851-lq.mp3', // Positive ding
-  warning: 'https://cdn.freesound.org/previews/336/336922_5123851-lq.mp3', // Neutral chime
-  error: 'https://cdn.freesound.org/previews/404/404640_2103739-lq.mp3',   // Negative buzzer
-  info: 'https://cdn.freesound.org/previews/573/573381_7263592-lq.mp3',    // Simple notification sound
+  success: 'https://cdn.freesound.org/previews/411/411742_681973-lq.mp3', // Short Ding
+  warning: 'https://cdn.freesound.org/previews/450/450842_681973-lq.mp3', // Short Alert
+  error: 'https://cdn.freesound.org/previews/173/173931_3203401-lq.mp3',   // Short Error
+  info: 'https://cdn.freesound.org/previews/402/402377_5123851-lq.mp3',    // Short Pop
 };
 
 export function SoundManager() {
