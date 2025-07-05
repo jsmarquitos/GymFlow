@@ -52,6 +52,7 @@ export interface AdminMember {
   phone?: string;
   hierarchyId?: string | null;
   primaryMemberId?: string | null; 
+  warningCount?: number;
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
