@@ -139,7 +139,7 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     subscriptionPlanId: null,
     dni: "11223344",
     phone: "123-456-7890",
-    hierarchyId: "h_default",
+    hierarchyId: "h_general",
     primaryMemberId: null,
   },
   {
