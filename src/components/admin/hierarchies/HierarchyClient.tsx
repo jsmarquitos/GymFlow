@@ -26,6 +26,7 @@ export function HierarchyClient() {
     addHierarchyLevel, 
     updateHierarchyLevel, 
     deleteHierarchyLevel,
+    updateHierarchyOrder,
     isLoading 
   } = useHierarchyLevels();
   const { toast } = useToast();
@@ -44,6 +45,11 @@ export function HierarchyClient() {
       updateHierarchyLevel(editingLevel.id, updatedData);
       toast({ title: "Jerarquía Actualizada", description: `El nivel "${editingLevel.name}" ha sido actualizado.` });
     }
+  };
+  
+  const handleOrderChange = (orderedLevels: HierarchyLevel[]) => {
+    updateHierarchyOrder(orderedLevels);
+    toast({ title: "Orden Actualizado", description: `El nuevo orden de las jerarquías ha sido guardado.` });
   };
 
   const handleDelete = () => {
@@ -93,6 +99,7 @@ export function HierarchyClient() {
         levels={hierarchyLevels}
         onEdit={openFormForEdit}
         onDelete={openDeleteConfirm}
+        onOrderChange={handleOrderChange}
       />
 
       <HierarchyFormDialog

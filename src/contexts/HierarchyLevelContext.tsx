@@ -5,14 +5,16 @@ import type { HierarchyLevel } from "@/types";
 import { MOCK_HIERARCHY_LEVELS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback, useRef } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, orderBy } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from "@/hooks/useAuth"; 
+import { toast } from "@/hooks/use-toast";
 
 interface HierarchyLevelContextType {
   hierarchyLevels: HierarchyLevel[];
   addHierarchyLevel: (newLevel: Pick<HierarchyLevel, 'name' | 'description'>) => Promise<void>;
   updateHierarchyLevel: (levelId: string, dataToUpdate: Pick<HierarchyLevel, 'name' | 'description'>) => Promise<void>;
+  updateHierarchyOrder: (orderedLevels: HierarchyLevel[]) => Promise<void>;
   deleteHierarchyLevel: (levelId: string) => Promise<void>;
   isLoading: boolean;
   getHierarchyLevelById: (levelId: string) => HierarchyLevel | undefined;
@@ -39,7 +41,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
         return; 
       }
       const hierarchyCollectionRef = collection(db, HIERARCHY_COLLECTION);
-      const q = query(hierarchyCollectionRef);
+      const q = query(hierarchyCollectionRef, orderBy('order', 'asc'));
       
       unsubscribe = onSnapshot(q, async (snapshot) => {
         if (snapshot.empty && MOCK_HIERARCHY_LEVELS.length > 0 && !hasSeeded.current) {
@@ -53,8 +55,8 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
           await batch.commit();
         } else {
           const fetchedLevels = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as HierarchyLevel));
-          // Client-side sorting as a fallback
-          fetchedLevels.sort((a, b) => a.name.localeCompare(b.name));
+          // Sorting is now handled by the Firestore query, but this is a good client-side fallback.
+          fetchedLevels.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
           setHierarchyLevels(fetchedLevels);
         }
         setIsLoading(false);
@@ -83,11 +85,13 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
   const addHierarchyLevel = useCallback(async (newLevelData: Pick<HierarchyLevel, 'name' | 'description'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
     try {
-      await addDoc(collection(db, HIERARCHY_COLLECTION), newLevelData);
+      const newOrder = hierarchyLevels.length;
+      const dataToAdd: Omit<HierarchyLevel, 'id'> = { ...newLevelData, order: newOrder };
+      await addDoc(collection(db, HIERARCHY_COLLECTION), dataToAdd);
     } catch (error) {
       console.error("Error al añadir nivel de jerarquía a Firestore:", error);
     }
-  }, []);
+  }, [hierarchyLevels.length]);
 
   const updateHierarchyLevel = useCallback(async (levelId: string, dataToUpdate: Pick<HierarchyLevel, 'name' | 'description'>) => {
     if (!db) { console.error("Firestore no inicializado."); return; }
@@ -96,6 +100,26 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
       await updateDoc(levelDocRef, dataToUpdate);
     } catch (error) {
       console.error("Error al actualizar nivel de jerarquía en Firestore:", error);
+    }
+  }, []);
+  
+  const updateHierarchyOrder = useCallback(async (orderedLevels: HierarchyLevel[]) => {
+    if (!db) { console.error("Firestore no inicializado."); return; }
+    const batch = writeBatch(db);
+    orderedLevels.forEach((level, index) => {
+        const docRef = doc(db, HIERARCHY_COLLECTION, level.id);
+        batch.update(docRef, { order: index });
+    });
+    try {
+        await batch.commit();
+        // The onSnapshot listener will update the local state, no need to toast here to avoid duplicates
+    } catch (error) {
+        console.error("Error al actualizar el orden de las jerarquías:", error);
+        toast({
+            title: "Error al Guardar Orden",
+            description: "No se pudo guardar el nuevo orden de las jerarquías.",
+            variant: "destructive",
+        });
     }
   }, []);
 
@@ -114,7 +138,7 @@ export function HierarchyLevelProvider({ children }: { children: ReactNode }) {
   }, [hierarchyLevels]);
 
   return (
-    <HierarchyLevelContext.Provider value={{ hierarchyLevels, addHierarchyLevel, updateHierarchyLevel, deleteHierarchyLevel, isLoading, getHierarchyLevelById }}>
+    <HierarchyLevelContext.Provider value={{ hierarchyLevels, addHierarchyLevel, updateHierarchyLevel, deleteHierarchyLevel, updateHierarchyOrder, isLoading, getHierarchyLevelById }}>
       {children}
     </HierarchyLevelContext.Provider>
   );
