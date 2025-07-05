@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Loader2 } from "lucide-react";
@@ -13,6 +12,7 @@ import { collection, query, orderBy, onSnapshot, doc, updateDoc, limit } from 'f
 import type { AdminNotificationEntry } from '@/types';
 import { useToast } from "@/hooks/use-toast";
 import { useNotification } from "@/hooks/useNotification";
+import { cn } from "@/lib/utils";
 
 export default function AdminRouteLayout({
   children,
@@ -23,7 +23,7 @@ export default function AdminRouteLayout({
   const router = useRouter();
   const { toast } = useToast();
   const [isVerifying, setIsVerifying] = useState(true);
-  const { setNotificationFlash } = useNotification();
+  const { notificationFlash, setNotificationFlash } = useNotification();
   const notificationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const processedNotificationIds = useRef(new Set<string>());
   
@@ -108,10 +108,17 @@ export default function AdminRouteLayout({
     );
   }
 
+  const flashClass = {
+    success: 'bg-green-500/10',
+    warning: 'bg-yellow-500/10',
+    error: 'bg-red-500/10',
+    info: 'bg-blue-500/10',
+  }[notificationFlash || ''] || '';
+
   return (
     <SidebarProvider>
       <AdminSidebar />
-      <SidebarInset>
+      <SidebarInset className={cn("transition-colors duration-500", flashClass)}>
         <AdminPageHeader />
         <div className="px-4 pt-6 pb-6 sm:px-6">
           {children}

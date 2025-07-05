@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -10,7 +9,6 @@ import { useGymSettings } from '@/hooks/useGymSettings';
 import type { NavItemConfig } from '@/types';
 import { NavItem } from './NavItem';
 import { useState } from 'react';
-import { useNotification } from '@/hooks/useNotification';
 import { cn } from '@/lib/utils';
 
 // Define navigation items based on roles
@@ -29,7 +27,6 @@ const allNavItems: NavItemConfig[] = [
 export function Header() {
   const { user, logout, isLoading: authIsLoading } = useAuth();
   const { settings, isLoading: settingsIsLoading } = useGymSettings(); 
-  const { notificationFlash } = useNotification();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navItems = allNavItems.filter(item => {
@@ -51,17 +48,9 @@ export function Header() {
     }
   };
 
-  const flashClass = {
-    success: 'bg-green-500/20',
-    warning: 'bg-yellow-500/20',
-    error: 'bg-red-500/20',
-    info: 'bg-blue-500/20',
-  }[notificationFlash || ''] || '';
-
   return (
     <header className={cn(
-      "sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-colors duration-500",
-      flashClass
+      "sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-colors duration-500"
     )}>
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <Link href="/" className="text-2xl font-bold text-primary hover:text-primary/90 transition-colors">
