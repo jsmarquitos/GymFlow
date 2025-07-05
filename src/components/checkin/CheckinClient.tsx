@@ -5,7 +5,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { v4 as uuidv4 } from 'uuid';
 import Confetti from 'react-confetti';
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -13,11 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon, PartyPopper } from "lucide-react";
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
-import type { AdminMember, CheckinLogEntry, MemberDisplayInfo, AdminNotificationEntry } from "@/types";
+import type { AdminMember, MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
-import { findMemberByDni, findMemberById, getPlanByIdAction, getPaymentsByMemberIdAction, countMemberCheckinWarnings, suspendMemberAccount } from "@/app/checkin/actions";
-import { db } from '@/lib/firebaseConfig';
-import { collection, addDoc } from 'firebase/firestore';
+import { findMemberByDni, findMemberById, getPlanByIdAction, getPaymentsByMemberIdAction, countMemberCheckinWarnings, suspendMemberAccount, logCheckinEvent, logAdminNotification } from "@/app/checkin/actions";
 
 const checkinFormSchema = z.object({
   dni: z.string()
@@ -28,41 +25,7 @@ const checkinFormSchema = z.object({
 
 type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
-const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
-const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 const SUSPENSION_THRESHOLD = 2; // Suspend on the 3rd warning (0, 1, then 2)
-
-const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
-  if (!db) {
-    console.error("[CheckinClient] Firestore no está inicializado. No se puede guardar el registro de check-in.");
-    return;
-  }
-  const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
-  try {
-    const newDocRef = await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
-    console.log(`[CheckinClient] Registro de check-in guardado en Firestore: ${newLogEntry.logId}`);
-  } catch (error) {
-    console.error("[CheckinClient] Error guardando registro de check-in en Firestore", error);
-  }
-};
-
-const logAdminNotificationToFirestore = async (notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>) => {
-  if (!db) {
-    console.error("[CheckinClient] Firestore no está inicializado. No se puede guardar la notificación para el admin.");
-    return;
-  }
-  const newNotificationEntry: AdminNotificationEntry = {
-    ...notificationData,
-    timestamp: new Date().toISOString(),
-    notifiedAdmin: false
-  };
-  try {
-    const newDocRef = await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
-    console.log(`[CheckinClient] Notificación para admin guardada en Firestore. Doc ID: ${newDocRef.id}`);
-  } catch (error) {
-    console.error("[CheckinClient] Error guardando notificación para admin en Firestore:", error);
-  }
-};
 
 interface CheckinClientProps {
   onVipCheckinStatusChange: (isVipActive: boolean) => void;
@@ -263,8 +226,8 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       setError(errorMessage);
       setIsSubmitting(false);
       onCheckinStatusChange('info');
-      await logCheckinEventToFirestore({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
-      await logAdminNotificationToFirestore({ dniSearched: data.dni, checkinMessage: errorMessage, checkinStatus: 'info' });
+      await logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errorMessage });
+      await logAdminNotification({ dniSearched: data.dni, checkinMessage: errorMessage, checkinStatus: 'info' });
       return;
     }
 
@@ -278,10 +241,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     onCheckinStatusChange(displayInfo.messageType);
     setMemberDisplayInfo(displayInfo);
     
-    await logCheckinEventToFirestore({
+    await logCheckinEvent({
       memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: displayInfo.messageType, messageShown: displayInfo.message
     });
-    await logAdminNotificationToFirestore({
+    await logAdminNotification({
       dniSearched: data.dni, memberId: member.id, memberName: member.name, checkinMessage: displayInfo.message, checkinStatus: displayInfo.messageType
     });
     setIsSubmitting(false);

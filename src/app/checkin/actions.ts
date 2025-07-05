@@ -2,13 +2,16 @@
 
 import { unstable_noStore as noStore } from 'next/cache';
 import { db } from '@/lib/firebaseConfig';
-import type { AdminMember, SubscriptionPlan, PaymentRecord } from '@/types';
-import { collection, query, where, getDocs, limit, doc, getDoc, updateDoc } from 'firebase/firestore';
+import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry } from '@/types';
+import { collection, query, where, getDocs, limit, doc, getDoc, updateDoc, addDoc } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
 const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
 const PAYMENTS_COLLECTION = 'payments';
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
+const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
+
 
 /**
  * Finds a member by their DNI directly from Firestore.
@@ -144,4 +147,36 @@ export async function suspendMemberAccount(memberId: string): Promise<void> {
   } catch (error) {
     console.error(`Error suspending member account (${memberId}):`, error);
   }
+}
+
+/**
+ * Logs a check-in event to Firestore.
+ * @param logEntryData The data for the check-in log.
+ */
+export async function logCheckinEvent(logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>): Promise<void> {
+    if (!db) return;
+    const newLogEntry: CheckinLogEntry = { ...logEntryData, logId: uuidv4(), timestamp: new Date().toISOString() };
+    try {
+        await addDoc(collection(db, CHECKIN_LOGS_COLLECTION), newLogEntry);
+    } catch (error) {
+        console.error("Error logging checkin event:", error);
+    }
+}
+
+/**
+ * Logs an admin notification to Firestore.
+ * @param notificationData The data for the admin notification.
+ */
+export async function logAdminNotification(notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>): Promise<void> {
+    if (!db) return;
+    const newNotificationEntry: AdminNotificationEntry = {
+        ...notificationData,
+        timestamp: new Date().toISOString(),
+        notifiedAdmin: false
+    };
+    try {
+        await addDoc(collection(db, ADMIN_NOTIFICATIONS_COLLECTION), newNotificationEntry);
+    } catch (error) {
+        console.error("Error logging admin notification:", error);
+    }
 }
