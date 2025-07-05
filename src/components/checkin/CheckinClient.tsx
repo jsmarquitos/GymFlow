@@ -81,6 +81,13 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     height: undefined,
   });
 
+  const form = useForm<CheckinFormValues>({
+    resolver: zodResolver(checkinFormSchema),
+    defaultValues: {
+      dni: "",
+    },
+  });
+
   useEffect(() => {
     function handleResize() {
       setWindowSize({
