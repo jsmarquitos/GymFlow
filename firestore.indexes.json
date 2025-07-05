@@ -37,6 +37,14 @@
       ]
     },
     {
+      "collectionGroup": "checkinLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "memberId", "order": "ASCENDING" },
+        { "fieldPath": "statusShown", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "classBookings",
       "queryScope": "COLLECTION",
       "fields": [

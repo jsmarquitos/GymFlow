@@ -15,7 +15,7 @@ import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, File
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from "@/lib/constants";
 import type { AdminMember, CheckinLogEntry, MemberDisplayInfo, AdminNotificationEntry } from "@/types";
 import { cn } from "@/lib/utils";
-import { findMemberByDni, findMemberById, getPlanByIdAction, getPaymentsByMemberIdAction } from "@/app/checkin/actions";
+import { findMemberByDni, findMemberById, getPlanByIdAction, getPaymentsByMemberIdAction, countMemberCheckinWarnings, suspendMemberAccount } from "@/app/checkin/actions";
 import { db } from '@/lib/firebaseConfig';
 import { collection, addDoc } from 'firebase/firestore';
 
@@ -30,6 +30,7 @@ type CheckinFormValues = z.infer<typeof checkinFormSchema>;
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
+const SUSPENSION_THRESHOLD = 2; // Suspend on the 3rd warning (0, 1, then 2)
 
 const logCheckinEventToFirestore = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
   if (!db) {
@@ -222,7 +223,14 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       
       if (paidUntilDate && paidUntilDate >= today) return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `¡Bienvenido/a de nuevo, ${firstName}!`, messageType: "success" };
       
-      if (paidUntilDate) return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `Tu último pago cubrió hasta el ${paidUntil}.`, messageType: "warning" };
+      if (paidUntilDate) {
+        const warningCount = await countMemberCheckinWarnings(member.id);
+        if (warningCount >= SUSPENSION_THRESHOLD) {
+          await suspendMemberAccount(member.id);
+          return { name: member.name, status: 'Suspendido', planName: memberPlanName, paidUntil, message: "Acceso denegado. Cuenta suspendida por falta de pago. Por favor, regulariza tu situación.", messageType: "error" };
+        }
+        return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `Tu último pago expiró el ${paidUntil}. Aviso ${warningCount + 1} de ${SUSPENSION_THRESHOLD + 1}.`, messageType: "warning" };
+      }
       
       return { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message: `No encontramos un pago activo para tu plan.`, messageType: "warning" };
     };

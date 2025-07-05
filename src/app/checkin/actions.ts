@@ -2,11 +2,12 @@
 
 import { db } from '@/lib/firebaseConfig';
 import type { AdminMember, SubscriptionPlan, PaymentRecord } from '@/types';
-import { collection, query, where, getDocs, limit, doc, getDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, doc, getDoc, updateDoc } from 'firebase/firestore';
 
 const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
 const PAYMENTS_COLLECTION = 'payments';
+const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 
 /**
  * Finds a member by their DNI directly from Firestore.
@@ -106,4 +107,39 @@ export async function getPaymentsByMemberIdAction(memberId: string): Promise<Pay
         console.error(`Error fetching payments for member (${memberId}):`, error);
         return [];
     }
+}
+
+/**
+ * Counts the number of 'warning' check-in logs for a specific member.
+ * @param memberId The member's document ID.
+ * @returns The number of warning logs.
+ */
+export async function countMemberCheckinWarnings(memberId: string): Promise<number> {
+  if (!db || !memberId) return 0;
+  try {
+    const logsRef = collection(db, CHECKIN_LOGS_COLLECTION);
+    const q = query(logsRef, where("memberId", "==", memberId), where("statusShown", "==", "warning"));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.size;
+  } catch (error) {
+    console.error(`Error counting warnings for member (${memberId}):`, error);
+    return 0; // Fail safe
+  }
+}
+
+/**
+ * Updates a member's status to 'Suspendido' in Firestore.
+ * @param memberId The member's document ID to suspend.
+ */
+export async function suspendMemberAccount(memberId: string): Promise<void> {
+  if (!db || !memberId) return;
+  try {
+    const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
+    await updateDoc(memberDocRef, {
+      status: 'Suspendido'
+    });
+    console.log(`Member account ${memberId} has been suspended.`);
+  } catch (error) {
+    console.error(`Error suspending member account (${memberId}):`, error);
+  }
 }
