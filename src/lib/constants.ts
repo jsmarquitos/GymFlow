@@ -3,11 +3,32 @@ import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
 
 export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
-  { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.', order: 10 },
-  { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.', order: 20 },
-  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.', order: 30 },
-  { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.', order: 40 },
-  { id: 'h_default', name: 'General', description: 'Nivel general para miembros.', order: 100 },
+  { id: 'h_al', name: 'AL', description: 'Almirante', order: 10 },
+  { id: 'h_vl', name: 'VL', description: 'Vicealmirante', order: 20 },
+  { id: 'h_cl', name: 'CL', description: 'Contraalmirante', order: 30 },
+  { id: 'h_cn', name: 'CN', description: 'Capitán de Navío', order: 40 },
+  { id: 'h_cf', name: 'CF', description: 'Capitán de Fragata', order: 50 },
+  { id: 'h_cc', name: 'CC', description: 'Capitán de Corbeta', order: 60 },
+  { id: 'h_tn', name: 'TN', description: 'Teniente de Navío', order: 70 },
+  { id: 'h_tf', name: 'TF', description: 'Teniente de Fragata', order: 80 },
+  { id: 'h_gu', name: 'GU', description: 'Guardiamarina', order: 90 },
+  { id: 'h_sp', name: 'SP', description: 'Suboficial Principal', order: 100 },
+  { id: 'h_sm', name: 'SM', description: 'Suboficial Mayor', order: 110 },
+  { id: 'h_si', name: 'SI', description: 'Suboficial Primero', order: 120 },
+  { id: 'h_ss', name: 'SS', description: 'Suboficial Segundo', order: 130 },
+  { id: 'h_cp', name: 'CP', description: 'Cabo Principal', order: 140 },
+  { id: 'h_ci', name: 'CI', description: 'Cabo Primero', order: 150 },
+  { id: 'h_cs', name: 'CS', description: 'Cabo Segundo', order: 160 },
+  { id: 'h_mi', name: 'MI', description: 'Marinero Primero', order: 170 },
+  { id: 'h_ms', name: 'MS', description: 'Marinero Segundo', order: 180 },
+  { id: 'h_ac', name: 'AC', description: 'Agente Civil', order: 190 },
+  { id: 'h_civil', name: 'Civil', description: 'Ajeno a la Armada', order: 200 },
+  { id: 'h_familiar', name: 'Familiar', description: 'Usar cuando el miembro es familiar de un titular', order: 210 },
+  { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.', order: 220 },
+  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.', order: 230 },
+  { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.', order: 240 },
+  { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.', order: 250 },
+  { id: 'h_general', name: 'General', description: 'Nivel general para miembros.', order: 260 },
 ];
 
 export const VIP_PLAN_ID = "plan_vip_gymflow";
