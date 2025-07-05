@@ -1,4 +1,3 @@
-
 import type { LucideIcon } from 'lucide-react';
 import type { FieldValue } from 'firebase/firestore'; 
 
@@ -52,7 +51,6 @@ export interface AdminMember {
   phone?: string;
   hierarchyId?: string | null;
   primaryMemberId?: string | null; 
-  warningCount?: number;
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';

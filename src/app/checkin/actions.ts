@@ -1,9 +1,8 @@
 'use server';
 
-import { unstable_noStore as noStore } from 'next/cache';
 import { db } from '@/lib/firebaseConfig';
 import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry, MemberDisplayInfo } from '@/types';
-import { collection, query, where, getDocs, limit, doc, getDoc, updateDoc, addDoc, runTransaction } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from '@/lib/constants';
 
@@ -12,8 +11,6 @@ const PLANS_COLLECTION = 'subscriptionPlans';
 const PAYMENTS_COLLECTION = 'payments';
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
-
-const SUSPENSION_THRESHOLD = 3; // Suspend on the 3rd warning
 
 async function logCheckinEvent(logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>): Promise<void> {
     if (!db) return;
@@ -40,7 +37,6 @@ async function logAdminNotification(notificationData: Omit<AdminNotificationEntr
 }
 
 export async function processCheckin(dni: string): Promise<MemberDisplayInfo | { isError: true, message: string, messageType: 'info' | 'error' }> {
-  noStore();
   if (!db) {
     console.error("Firestore DB is not initialized.");
     return { isError: true, message: "Error de conexión con la base de datos.", messageType: 'error' };
@@ -161,51 +157,21 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 
   if (member.status === 'Activo' && paidUntilDate && paidUntilDate >= today) {
     const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Bienvenido/a de nuevo, ${firstName}!`;
-    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success", isBirthday };
+    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success" as const, isBirthday };
     await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
     await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
     return result;
   }
   
-  // --- Warning/Suspension Logic for Individual Member ---
-  try {
-    const updatedMemberData = await runTransaction(db, async (transaction) => {
-        const memberRef = doc(db, MEMBERS_COLLECTION, member.id);
-        const memberSnapshot = await transaction.get(memberRef);
-        if (!memberSnapshot.exists()) throw new Error("Member not found in transaction");
+  // --- Unpaid/Expired Payment Warning Logic ---
+  const paidUntil = latestPayment ? formatDate(latestPayment.coveredPeriodEnd) : undefined;
+  const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
+  const message = `${warningReason} Por favor, regulariza tu situación en recepción.`;
 
-        const currentData = memberSnapshot.data();
-        const currentWarningCount = currentData.warningCount || 0;
-        const newWarningCount = currentWarningCount + 1;
-        
-        if (newWarningCount >= SUSPENSION_THRESHOLD) {
-            transaction.update(memberRef, { status: "Suspendido", warningCount: newWarningCount });
-            return { ...currentData, status: "Suspendido", warningCount: newWarningCount };
-        } else {
-            transaction.update(memberRef, { warningCount: newWarningCount });
-            return { ...currentData, warningCount: newWarningCount };
-        }
-    });
-    
-    const paidUntil = latestPayment ? formatDate(latestPayment.coveredPeriodEnd) : undefined;
-    
-    if(updatedMemberData.status === 'Suspendido') {
-        const message = "Acceso denegado. Cuenta suspendida por falta de pago. Por favor, regulariza tu situación.";
-        const result = { name: member.name, status: 'Suspendido', planName: memberPlanName, paidUntil, message, messageType: "error", isBirthday };
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-        return result;
-    }
+  const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning" as const, isBirthday };
 
-    const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
-    const message = `${warningReason} Aviso ${updatedMemberData.warningCount} de ${SUSPENSION_THRESHOLD}.`;
-    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning", isBirthday };
-    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-    return result;
+  await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+  await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
 
-  } catch (error) {
-    console.error("Error en la transacción de advertencia/suspensión:", error);
-    return { isError: true, message: "Error al procesar el estado de la cuenta.", messageType: 'error' };
-  }
+  return result;
 }

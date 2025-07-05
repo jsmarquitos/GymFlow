@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { AdminMember } from "@/types";
@@ -68,7 +67,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           primaryMemberId: doc.data().primaryMemberId || null,
           phone: doc.data().phone || null,
           birthDate: doc.data().birthDate || null,
-          warningCount: doc.data().warningCount || 0,
         } as AdminMember));
         setMembers(fetchedMembers.sort((a, b) => a.name.localeCompare(b.name)));
         setIsLoading(false); 
@@ -99,7 +97,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         primaryMemberId: newMemberData.primaryMemberId || null,
         phone: newMemberData.phone || null,
         birthDate: newMemberData.birthDate || null,
-        warningCount: 0,
       };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
       return { ...memberToAdd, id: docRef.id }; 
@@ -117,7 +114,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         primaryMemberId: updatedMemberData.primaryMemberId || null,
         phone: updatedMemberData.phone || null,
         birthDate: updatedMemberData.birthDate || null,
-        warningCount: updatedMemberData.warningCount || 0,
       };
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberToUpdate.id);
       await updateDoc(memberDocRef, memberToUpdate);
