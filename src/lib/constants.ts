@@ -1,14 +1,13 @@
-
 import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
 import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
 
 export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
-  { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.' },
-  { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.' },
-  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.' },
-  { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.' },
-  { id: 'h_default', name: 'General', description: 'Nivel general para miembros.' },
+  { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.', order: 10 },
+  { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.', order: 20 },
+  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.', order: 30 },
+  { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.', order: 40 },
+  { id: 'h_default', name: 'General', description: 'Nivel general para miembros.', order: 100 },
 ];
 
 export const VIP_PLAN_ID = "plan_vip_gymflow";

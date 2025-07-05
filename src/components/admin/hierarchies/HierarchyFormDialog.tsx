@@ -10,11 +10,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 
 const hierarchyFormSchema = z.object({
   name: z.string().min(2, "La jerarquía debe tener al menos 2 caracteres.").max(100, "La jerarquía no puede exceder los 100 caracteres."),
   description: z.string().max(300, "La descripción no puede exceder los 300 caracteres.").optional().or(z.literal('')),
+  order: z.coerce.number().default(0),
 });
 
 type HierarchyFormValues = z.infer<typeof hierarchyFormSchema>;
@@ -30,6 +31,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
   const defaultFormValues = useMemo(() => ({
     name: "",
     description: "",
+    order: 0,
   }), []);
   
   const form = useForm<HierarchyFormValues>({
@@ -43,6 +45,7 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
         form.reset({
           name: level.name,
           description: level.description || "",
+          order: level.order ?? 0,
         });
       } else {
         form.reset(defaultFormValues);
@@ -83,6 +86,22 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
                 </FormItem>
               )}
             />
+             <FormField
+              control={form.control}
+              name="order"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Orden de Visualización</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="Ej: 10" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    Un número menor aparece primero. Se usa para ordenar la lista.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="description"
@@ -110,4 +129,3 @@ export function HierarchyFormDialog({ isOpen, onOpenChange, level, onSubmit }: H
     </Dialog>
   );
 }
-
