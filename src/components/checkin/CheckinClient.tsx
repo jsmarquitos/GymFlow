@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -282,10 +281,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       dniSearched: data.dni, memberId: member.id, memberName: member.name, checkinMessage: displayInfo.message, checkinStatus: displayInfo.messageType
     });
     setIsSubmitting(false);
+    form.reset({ dni: "" });
   };
 
 
-  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean) => {
+  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean) => {
+    if (isBirthday) return 'text-yellow-500 dark:text-yellow-300';
     if (isVip) return 'text-yellow-800 dark:text-yellow-100';
     if (status === "success") return "text-green-700 dark:text-green-300";
     if (status === "warning") return "text-orange-700 dark:text-orange-300";
@@ -366,12 +367,12 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
 
           {memberDisplayInfo && (
             <div className={cn("text-center space-y-4 p-4 rounded-lg transition-colors duration-300")}>
-              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>
+              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>
                 {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday)}
               </div>
-              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip))}>{memberDisplayInfo.message}</p>
+              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>{memberDisplayInfo.message}</p>
               <Card className={cn("text-left mt-6 shadow-md",
-                memberDisplayInfo.isBirthday ? 'bg-purple-100/70 dark:bg-purple-700/40 border-purple-500' :
+                memberDisplayInfo.isBirthday ? 'bg-yellow-100/70 dark:bg-yellow-800/30 border-yellow-500' :
                 memberDisplayInfo.isVip ? 'bg-gray-200/80 dark:bg-gray-800/50 border-yellow-500' :
                 memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
                 memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
@@ -380,7 +381,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
               )}>
                 <CardHeader className="pb-3 pt-4 px-5">
                   <CardTitle className={cn("text-2xl flex items-center",
-                    memberDisplayInfo.isBirthday ? 'text-purple-800 dark:text-purple-200' :
+                    memberDisplayInfo.isBirthday ? 'text-yellow-700 dark:text-yellow-200' :
                     memberDisplayInfo.isVip ? 'text-yellow-400 dark:text-amber-200' :
                     memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
                     memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
@@ -391,7 +392,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={cn("space-y-2 text-lg px-5 pb-5",
-                   memberDisplayInfo.isBirthday ? 'text-purple-900 dark:text-purple-100' :
+                   memberDisplayInfo.isBirthday ? 'text-yellow-800 dark:text-yellow-100' :
                    memberDisplayInfo.isVip ? 'text-gray-900 dark:text-gray-100' :
                    memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
                    memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
