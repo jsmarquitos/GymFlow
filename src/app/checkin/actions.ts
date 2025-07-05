@@ -1,5 +1,6 @@
 'use server';
 
+import { unstable_noStore as noStore } from 'next/cache';
 import { db } from '@/lib/firebaseConfig';
 import type { AdminMember, SubscriptionPlan, PaymentRecord } from '@/types';
 import { collection, query, where, getDocs, limit, doc, getDoc, updateDoc } from 'firebase/firestore';
@@ -115,6 +116,7 @@ export async function getPaymentsByMemberIdAction(memberId: string): Promise<Pay
  * @returns The number of warning logs.
  */
 export async function countMemberCheckinWarnings(memberId: string): Promise<number> {
+  noStore(); // Opt out of caching for this action
   if (!db || !memberId) return 0;
   try {
     const logsRef = collection(db, CHECKIN_LOGS_COLLECTION);
