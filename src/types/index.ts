@@ -116,6 +116,7 @@ export interface MemberDisplayInfo {
   isVip?: boolean; 
   isDependent?: boolean; 
   primaryMemberName?: string;
+  isBirthday?: boolean;
 }
 
 

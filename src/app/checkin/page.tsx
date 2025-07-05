@@ -4,13 +4,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { CheckinClient } from '@/components/checkin/CheckinClient';
 import { useGymSettings } from '@/hooks/useGymSettings';
-import { Loader2, ShieldCheckIcon, Star } from 'lucide-react'; 
+import { Loader2, ShieldCheckIcon, Star, PartyPopper } from 'lucide-react'; 
 import { cn } from '@/lib/utils';
 import type { MemberDisplayInfo } from '@/types';
 
 export default function CheckinPage() {
   const { settings, isLoading: isLoadingSettings } = useGymSettings();
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
+  const [isBirthdayFlowActive, setIsBirthdayFlowActive] = useState(false);
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
 
   const attemptFullscreen = useCallback(async () => {
@@ -46,12 +47,18 @@ export default function CheckinPage() {
     }
   };
 
+  const handleBirthdayCheckinStatus = (isBirthday: boolean) => {
+    setIsBirthdayFlowActive(isBirthday);
+  };
+
   const handleOverallCheckinStatus = (status: MemberDisplayInfo['messageType'] | 'info' | 'idle') => {
     setOverallCheckinStatus(status);
   };
 
   let backgroundClass = "bg-gradient-to-br from-background to-muted/30";
-  if (isVipFlowActive) {
+  if (isBirthdayFlowActive) {
+    backgroundClass = "bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500";
+  } else if (isVipFlowActive) {
     backgroundClass = "bg-gradient-to-br from-gray-700 via-gray-900 to-black";
   } else {
     switch (overallCheckinStatus) {
@@ -77,7 +84,11 @@ export default function CheckinPage() {
   let secondaryTextColor = "text-primary";
   let mutedTextColor = "text-muted-foreground";
 
-  if (isVipFlowActive) {
+  if (isBirthdayFlowActive) {
+    primaryTextColor = "text-white";
+    secondaryTextColor = "text-yellow-200";
+    mutedTextColor = "text-purple-100";
+  } else if (isVipFlowActive) {
     primaryTextColor = "text-yellow-300";
     secondaryTextColor = "text-yellow-200";
     mutedTextColor = "text-gray-400";
@@ -106,7 +117,11 @@ export default function CheckinPage() {
     )}>
 
       <header className="mb-12 text-center">
-        <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
+        {isBirthdayFlowActive ? (
+          <PartyPopper className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
+        ) : (
+          <ShieldCheckIcon className={cn("mx-auto h-20 w-20 mb-6", secondaryTextColor)} />
+        )}
         
         {isLoadingSettings ? (
           <Loader2 className={cn("mx-auto h-10 w-10 animate-spin mb-2", secondaryTextColor)} />
@@ -135,6 +150,7 @@ export default function CheckinPage() {
         <CheckinClient
           onVipCheckinStatusChange={handleVipCheckinStatus}
           onCheckinStatusChange={handleOverallCheckinStatus}
+          onBirthdayCheckinStatusChange={handleBirthdayCheckinStatus}
         />
       </div>
       <footer className={cn("mt-12 text-center text-xs", mutedTextColor)}>
