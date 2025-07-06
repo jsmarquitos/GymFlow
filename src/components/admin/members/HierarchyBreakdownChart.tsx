@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer } from "recharts";
@@ -26,34 +25,30 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export function HierarchyBreakdownChart({ data }: HierarchyBreakdownChartProps) {
-  // Calculate dynamic height to prevent overflow.
-  // Use a base height for margins and add space for each bar.
-  // Set a minimum height to ensure it looks good even with few bars.
-  const chartHeight = Math.max(200, data.length * 30 + 50);
-
+  // The chart container will now fill its parent, and the ResponsiveContainer will adapt to it.
+  // The parent container in the dialog provides the scroll behavior if needed.
   return (
     <ChartContainer 
       config={chartConfig} 
-      className="w-full"
-      style={{ height: `${chartHeight}px` }} // Apply dynamic height
+      className="w-full h-full min-h-[500px]" // Ensure a minimum height for visibility
     >
-      <ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%">
         <BarChart
           accessibilityLayer
           data={data}
           layout="vertical"
-          margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+          margin={{ top: 5, right: 30, left: 10, bottom: 5 }}
         >
           <CartesianGrid horizontal={false} />
           <YAxis
             dataKey="name"
             type="category"
             tickLine={false}
-            tickMargin={10}
+            tickMargin={5}
             axisLine={false}
             className="text-xs"
-            width={100} 
-            interval={0} // Ensure all labels are visible
+            width={80} 
+            interval={0} 
           />
           <XAxis dataKey="count" type="number" hide />
           <ChartTooltip
@@ -65,7 +60,7 @@ export function HierarchyBreakdownChart({ data }: HierarchyBreakdownChartProps) 
             layout="vertical"
             fill="var(--color-count)"
             radius={4}
-            barSize={18} // Explicitly set bar size for consistency
+            barSize={16} // Reduced bar size for compactness
           />
         </BarChart>
       </ResponsiveContainer>
