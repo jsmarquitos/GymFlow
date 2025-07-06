@@ -29,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
@@ -293,7 +294,10 @@ export function MembersClient() {
         </div>
         <button
           onClick={() => setIsBreakdownOpen(true)}
-          className="text-left rounded-lg transition-transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+          className={cn(
+            "text-left rounded-lg transition-transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background",
+            "animate-heartbeat"
+          )}
           aria-label="Ver desglose de miembros por jerarquía"
         >
           <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm shrink-0">
