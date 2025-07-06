@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2, BookOpenCheck } from 'lucide-react';
+import { Shield, LogIn, LogOut, CalendarDays, Menu, Fingerprint, Users2, LifeBuoy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,10 +17,8 @@ const allNavItems: NavItemConfig[] = [
   { href: "/schedule", label: "Horario", icon: CalendarDays },
   { href: "/login", label: "Iniciar Sesión", icon: LogIn, hideWhenLoggedIn: true },
 
-  // Member-specific items (visible only when a 'member' is logged in)
-  // { href: "/profile", label: "Mi Perfil", icon: Users2, allowedRoles: ['member'] }, // This line is reverted
-
   // Admin/Reception items
+  { href: "/admin/help", label: "Ayuda", icon: LifeBuoy, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/members", label: "Administración", icon: Shield, allowedRoles: ['admin', 'reception'] },
 ];
 

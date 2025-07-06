@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2 } from "lucide-react"; // Added Landmark, Users2
+import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2, LifeBuoy } from "lucide-react"; // Added LifeBuoy
 import type { NavItemConfig, UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -29,7 +29,8 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },
   { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, allowedRoles: ['admin'] },
   { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, allowedRoles: ['admin'] }, 
-  { href: "/admin/users", label: "Usuarios Sistema", icon: Users2, allowedRoles: ['admin'] }, // New Item
+  { href: "/admin/users", label: "Usuarios Sistema", icon: Users2, allowedRoles: ['admin'] },
+  { href: "/admin/help", label: "Ayuda", icon: LifeBuoy, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/settings", label: "Configuración", icon: Settings, allowedRoles: ['admin'] },
 ];
 
