@@ -9,6 +9,7 @@ import { PlusCircle, Loader2, Search, UploadCloud, Users2 } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
 import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog";
+import { HierarchyBreakdownDialog } from "./HierarchyBreakdownDialog";
 import { useHierarchyLevels } from "@/hooks/useHierarchyLevels";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useMembers } from "@/hooks/useMembers"; 
@@ -43,6 +44,7 @@ export function MembersClient() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [promptForPayment, setPromptForPayment] = useState<{ id: string; name: string } | null>(null);
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -289,17 +291,23 @@ export function MembersClient() {
             Añade, busca y administra los perfiles de los miembros del gimnasio.
           </p>
         </div>
-        <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm shrink-0">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                <Users2 className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-                <div className="text-2xl font-bold text-foreground">
-                    {members.length}
-                </div>
-                <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
-            </div>
-        </div>
+        <button
+          onClick={() => setIsBreakdownOpen(true)}
+          className="text-left rounded-lg transition-transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+          aria-label="Ver desglose de miembros por jerarquía"
+        >
+          <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                  <Users2 className="h-6 w-6 text-primary" />
+              </div>
+              <div>
+                  <div className="text-2xl font-bold text-foreground">
+                      {members.length}
+                  </div>
+                  <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
+              </div>
+          </div>
+        </button>
       </div>
       
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
@@ -349,6 +357,12 @@ export function MembersClient() {
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
+      />
+      <HierarchyBreakdownDialog
+        isOpen={isBreakdownOpen}
+        onOpenChange={setIsBreakdownOpen}
+        members={members}
+        hierarchies={hierarchyLevels}
       />
       <AlertDialog open={!!promptForPayment} onOpenChange={(isOpen) => !isOpen && setPromptForPayment(null)}>
         <AlertDialogContent>
