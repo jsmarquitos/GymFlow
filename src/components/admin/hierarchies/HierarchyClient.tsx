@@ -91,7 +91,7 @@ export function HierarchyClient() {
       <div className="flex justify-end">
         <Button onClick={openFormForAdd}>
           <PlusCircle className="mr-2 h-4 w-4" />
-          Añadir Nivel de Jerarquía
+          Añadir Jerarquía
         </Button>
       </div>
 
