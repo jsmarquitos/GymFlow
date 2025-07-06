@@ -2,8 +2,7 @@
 
 import { useMemo } from 'react';
 import type { AdminMember, HierarchyLevel } from '@/types';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose, DialogFooter } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { HierarchyBreakdownChart } from './HierarchyBreakdownChart';
 
@@ -73,11 +72,6 @@ export function HierarchyBreakdownDialog({ isOpen, onOpenChange, members, hierar
               <p className="text-center text-muted-foreground py-8">No hay miembros con jerarquías asignadas para mostrar.</p>
             )}
         </div>
-        <DialogFooter className="border-t pt-4">
-          <DialogClose asChild>
-            <Button type="button" variant="outline">Cerrar</Button>
-          </DialogClose>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
