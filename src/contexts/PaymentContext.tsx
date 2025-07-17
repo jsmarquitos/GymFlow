@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { PaymentRecord } from "@/types";
@@ -58,7 +57,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         console.error("Error during initial payment check/seed:", e);
       }
 
-      const q = query(paymentsCollectionRef, orderBy('createdAt', 'desc'));
+      // Order by paymentDate (YYYY-MM-DD string format allows correct chronological sorting)
+      const q = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'));
       unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedPayments = querySnapshot.docs.map(doc => ({
           id: doc.id,
@@ -94,7 +94,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     try {
       const paymentWithTimestamp = { ...newPaymentData, createdAt: serverTimestamp() };
       const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentWithTimestamp);
-      return { id: docRef.id, ...newPaymentData };
+      return { id: docRef.id, ...newPaymentData, createdAt: new Date() }; // Approximate createdAt for immediate use
     } catch (error) {
       console.error("Error al añadir pago a Firestore (PaymentContext):", error);
       toast({ title: "Error al Registrar", description: "No se pudo registrar el pago.", variant: "destructive" });

@@ -68,7 +68,7 @@ export interface PaymentRecord {
   coveredPeriodEnd: string; 
   status: PaymentStatus;
   notes?: string; 
-  createdAt?: FieldValue;
+  createdAt?: FieldValue | Date; // Allow Date for local approximation after creation
 }
 
 export type UserRole = 'admin' | 'reception' | 'member';
