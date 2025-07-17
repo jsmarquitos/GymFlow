@@ -68,6 +68,7 @@ export interface PaymentRecord {
   coveredPeriodEnd: string; 
   status: PaymentStatus;
   notes?: string; 
+  createdAt?: FieldValue;
 }
 
 export type UserRole = 'admin' | 'reception' | 'member';

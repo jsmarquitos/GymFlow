@@ -9,6 +9,7 @@ import { Edit, Trash2, MoreHorizontal, AlertTriangle, CheckCircle, Clock, XCircl
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/constants";
+import type { Timestamp } from 'firebase/firestore';
 
 interface PaymentsTableProps {
   payments: PaymentRecord[];
@@ -30,6 +31,22 @@ const getStatusIcon = (status: PaymentStatus) => {
     case "Cancelado": return <XCircle className="mr-1 h-3 w-3" />;
     default: return null;
   }
+};
+
+const formatTimestamp = (timestamp: any): string => {
+    if (!timestamp) return 'N/A';
+    if (timestamp.toDate) { // Check if it's a Firestore Timestamp
+        return (timestamp as Timestamp).toDate().toLocaleString('es-AR', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit'
+        });
+    }
+    // Fallback for string or other types, though might be less accurate
+    try {
+        return new Date(timestamp).toLocaleString('es-AR');
+    } catch (e) {
+        return 'Fecha Inválida';
+    }
 };
 
 export function PaymentsTable({ 
@@ -58,6 +75,7 @@ export function PaymentsTable({
           <TableRow>
             <TableHead>Miembro</TableHead>
             <TableHead>Fecha de Pago</TableHead>
+            <TableHead>Fecha de Registro</TableHead>
             <TableHead className="text-right">Monto</TableHead>
             <TableHead>Método</TableHead>
             <TableHead>Período Cubierto</TableHead>
@@ -70,6 +88,7 @@ export function PaymentsTable({
             <TableRow key={payment.id}>
               <TableCell className="font-medium">{payment.memberName}</TableCell>
               <TableCell>{formatDate(payment.paymentDate)}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">{formatTimestamp(payment.createdAt)}</TableCell>
               <TableCell className="text-right">${payment.amount.toFixed(2)}</TableCell>
               <TableCell>{payment.paymentMethod}</TableCell>
               <TableCell>{formatDate(payment.coveredPeriodStart)} - {formatDate(payment.coveredPeriodEnd)}</TableCell>

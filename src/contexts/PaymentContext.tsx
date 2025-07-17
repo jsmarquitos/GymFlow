@@ -4,7 +4,7 @@
 import type { PaymentRecord } from "@/types";
 import { MOCK_PAYMENT_RECORDS } from "@/lib/constants";
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
-import { db } from '@/lib/firebaseConfig';
+import { db, serverTimestamp } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -58,7 +58,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         console.error("Error during initial payment check/seed:", e);
       }
 
-      const q = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'));
+      const q = query(paymentsCollectionRef, orderBy('createdAt', 'desc'));
       unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedPayments = querySnapshot.docs.map(doc => ({
           id: doc.id,
@@ -92,7 +92,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     try {
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), newPaymentData);
+      const paymentWithTimestamp = { ...newPaymentData, createdAt: serverTimestamp() };
+      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentWithTimestamp);
       return { id: docRef.id, ...newPaymentData };
     } catch (error) {
       console.error("Error al añadir pago a Firestore (PaymentContext):", error);
