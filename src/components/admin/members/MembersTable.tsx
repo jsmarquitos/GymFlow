@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle, Link2 } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
@@ -37,7 +37,7 @@ export function MembersTable({
   totalMembersCount,
   itemsPerPage
 }: MembersTableProps) {
-  const { getDependentsOfMember } = useMembers();
+  const { getDependentsOfMember, getMemberById } = useMembers();
 
   const getPlanBadge = (planId: string | null, isPrimaryMemberWithFamilyPlan: boolean) => {
     if (!planId && isPrimaryMemberWithFamilyPlan) {
@@ -100,10 +100,17 @@ export function MembersTable({
 
   const getRelationshipInfo = (member: AdminMember) => {
     if (member.primaryMemberId) {
-      const primaryMember = members.find(m => m.id === member.primaryMemberId);
+      const primaryMember = getMemberById(member.primaryMemberId);
       return (
-        <div className="flex items-center text-xs text-blue-600 dark:text-blue-400" title={`Adherente de ${primaryMember?.name || 'N/A'}`}>
-          <Users className="mr-1 h-3 w-3"/> Adherente
+        <div className="flex flex-col items-start" title={`Adherente de ${primaryMember?.name || 'N/A'}`}>
+          <div className="flex items-center text-xs text-blue-600 dark:text-blue-400">
+            <Users className="mr-1 h-3 w-3"/> Adherente
+          </div>
+           {primaryMember && (
+            <div className="flex items-center text-xxs text-muted-foreground ml-1">
+              <Link2 className="mr-1 h-2.5 w-2.5"/> de {primaryMember.name}
+            </div>
+          )}
         </div>
       );
     }

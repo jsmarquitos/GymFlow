@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { AdminMember } from "@/types";
@@ -157,6 +158,8 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
 
   const getMemberById = useCallback((memberId: string): AdminMember | undefined => {
+    // This now references the local state, which is fine since the table gets members from context.
+    // If you were calling this from a server action, you'd need a direct DB query.
     return members.find(member => member.id === memberId);
   }, [members]);
 
