@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Globe, Instagram, Facebook, Twitter, Save, Users } from "lucide-react";
+import { Globe, Instagram, Facebook, Twitter, Save, Users, Users2 } from "lucide-react";
 
 const settingsFormSchema = z.object({
   gymName: z.string().min(3, "El nombre del gimnasio debe tener al menos 3 caracteres.").max(100),
@@ -25,6 +25,10 @@ const settingsFormSchema = z.object({
     .int({ message: "Debe ser un número entero." })
     .min(0, "No puede ser negativo.")
     .max(10, "No puede ser mayor a 10 (ajustar si es necesario)."),
+  memberCapacity: z.coerce
+    .number({ invalid_type_error: "Debe ser un número." })
+    .int({ message: "Debe ser un número entero." })
+    .min(0, "No puede ser negativo."),
 });
 
 type SettingsFormValues = z.infer<typeof settingsFormSchema>;
@@ -45,7 +49,8 @@ export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
       instagramUrl: "",
       facebookUrl: "",
       twitterUrl: "",
-      maxFamilyDependents: 2, // Default value
+      maxFamilyDependents: 2,
+      memberCapacity: 350, 
     },
   });
 
@@ -60,6 +65,7 @@ export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
         facebookUrl: currentSettings.facebookUrl || "",
         twitterUrl: currentSettings.twitterUrl || "",
         maxFamilyDependents: currentSettings.maxFamilyDependents ?? 2,
+        memberCapacity: currentSettings.memberCapacity ?? 350,
       });
     }
   }, [currentSettings, form]);
@@ -127,29 +133,54 @@ export function SettingsForm({ currentSettings, onSubmit }: SettingsFormProps) {
             )}
           />
         </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <FormField
+              control={form.control}
+              name="maxFamilyDependents"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center"><Users className="mr-2 h-4 w-4 text-primary" /> Máximo Adherentes por Plan Familiar</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      placeholder="Ej: 2"
+                      {...field}
+                      onChange={e => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+                      value={field.value ?? ''}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Límite de miembros adherentes por titular con plan familiar (0 para ilimitado).
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="memberCapacity"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center"><Users2 className="mr-2 h-4 w-4 text-primary" /> Capacidad Máxima de Miembros</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      placeholder="Ej: 350"
+                      {...field}
+                      onChange={e => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
+                      value={field.value ?? ''}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Límite total de miembros que se pueden registrar en el sistema.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+        </div>
 
-        <FormField
-          control={form.control}
-          name="maxFamilyDependents"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="flex items-center"><Users className="mr-2 h-4 w-4 text-primary" /> Máximo Adherentes por Plan Familiar</FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Ej: 2"
-                  {...field}
-                  onChange={e => field.onChange(e.target.value === '' ? undefined : parseInt(e.target.value, 10))}
-                  value={field.value ?? ''}
-                />
-              </FormControl>
-              <FormDescription>
-                Límite de miembros adherentes que se pueden vincular a un titular con plan familiar (0 para ilimitado).
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
 
         <fieldset className="border p-4 rounded-md space-y-4">
           <legend className="text-sm font-medium px-1 text-muted-foreground flex items-center">

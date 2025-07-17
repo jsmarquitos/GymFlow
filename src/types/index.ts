@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from 'lucide-react';
 import type { FieldValue } from 'firebase/firestore'; 
 
@@ -95,6 +96,7 @@ export interface GymSettings {
   facebookUrl?: string;
   twitterUrl?: string;
   maxFamilyDependents?: number; 
+  memberCapacity?: number;
 }
 
 export interface Instructor {

@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect } from "react";
 import type { AdminMember } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Loader2, Search, UploadCloud, Users2 } from "lucide-react";
+import { PlusCircle, Loader2, Search, UploadCloud, Users2, AlertTriangle } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
 import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog";
@@ -29,6 +29,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export function MembersClient() {
@@ -102,11 +104,6 @@ export function MembersClient() {
         duration: 5000 
       });
     }
-  };
-
-  const openFormForEdit = (member: AdminMember) => {
-    setEditingMember(member);
-    setIsFormOpen(true);
   };
 
   const openFormForAdd = () => {
@@ -274,6 +271,13 @@ export function MembersClient() {
     });
   };
 
+  const isCapacityReached = useMemo(() => {
+    if (!settings || typeof settings.memberCapacity !== 'number') {
+      return false; // If no capacity is set, assume it's not reached.
+    }
+    return members.length >= settings.memberCapacity;
+  }, [members, settings]);
+
   if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
       <div className="flex justify-center items-center p-8">
@@ -314,6 +318,16 @@ export function MembersClient() {
         </button>
       </div>
       
+      {isCapacityReached && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Capacidad Máxima Alcanzada</AlertTitle>
+          <AlertDescription>
+            Has alcanzado el límite de {settings?.memberCapacity} miembros. Para añadir más, por favor, actualiza la capacidad en la sección de Configuración o desactiva miembros existentes.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
         <div className="relative w-full sm:flex-grow md:flex-grow-0 md:w-auto sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -326,14 +340,27 @@ export function MembersClient() {
           />
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
-          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto">
+          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto" disabled={isCapacityReached}>
             <UploadCloud className="mr-2 h-4 w-4" />
             Importar Miembros
           </Button>
-          <Button onClick={openFormForAdd} className="w-full sm:w-auto">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Añadir Miembro
-          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="w-full sm:w-auto">
+                  <Button onClick={openFormForAdd} className="w-full" disabled={isCapacityReached}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Añadir Miembro
+                  </Button>
+                </div>
+              </TooltipTrigger>
+              {isCapacityReached && (
+                <TooltipContent>
+                  <p>Límite de miembros alcanzado</p>
+                </TooltipContent>
+              )}
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
       <MembersTable

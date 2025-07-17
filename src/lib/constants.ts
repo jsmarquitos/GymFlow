@@ -1,3 +1,4 @@
+
 import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
 import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
@@ -384,6 +385,7 @@ export const MOCK_GYM_SETTINGS: GymSettings = {
   facebookUrl: "https://facebook.com/tugimnasio",
   twitterUrl: "https://twitter.com/tugimnasio",
   maxFamilyDependents: 2, 
+  memberCapacity: 350,
 };
 
 export const MOCK_INSTRUCTORS: Instructor[] = [
