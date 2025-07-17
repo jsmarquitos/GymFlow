@@ -32,6 +32,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { Progress } from "@/components/ui/progress";
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
@@ -277,11 +278,18 @@ export function MembersClient() {
   };
 
   const isCapacityReached = useMemo(() => {
-    if (!settings || typeof settings.memberCapacity !== 'number') {
-      return false; // If no capacity is set, assume it's not reached.
+    if (!settings || typeof settings.memberCapacity !== 'number' || settings.memberCapacity <= 0) {
+      return false;
     }
     return members.length >= settings.memberCapacity;
   }, [members, settings]);
+
+  const capacityPercentage = useMemo(() => {
+    if (!settings || !settings.memberCapacity || settings.memberCapacity <= 0) {
+      return 0;
+    }
+    return (members.length / settings.memberCapacity) * 100;
+  }, [members.length, settings]);
 
   if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
     return (
@@ -309,15 +317,24 @@ export function MembersClient() {
           )}
           aria-label="Ver desglose de miembros por jerarquía"
         >
-          <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm shrink-0">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                  <Users2 className="h-6 w-6 text-primary" />
+          <div className="flex flex-col gap-2 rounded-lg border bg-card p-3 shadow-sm shrink-0 w-48">
+              <div className="flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                    <Users2 className="h-6 w-6 text-primary" />
+                </div>
+                <div className="text-2xl font-bold text-foreground">
+                    {members.length}
+                </div>
               </div>
               <div>
-                  <div className="text-2xl font-bold text-foreground">
-                      {members.length}
-                  </div>
+                {settings?.memberCapacity && settings.memberCapacity > 0 ? (
+                  <>
+                    <p className="text-sm text-muted-foreground">de {settings.memberCapacity} Miembros</p>
+                    <Progress value={capacityPercentage} className="h-1.5 mt-1" />
+                  </>
+                ) : (
                   <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
+                )}
               </div>
           </div>
         </button>
