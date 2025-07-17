@@ -111,6 +111,11 @@ export function MembersClient() {
     setIsFormOpen(true);
   };
 
+  const openFormForEdit = (member: AdminMember) => {
+    setEditingMember(member);
+    setIsFormOpen(true);
+  };
+
   const filteredMembers = useMemo(() => {
     if (!searchTerm.trim()) {
       return members;
