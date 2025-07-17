@@ -318,24 +318,24 @@ export function MembersClient() {
           aria-label="Ver desglose de miembros por jerarquía"
         >
           <div className="flex flex-col gap-2 rounded-lg border bg-card p-3 shadow-sm shrink-0 w-48">
-              <div className="flex items-center justify-between">
+            <div className="flex items-start justify-between">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                     <Users2 className="h-6 w-6 text-primary" />
                 </div>
-                <div className="text-2xl font-bold text-foreground">
-                    {members.length}
+                <div className="text-right">
+                    <div className="text-2xl font-bold text-foreground">
+                        {members.length}
+                    </div>
+                    {settings?.memberCapacity && settings.memberCapacity > 0 ? (
+                      <p className="text-xs text-muted-foreground">de {settings.memberCapacity} Miembros</p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Miembros</p>
+                    )}
                 </div>
-              </div>
-              <div>
-                {settings?.memberCapacity && settings.memberCapacity > 0 ? (
-                  <>
-                    <p className="text-sm text-muted-foreground">de {settings.memberCapacity} Miembros</p>
-                    <Progress value={capacityPercentage} className="h-1.5 mt-1" />
-                  </>
-                ) : (
-                  <p className="-mt-1 text-sm text-muted-foreground">Miembros</p>
-                )}
-              </div>
+            </div>
+            {settings?.memberCapacity && settings.memberCapacity > 0 && (
+                <Progress value={capacityPercentage} className="h-1.5 mt-1" />
+            )}
           </div>
         </button>
       </div>
