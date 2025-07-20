@@ -71,7 +71,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
   })(member.birthDate);
   
-  // --- Check member status first ---
+  // 2. --- Check member status first (Highest Priority) ---
   if (member.status === 'Suspendido' || member.status === 'Inactivo') {
     const message = `Acceso denegado. Tu cuenta está ${member.status.toLowerCase()}. Por favor, regulariza tu situación en recepción.`;
     const result = { name: member.name, status: member.status, message, messageType: "error" as const, isBirthday };
@@ -80,7 +80,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
-  // --- Bonificado Plan Logic (Day check first) ---
+  // 3. --- Bonificado Plan Logic (Second Highest Priority) ---
   if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
     const todayDay = getDay(new Date()); // 0: Sunday, 1: Monday, ..., 6: Saturday
     const allowedDays = [1, 3, 5]; // Monday, Wednesday, Friday
@@ -114,7 +114,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
   }
   
-  // --- Dependent Member Logic ---
+  // 4. --- Dependent Member Logic ---
   if (member.primaryMemberId) {
     const primaryMemberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, member.primaryMemberId));
     if (!primaryMemberDoc.exists()) {
@@ -157,7 +157,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
   }
 
-  // --- Individual Member Logic (including Bonificado after first month) ---
+  // 5. --- Individual Member Logic (including Bonificado after first month) ---
   const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, PLANS_COLLECTION, member.subscriptionPlanId)) : null;
   const plan = planDoc?.exists() ? { id: planDoc.id, ...planDoc.data() } as SubscriptionPlan : null;
   const memberPlanName = plan ? plan.name : 'Sin Plan';
@@ -195,3 +195,4 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 
 
     
+
