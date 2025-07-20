@@ -1,4 +1,3 @@
-
 import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
 import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
@@ -33,8 +32,10 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
 ];
 
 export const VIP_PLAN_ID = "plan_vip_gymflow";
-export const VIP_PLAN_NAME = "Plan V.I.P"; // Removed trailing period
+export const VIP_PLAN_NAME = "Plan V.I.P";
 export const FAMILY_PLAN_ID = "plan_family_monthly"; 
+export const BONIFICADO_PLAN_ID = "plan_bonificado";
+export const BONIFICADO_PLAN_NAME = "Plan Bonificado";
 
 export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
   {
@@ -53,6 +54,15 @@ export const MOCK_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     duration: "Mensual",
     features: ["Acceso ilimitado al gimnasio", "Todas las clases grupales", "Acceso a la piscina", "Entrenador personal (1 sesión/mes)"],
     description: "La experiencia completa para alcanzar tus metas.",
+    isFamilyPlan: false,
+  },
+  {
+    id: BONIFICADO_PLAN_ID,
+    name: BONIFICADO_PLAN_NAME,
+    price: 0,
+    duration: "Mensual",
+    features: ["Acceso solo Lunes, Miércoles y Viernes", "Primer mes bonificado", "Acceso al gimnasio"],
+    description: "Un plan especial para nuevos miembros con acceso en días específicos.",
     isFamilyPlan: false,
   },
   {

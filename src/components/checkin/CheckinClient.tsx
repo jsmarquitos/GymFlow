@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -10,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon, PartyPopper } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon, PartyPopper, Award } from "lucide-react";
 import type { MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
 import { processCheckin } from "@/app/checkin/actions";
@@ -147,19 +146,21 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
   };
 
 
-  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean) => {
+  const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean, isBonificado?: boolean) => {
     if (isBirthday) return 'text-yellow-500 dark:text-yellow-300';
     if (isVip) return 'text-yellow-800 dark:text-yellow-100';
+    if (isBonificado) return 'text-purple-700 dark:text-purple-300';
     if (status === "success") return "text-green-700 dark:text-green-300";
     if (status === "warning") return "text-orange-700 dark:text-orange-300";
     if (status === "error") return "text-red-700 dark:text-red-300";
     return "text-foreground";
   };
 
-  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean, isBirthday?: boolean) => {
+  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean, isBirthday?: boolean, isBonificado?: boolean) => {
     const iconSize = "h-20 w-20";
     if (isBirthday) return <PartyPopper className={cn(iconSize, "mx-auto")} />;
     if (isVip) return <Star className={cn(iconSize, "mx-auto")} />;
+    if (isBonificado && status === 'success') return <Award className={cn(iconSize, "mx-auto")} />;
     if (isDependent && status === "success") return <Users2Icon className={cn(iconSize, "mx-auto")} />;
     if (status === "success") return <CheckCircle className={cn(iconSize, "mx-auto")} />;
     if (status === "warning") return <AlertTriangle className={cn(iconSize, "mx-auto")} />;
@@ -229,12 +230,13 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
 
           {memberDisplayInfo && (
             <div className={cn("text-center space-y-4 p-4 rounded-lg transition-colors duration-300")}>
-              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>
-                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday)}
+              <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado))}>
+                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado)}
               </div>
-              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday))}>{memberDisplayInfo.message}</p>
+              <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado))}>{memberDisplayInfo.message}</p>
               <Card className={cn("text-left mt-6 shadow-md",
                 memberDisplayInfo.isBirthday ? 'bg-yellow-100/70 dark:bg-yellow-800/30 border-yellow-500' :
+                memberDisplayInfo.isBonificado ? 'bg-purple-100/70 dark:bg-purple-800/30 border-purple-500' :
                 memberDisplayInfo.isVip ? 'bg-gray-200/80 dark:bg-gray-800/50 border-yellow-500' :
                 memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
                 memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
@@ -244,6 +246,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                 <CardHeader className="pb-3 pt-4 px-5">
                   <CardTitle className={cn("text-2xl flex items-center",
                     memberDisplayInfo.isBirthday ? 'text-yellow-700 dark:text-yellow-200' :
+                    memberDisplayInfo.isBonificado ? 'text-purple-700 dark:text-purple-200' :
                     memberDisplayInfo.isVip ? 'text-yellow-400 dark:text-amber-200' :
                     memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
                     memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
@@ -255,6 +258,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                 </CardHeader>
                 <CardContent className={cn("space-y-2 text-lg px-5 pb-5",
                    memberDisplayInfo.isBirthday ? 'text-yellow-800 dark:text-yellow-100' :
+                   memberDisplayInfo.isBonificado ? 'text-purple-800 dark:text-purple-100' :
                    memberDisplayInfo.isVip ? 'text-gray-900 dark:text-gray-100' :
                    memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
                    memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
@@ -274,7 +278,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                     )}></span>
                     <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                   </div>
-                  {!memberDisplayInfo.isVip && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
+                  {!memberDisplayInfo.isVip && !memberDisplayInfo.isBonificado && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
                     <div className="flex items-center">
                         <CalendarClock className="mr-2.5 h-5 w-5 text-muted-foreground" />
                         <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>

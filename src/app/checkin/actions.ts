@@ -4,7 +4,8 @@ import { db } from '@/lib/firebaseConfig';
 import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry, MemberDisplayInfo } from '@/types';
 import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
-import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME } from '@/lib/constants';
+import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME, BONIFICADO_PLAN_ID, BONIFICADO_PLAN_NAME } from '@/lib/constants';
+import { getDay } from 'date-fns';
 
 const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
@@ -68,6 +69,23 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
         return false;
     }
   })(member.birthDate);
+  
+  // --- Check member status first ---
+  if (member.status === 'Suspendido') {
+    const message = "Acceso denegado. Tu cuenta está suspendida. Por favor, regulariza tu situación.";
+    const result = { name: member.name, status: member.status, message, messageType: "error" as const, isBirthday };
+    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+    return result;
+  }
+  
+  if (member.status === 'Inactivo') {
+    const message = "Acceso denegado. Tu cuenta está inactiva. Por favor, consulta en recepción.";
+    const result = { name: member.name, status: member.status, message, messageType: "error" as const, isBirthday };
+    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+    return result;
+  }
 
   // --- VIP Member Logic ---
   if (member.subscriptionPlanId === VIP_PLAN_ID) {
@@ -82,29 +100,38 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
-  // --- Already Suspended Logic ---
-  if (member.status === 'Suspendido') {
-    const message = "Acceso denegado. Tu cuenta está suspendida. Por favor, regulariza tu situación.";
-    const result = { name: member.name, status: member.status, message, messageType: "error", isBirthday };
-    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-    return result;
+  // --- Bonificado Plan Logic ---
+  if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
+    const todayDay = getDay(new Date()); // 0: Sunday, 1: Monday, ..., 6: Saturday
+    const allowedDays = [1, 3, 5]; // Monday, Wednesday, Friday
+    
+    if (!allowedDays.includes(todayDay)) {
+      const errorMessage = "Plan Bonificado: Acceso permitido solo Lunes, Miércoles y Viernes.";
+      const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: errorMessage, messageType: "warning" as const, isBonificado: true, isBirthday };
+      await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+      return result;
+    }
+    
+    // Check if the member joined this month to bypass payment check
+    const joinDate = new Date(member.joinDate + "T00:00:00");
+    const today = new Date();
+    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
+
+    if (isFirstMonth) {
+        const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
+        const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: successMessage, messageType: "success" as const, isBonificado: true, isBirthday };
+        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+        return result;
+    }
+    // If it's not the first month, fall through to the normal payment check logic
   }
-  
-  // --- Inactive Member Logic ---
-  if (member.status === 'Inactivo') {
-    const message = "Acceso denegado. Tu cuenta está inactiva. Por favor, consulta en recepción.";
-    const result = { name: member.name, status: member.status, message, messageType: "error", isBirthday };
-    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-    return result;
-  }
-  
+
   // --- Dependent Member Logic ---
   if (member.primaryMemberId) {
     const primaryMemberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, member.primaryMemberId));
     if (!primaryMemberDoc.exists()) {
-      const result = { name: member.name, status: member.status, planName: "Adherente (Error)", message: "Error al verificar. No se encontró el titular.", messageType: "error", isDependent: true, isBirthday };
+      const result = { name: member.name, status: member.status, planName: "Adherente (Error)", message: "Error al verificar. No se encontró el titular.", messageType: "error" as const, isDependent: true, isBirthday };
       await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
       return result;
     }
@@ -113,7 +140,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     const primaryPlan = primaryPlanDoc?.exists() ? { id: primaryPlanDoc.id, ...primaryPlanDoc.data() } as SubscriptionPlan : null;
 
     if (!primaryPlan || !primaryPlan.isFamilyPlan) {
-      const result = { name: member.name, status: member.status, planName: "Adherente", message: `Tu titular (${primaryMember.name}) no tiene un Plan Familiar activo.`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name, isBirthday };
+      const result = { name: member.name, status: member.status, planName: "Adherente", message: `Tu titular (${primaryMember.name}) no tiene un Plan Familiar activo.`, messageType: "warning" as const, isDependent: true, primaryMemberName: primaryMember.name, isBirthday };
       await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
       return result;
     }
@@ -137,16 +164,17 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
       return result;
     } else {
       const reason = primaryMember.status !== "Activo" ? "El titular no está activo." : !primaryLatestPayment ? "El titular no tiene pagos." : "El pago del titular expiró.";
-      const result = { name: member.name, status: member.status, planName: `Adherente (${primaryPlan.name})`, message: `El Plan Familiar del titular no está al día. ${reason}`, messageType: "warning", isDependent: true, primaryMemberName: primaryMember.name, isBirthday };
+      const result = { name: member.name, status: member.status, planName: `Adherente (${primaryPlan.name})`, message: `El Plan Familiar del titular no está al día. ${reason}`, messageType: "warning" as const, isDependent: true, primaryMemberName: primaryMember.name, isBirthday };
        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
        return result;
     }
   }
 
-  // --- Individual Member Logic ---
+  // --- Individual Member Logic (including Bonificado after first month) ---
   const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, PLANS_COLLECTION, member.subscriptionPlanId)) : null;
   const plan = planDoc?.exists() ? { id: planDoc.id, ...planDoc.data() } as SubscriptionPlan : null;
   const memberPlanName = plan ? plan.name : 'Sin Plan';
+  const isBonificadoPlan = member.subscriptionPlanId === BONIFICADO_PLAN_ID;
 
   const paymentsQuery = query(collection(db, PAYMENTS_COLLECTION), where("memberId", "==", member.id), where("status", "==", "Pagado"), limit(10));
   const paymentsSnapshot = await getDocs(paymentsQuery);
@@ -156,8 +184,10 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
   if (member.status === 'Activo' && paidUntilDate && paidUntilDate >= today) {
-    const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Bienvenido/a de nuevo, ${firstName}!`;
-    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success" as const, isBirthday };
+    let successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Bienvenido/a de nuevo, ${firstName}!`;
+    if(isBonificadoPlan) successMessage = `¡Acceso Bonificado Concedido, ${firstName}!`;
+
+    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success" as const, isBirthday, isBonificado: isBonificadoPlan };
     await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
     await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
     return result;
@@ -168,7 +198,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
   const message = `${warningReason} Por favor, regulariza tu situación en recepción.`;
 
-  const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning" as const, isBirthday };
+  const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning" as const, isBirthday, isBonificado: isBonificadoPlan };
 
   await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
   await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });

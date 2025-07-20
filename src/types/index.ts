@@ -1,4 +1,3 @@
-
 import type { LucideIcon } from 'lucide-react';
 import type { FieldValue } from 'firebase/firestore'; 
 
@@ -118,6 +117,7 @@ export interface MemberDisplayInfo {
   messageType: "success" | "warning" | "error";
   isVip?: boolean; 
   isDependent?: boolean; 
+  isBonificado?: boolean;
   primaryMemberName?: string;
   isBirthday?: boolean;
 }
