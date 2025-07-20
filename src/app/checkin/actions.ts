@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebaseConfig';
@@ -5,7 +6,7 @@ import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, Adm
 import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME, BONIFICADO_PLAN_ID, BONIFICADO_PLAN_NAME } from '@/lib/constants';
-import { getDay } from 'date-fns';
+import { getDay, parseISO } from 'date-fns';
 
 const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
@@ -113,7 +114,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
     
     // Check if the member joined this month to bypass payment check
-    const joinDate = new Date(member.joinDate + "T00:00:00");
+    const joinDate = parseISO(member.joinDate);
     const today = new Date();
     const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
 
