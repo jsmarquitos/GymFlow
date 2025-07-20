@@ -94,9 +94,16 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     }
 
     // Check if it's the first month for Bonificado plan
-    const joinDate = parseISO(member.joinDate);
-    const today = new Date();
-    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
+    let isFirstMonth = false;
+    if (member.joinDate) {
+        try {
+            const joinDate = parseISO(member.joinDate);
+            const today = new Date();
+            isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
+        } catch (e) {
+            console.error("Could not parse member joinDate:", member.joinDate, e);
+        }
+    }
 
     if (isFirstMonth) {
         const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
@@ -106,8 +113,6 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
         return result;
     }
   }
-
-  // --- VIP Member Logic (Removed as per user request) ---
   
   // --- Dependent Member Logic ---
   if (member.primaryMemberId) {
