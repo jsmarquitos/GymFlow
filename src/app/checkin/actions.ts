@@ -101,7 +101,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
-  // --- Bonificado Plan Logic ---
+  // --- Bonificado Plan Logic (Day check first) ---
   if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
     const todayDay = getDay(new Date()); // 0: Sunday, 1: Monday, ..., 6: Saturday
     const allowedDays = [1, 3, 5]; // Monday, Wednesday, Friday
@@ -110,22 +110,9 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
       const errorMessage = "Plan Bonificado: Acceso permitido solo Lunes, Miércoles y Viernes.";
       const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: errorMessage, messageType: "warning" as const, isBonificado: true, isBirthday };
       await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+      await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
       return result;
     }
-    
-    // Check if the member joined this month to bypass payment check
-    const joinDate = parseISO(member.joinDate);
-    const today = new Date();
-    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
-
-    if (isFirstMonth) {
-        const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
-        const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: successMessage, messageType: "success" as const, isBonificado: true, isBirthday };
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-        return result;
-    }
-    // If it's not the first month, fall through to the normal payment check logic
   }
 
   // --- Dependent Member Logic ---
@@ -176,6 +163,20 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const plan = planDoc?.exists() ? { id: planDoc.id, ...planDoc.data() } as SubscriptionPlan : null;
   const memberPlanName = plan ? plan.name : 'Sin Plan';
   const isBonificadoPlan = member.subscriptionPlanId === BONIFICADO_PLAN_ID;
+  
+  if (isBonificadoPlan) {
+    const joinDate = parseISO(member.joinDate);
+    const today = new Date();
+    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
+
+    if (isFirstMonth) {
+        const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
+        const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: successMessage, messageType: "success" as const, isBonificado: true, isBirthday };
+        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+        return result;
+    }
+  }
 
   const paymentsQuery = query(collection(db, PAYMENTS_COLLECTION), where("memberId", "==", member.id), where("status", "==", "Pagado"), limit(10));
   const paymentsSnapshot = await getDocs(paymentsQuery);
@@ -206,3 +207,5 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 
   return result;
 }
+
+    
