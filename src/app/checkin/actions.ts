@@ -72,30 +72,9 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   })(member.birthDate);
   
   // --- Check member status first ---
-  if (member.status === 'Suspendido') {
-    const message = "Acceso denegado. Tu cuenta está suspendida. Por favor, regulariza tu situación.";
+  if (member.status === 'Suspendido' || member.status === 'Inactivo') {
+    const message = `Acceso denegado. Tu cuenta está ${member.status.toLowerCase()}. Por favor, regulariza tu situación en recepción.`;
     const result = { name: member.name, status: member.status, message, messageType: "error" as const, isBirthday };
-    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-    return result;
-  }
-  
-  if (member.status === 'Inactivo') {
-    const message = "Acceso denegado. Tu cuenta está inactiva. Por favor, consulta en recepción.";
-    const result = { name: member.name, status: member.status, message, messageType: "error" as const, isBirthday };
-    await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-    await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-    return result;
-  }
-
-  // --- VIP Member Logic ---
-  if (member.subscriptionPlanId === VIP_PLAN_ID) {
-    const status = member.status === "Activo" ? "success" : "error";
-    const message = member.status === "Activo" 
-      ? (isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Acceso V.I.P. Concedido, ${firstName}!`)
-      : `Acceso V.I.P. denegado. Tu cuenta está ${member.status.toLowerCase()}. Consulta en recepción.`;
-
-    const result = { name: member.name, status: member.status, planName: VIP_PLAN_NAME, message, messageType: status, isVip: true, isBirthday };
     await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
     await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
     return result;
@@ -113,8 +92,23 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
       await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
       return result;
     }
+
+    // Check if it's the first month for Bonificado plan
+    const joinDate = parseISO(member.joinDate);
+    const today = new Date();
+    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
+
+    if (isFirstMonth) {
+        const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
+        const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: successMessage, messageType: "success" as const, isBonificado: true, isBirthday };
+        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+        return result;
+    }
   }
 
+  // --- VIP Member Logic (Removed as per user request) ---
+  
   // --- Dependent Member Logic ---
   if (member.primaryMemberId) {
     const primaryMemberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, member.primaryMemberId));
@@ -162,22 +156,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, PLANS_COLLECTION, member.subscriptionPlanId)) : null;
   const plan = planDoc?.exists() ? { id: planDoc.id, ...planDoc.data() } as SubscriptionPlan : null;
   const memberPlanName = plan ? plan.name : 'Sin Plan';
-  const isBonificadoPlan = member.subscriptionPlanId === BONIFICADO_PLAN_ID;
   
-  if (isBonificadoPlan) {
-    const joinDate = parseISO(member.joinDate);
-    const today = new Date();
-    const isFirstMonth = joinDate.getFullYear() === today.getFullYear() && joinDate.getMonth() === today.getMonth();
-
-    if (isFirstMonth) {
-        const successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Acceso Bonificado Concedido, ${firstName}!`;
-        const result = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: successMessage, messageType: "success" as const, isBonificado: true, isBirthday };
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
-        await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
-        return result;
-    }
-  }
-
   const paymentsQuery = query(collection(db, PAYMENTS_COLLECTION), where("memberId", "==", member.id), where("status", "==", "Pagado"), limit(10));
   const paymentsSnapshot = await getDocs(paymentsQuery);
   const payments = paymentsSnapshot.docs.map(d => d.data() as PaymentRecord).sort((a, b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
@@ -187,9 +166,9 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 
   if (member.status === 'Activo' && paidUntilDate && paidUntilDate >= today) {
     let successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Bienvenido/a de nuevo, ${firstName}!`;
-    if(isBonificadoPlan) successMessage = `¡Acceso Bonificado Concedido, ${firstName}!`;
+    if(member.subscriptionPlanId === BONIFICADO_PLAN_ID) successMessage = `¡Acceso Bonificado Concedido, ${firstName}!`;
 
-    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success" as const, isBirthday, isBonificado: isBonificadoPlan };
+    const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message: successMessage, messageType: "success" as const, isBirthday, isBonificado: member.subscriptionPlanId === BONIFICADO_PLAN_ID };
     await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
     await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
     return result;
@@ -200,12 +179,14 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
   const message = `${warningReason} Por favor, regulariza tu situación en recepción.`;
 
-  const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning" as const, isBirthday, isBonificado: isBonificadoPlan };
+  const result = { name: member.name, status: member.status, planName: memberPlanName, paidUntil, message, messageType: "warning" as const, isBirthday, isBonificado: member.subscriptionPlanId === BONIFICADO_PLAN_ID };
 
   await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
   await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
 
   return result;
 }
+    
+
 
     
