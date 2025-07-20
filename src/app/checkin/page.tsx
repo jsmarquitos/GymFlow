@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -13,30 +12,6 @@ export default function CheckinPage() {
   const [isVipFlowActive, setIsVipFlowActive] = useState(false);
   const [isBirthdayFlowActive, setIsBirthdayFlowActive] = useState(false);
   const [overallCheckinStatus, setOverallCheckinStatus] = useState<MemberDisplayInfo['messageType'] | 'info' | 'idle'>('idle');
-
-  const attemptFullscreen = useCallback(async () => {
-    try {
-      if (typeof document !== 'undefined' && document.documentElement) {
-        if (document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen();
-        } else if ((document.documentElement as any).mozRequestFullScreen) { /* Firefox */
-          await (document.documentElement as any).mozRequestFullScreen();
-        } else if ((document.documentElement as any).webkitRequestFullscreen) { /* Chrome, Safari & Opera */
-          await (document.documentElement as any).webkitRequestFullscreen();
-        } else if ((document.documentElement as any).msRequestFullscreen) { /* IE/Edge */
-          await (document.documentElement as any).msRequestFullscreen();
-        }
-      }
-    } catch (err) {
-      console.warn("Fullscreen request was denied or failed:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      attemptFullscreen(); 
-    }
-  }, [attemptFullscreen]);
 
   const gymName = isLoadingSettings || !settings?.gymName ? "Gimnasio" : settings.gymName;
 
