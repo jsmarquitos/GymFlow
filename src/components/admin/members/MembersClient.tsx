@@ -41,6 +41,8 @@ export type MemberWithPaymentStatus = AdminMember & {
   paymentStatus: 'Al día' | 'Vencido' | 'Inactivo por Deuda' | 'Sin Pagos' | 'N/A';
 };
 
+const PAYMENT_STATUS_OPTIONS: MemberWithPaymentStatus['paymentStatus'][] = ['Al día', 'Vencido', 'Inactivo por Deuda', 'Sin Pagos', 'N/A'];
+
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
   const { hierarchyLevels, isLoading: isLoadingHierarchies, getHierarchyLevelById } = useHierarchyLevels();
@@ -55,6 +57,7 @@ export function MembersClient() {
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | AdminMember['status']>("all");
+  const [filterPaymentStatus, setFilterPaymentStatus] = useState<"all" | MemberWithPaymentStatus['paymentStatus']>("all");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [promptForPayment, setPromptForPayment] = useState<{ id: string; name: string } | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -159,24 +162,28 @@ export function MembersClient() {
     let filtered = membersWithPaymentStatus;
 
     if (filterStatus !== "all") {
-        filtered = filtered.filter(member => member.status === filterStatus);
+      filtered = filtered.filter(member => member.status === filterStatus);
+    }
+    
+    if (filterPaymentStatus !== "all") {
+      filtered = filtered.filter(member => member.paymentStatus === filterPaymentStatus);
     }
 
     if (searchTerm.trim()) {
-        const lowercasedFilter = searchTerm.toLowerCase();
-        filtered = filtered.filter(member =>
-            member.name.toLowerCase().includes(lowercasedFilter) ||
-            (member.email && member.email.toLowerCase().includes(lowercasedFilter)) ||
-            (member.dni && member.dni.includes(lowercasedFilter))
-        );
+      const lowercasedFilter = searchTerm.toLowerCase();
+      filtered = filtered.filter(member =>
+          member.name.toLowerCase().includes(lowercasedFilter) ||
+          (member.email && member.email.toLowerCase().includes(lowercasedFilter)) ||
+          (member.dni && member.dni.includes(lowercasedFilter))
+      );
     }
     
     return filtered;
-  }, [membersWithPaymentStatus, searchTerm, filterStatus]);
+  }, [membersWithPaymentStatus, searchTerm, filterStatus, filterPaymentStatus]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, filterStatus]);
+  }, [searchTerm, filterStatus, filterPaymentStatus]);
 
   const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
 
@@ -351,6 +358,17 @@ export function MembersClient() {
               <SelectItem value="Activo">Activos</SelectItem>
               <SelectItem value="Inactivo">Inactivos</SelectItem>
               <SelectItem value="Suspendido">Suspendidos</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterPaymentStatus} onValueChange={(value) => setFilterPaymentStatus(value as "all" | MemberWithPaymentStatus['paymentStatus'])}>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
+              <SelectValue placeholder="Filtrar por estado de pago" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Estados de Pago</SelectItem>
+              {PAYMENT_STATUS_OPTIONS.map(status => (
+                <SelectItem key={status} value={status}>{status}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
