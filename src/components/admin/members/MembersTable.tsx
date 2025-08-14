@@ -6,13 +6,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle, Link2 } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle, Link2, AlertCircle, Clock } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
+import type { MemberWithPaymentStatus } from './MembersClient';
 
 interface MembersTableProps {
-  members: AdminMember[];
+  members: MemberWithPaymentStatus[];
   availablePlans: SubscriptionPlan[];
   availableHierarchies: HierarchyLevel[];
   onEdit: (member: AdminMember) => void;
@@ -97,6 +98,22 @@ export function MembersTable({
       </Badge>
     );
   };
+  
+  const getPaymentStatusBadge = (status: MemberWithPaymentStatus['paymentStatus']) => {
+    switch (status) {
+      case 'Al día':
+        return <Badge variant="default" className="text-xs bg-green-500/80 text-white hover:bg-green-500/70"><ShieldCheck className="mr-1 h-3 w-3" />Al día</Badge>;
+      case 'Vencido':
+        return <Badge variant="destructive" className="text-xs bg-yellow-500/80 text-black hover:bg-yellow-500/70"><Clock className="mr-1 h-3 w-3" />Vencido</Badge>;
+      case 'Inactivo por Deuda':
+        return <Badge variant="destructive" className="text-xs"><AlertCircle className="mr-1 h-3 w-3" />Inactivo por Deuda</Badge>;
+      case 'Sin Pagos':
+        return <Badge variant="outline" className="text-xs">Sin Pagos</Badge>;
+      case 'N/A':
+      default:
+        return <Badge variant="secondary" className="text-xs">N/A</Badge>;
+    }
+  };
 
   const getRelationshipInfo = (member: AdminMember) => {
     if (member.primaryMemberId) {
@@ -143,8 +160,8 @@ export function MembersTable({
           <TableRow>
             <TableHead>Miembro</TableHead>
             <TableHead className="hidden md:table-cell">Plan Actual</TableHead>
-            <TableHead className="hidden sm:table-cell">Estado</TableHead>
-            <TableHead className="hidden lg:table-cell">Fecha de Ingreso</TableHead>
+            <TableHead className="hidden sm:table-cell">Estado Miembro</TableHead>
+            <TableHead className="hidden lg:table-cell">Estado de Pago</TableHead>
             <TableHead className="hidden xl:table-cell">Relación Familiar</TableHead>
             <TableHead className="text-right">Acciones</TableHead>
           </TableRow>
@@ -167,18 +184,16 @@ export function MembersTable({
                   <div className="sm:hidden mt-2">
                     {getStatusBadge(member.status)}
                   </div>
+                   <div className="lg:hidden mt-1">
+                    {getPaymentStatusBadge(member.paymentStatus)}
+                  </div>
                   <div className="md:hidden mt-1">
                     {getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}
                   </div>
                 </TableCell>
                 <TableCell className="hidden md:table-cell">{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
                 <TableCell className="hidden sm:table-cell">{getStatusBadge(member.status)}</TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  <div className="flex items-center text-xs">
-                      <CalendarDays className="mr-1 h-3 w-3 text-muted-foreground"/>
-                      {formatDate(member.joinDate)}
-                  </div>
-                </TableCell>
+                <TableCell className="hidden lg:table-cell">{getPaymentStatusBadge(member.paymentStatus)}</TableCell>
                 <TableCell className="hidden xl:table-cell">{getRelationshipInfo(member)}</TableCell>
                 <TableCell className="text-right">
                   <DropdownMenu>

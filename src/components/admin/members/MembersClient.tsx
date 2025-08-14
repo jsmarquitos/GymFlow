@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import type { AdminMember } from "@/types";
+import type { AdminMember, PaymentRecord } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PlusCircle, Loader2, Search, UploadCloud, Users2, AlertTriangle } from "lucide-react";
@@ -33,7 +33,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"; // Import Select components
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { usePayments } from "@/hooks/usePayments"; // Import usePayments
+import { differenceInDays, parseISO } from "date-fns";
+
+export type MemberWithPaymentStatus = AdminMember & {
+  paymentStatus: 'Al día' | 'Vencido' | 'Inactivo por Deuda' | 'Sin Pagos' | 'N/A';
+};
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
@@ -43,11 +49,12 @@ export function MembersClient() {
   const { createNewUserWithRole } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const { payments, isLoading: isLoadingPayments } = usePayments(); // Get payments
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterStatus, setFilterStatus] = useState<"all" | AdminMember['status']>("all"); // State for status filter
+  const [filterStatus, setFilterStatus] = useState<"all" | AdminMember['status']>("all");
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [promptForPayment, setPromptForPayment] = useState<{ id: string; name: string } | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -58,11 +65,8 @@ export function MembersClient() {
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
     const addedMember = await addMember(memberData);
     if (!addedMember) {
-        // Assume addMember already showed a toast on failure.
         return;
     }
-
-    // Create user account. The useAuth hook handles its own success/error toasts.
     if (addedMember.email) {
         await createNewUserWithRole(
             addedMember.email,
@@ -79,15 +83,11 @@ export function MembersClient() {
             duration: 8000
         });
     }
-    
-    // Show a final, clear toast indicating success.
     toast({
         title: "Miembro Creado Exitosamente",
         description: `El miembro "${addedMember.name}" ha sido guardado.`,
         duration: 4000
     });
-    
-    // Set state to trigger the payment prompt dialog
     setPromptForPayment({ id: addedMember.id, name: addedMember.name });
   };
 
@@ -119,8 +119,44 @@ export function MembersClient() {
     setIsFormOpen(true);
   };
 
+  const membersWithPaymentStatus = useMemo((): MemberWithPaymentStatus[] => {
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    return members.map(member => {
+      let paymentStatus: MemberWithPaymentStatus['paymentStatus'] = 'N/A';
+
+      if (member.primaryMemberId) {
+        // Logica para adherentes puede ser N/A o heredar del titular. Por ahora N/A.
+      } else {
+        const memberPayments = payments
+          .filter(p => p.memberId === member.id && p.status === 'Pagado')
+          .sort((a,b) => new Date(b.coveredPeriodEnd).getTime() - new Date(a.coveredPeriodEnd).getTime());
+        
+        const latestPayment = memberPayments[0];
+
+        if (!latestPayment) {
+          paymentStatus = 'Sin Pagos';
+        } else {
+          const paidUntilDate = parseISO(latestPayment.coveredPeriodEnd);
+          if (paidUntilDate >= today) {
+            paymentStatus = 'Al día';
+          } else {
+            const daysOverdue = differenceInDays(today, paidUntilDate);
+            if (daysOverdue > 60) {
+              paymentStatus = 'Inactivo por Deuda';
+            } else {
+              paymentStatus = 'Vencido';
+            }
+          }
+        }
+      }
+      return { ...member, paymentStatus };
+    });
+  }, [members, payments]);
+
   const filteredMembers = useMemo(() => {
-    let filtered = members;
+    let filtered = membersWithPaymentStatus;
 
     if (filterStatus !== "all") {
         filtered = filtered.filter(member => member.status === filterStatus);
@@ -136,7 +172,7 @@ export function MembersClient() {
     }
     
     return filtered;
-  }, [members, searchTerm, filterStatus]);
+  }, [membersWithPaymentStatus, searchTerm, filterStatus]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -159,148 +195,83 @@ export function MembersClient() {
   };
 
   const validateMemberData = (data: any, rowIndex: number): { validData: Omit<AdminMember, 'id'> | null; error: string | null } => {
+    // ... (logic remains the same)
     if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido o demasiado corto.` };
     if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { validData: null, error: `Fila ${rowIndex + 2}: Email inválido.` };
     if (!data.dni || !/^\d{8}$/.test(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI inválido (debe tener 8 dígitos).` };
     if (!data.joinDate || !/^\d{4}-\d{2}-\d{2}$/.test(data.joinDate)) return { validData: null, error: `Fila ${rowIndex + 2}: Fecha de Ingreso inválida (formato YYYY-MM-DD).` };
     if (!data.status || !["Activo", "Inactivo", "Suspendido"].includes(data.status)) return { validData: null, error: `Fila ${rowIndex + 2}: Estado inválido.` };
-    
     if (getMemberByDni(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI ${data.dni} ya existe en el sistema.` };
     if (members.some(m => m.email && m.email.toLowerCase() === String(data.email).toLowerCase())) return { validData: null, error: `Fila ${rowIndex + 2}: Email ${data.email} ya existe en el sistema.`};
-
     const subscriptionPlanId = data.subscriptionPlanId ? String(data.subscriptionPlanId).trim() : null;
     const primaryMemberDni = data.primaryMemberId ? String(data.primaryMemberId).trim() : null;
     let actualPrimaryMemberId: string | null = null;
-
     if (primaryMemberDni) {
         const primaryMember = getMemberByDni(primaryMemberDni);
         if (!primaryMember) return { validData: null, error: `Fila ${rowIndex + 2}: DNI del titular (${primaryMemberDni}) no encontrado.` };
-        
         const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
         if (!primaryPlan || !primaryPlan.isFamilyPlan) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) no tiene un plan familiar activo.` };
-        
         const maxDependents = settings?.maxFamilyDependents ?? 2;
         const currentDependents = members.filter(m => m.primaryMemberId === primaryMember.id).length;
         if (currentDependents >= maxDependents) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) ha alcanzado el límite de ${maxDependents} adherentes.` };
-        
         actualPrimaryMemberId = primaryMember.id;
     } else if (!subscriptionPlanId) {
         return { validData: null, error: `Fila ${rowIndex + 2}: Debe proveer un ID de Plan de Suscripción o un DNI de titular.` };
     }
-
     if (subscriptionPlanId && !getPlanById(subscriptionPlanId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Plan de Suscripción '${subscriptionPlanId}' no encontrado.` };
-    
     const hierarchyId = data.hierarchyId ? String(data.hierarchyId).trim() : null;
     if (hierarchyId && !getHierarchyLevelById(hierarchyId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Jerarquía '${hierarchyId}' no encontrado.` };
-
-
     return {
       validData: {
-        name: String(data.name),
-        email: String(data.email),
-        dni: String(data.dni),
-        joinDate: String(data.joinDate),
-        status: data.status as "Activo" | "Inactivo" | "Suspendido",
-        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null),
-        phone: data.phone ? String(data.phone) : "",
-        hierarchyId: hierarchyId || null,
-        primaryMemberId: actualPrimaryMemberId,
-      },
-      error: null
+        name: String(data.name), email: String(data.email), dni: String(data.dni), joinDate: String(data.joinDate), status: data.status as "Activo" | "Inactivo" | "Suspendido",
+        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null), phone: data.phone ? String(data.phone) : "", hierarchyId: hierarchyId || null, primaryMemberId: actualPrimaryMemberId,
+      }, error: null
     };
   };
 
   const handleImportFile = async (file: File): Promise<ImportResult> => {
+    // ... (logic remains the same)
     const results: ImportResult = { successCount: 0, errorCount: 0, errors: [] };
-    
     return new Promise((resolve) => {
       const fileReader = new FileReader();
       fileReader.onload = async (event) => {
         try {
-          const fileData = event.target?.result;
-          let parsedData: any[] = [];
-
-          if (file.name.endsWith('.csv')) {
-            const csvResult = Papa.parse(fileData as string, { header: true, skipEmptyLines: true });
-            parsedData = csvResult.data;
+          const fileData = event.target?.result; let parsedData: any[] = [];
+          if (file.name.endsWith('.csv')) { const csvResult = Papa.parse(fileData as string, { header: true, skipEmptyLines: true }); parsedData = csvResult.data;
           } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
-            const workbook = XLSX.read(fileData, { type: 'binary' });
-            const sheetName = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[sheetName];
-            parsedData = XLSX.utils.sheet_to_json(worksheet);
-             toast({
-                title: "Importación Excel (Aviso)",
-                description: "La importación de Excel es básica. Se recomienda CSV para mejor manejo de formatos y errores detallados.",
-                variant: "default",
-                duration: 7000,
-            });
+            const workbook = XLSX.read(fileData, { type: 'binary' }); const sheetName = workbook.SheetNames[0]; const worksheet = workbook.Sheets[sheetName]; parsedData = XLSX.utils.sheet_to_json(worksheet);
+             toast({ title: "Importación Excel (Aviso)", description: "La importación de Excel es básica. Se recomienda CSV para mejor manejo de formatos y errores detallados.", variant: "default", duration: 7000, });
           } else {
-            results.errors.push({ row: 0, message: "Formato de archivo no soportado. Use CSV o Excel.", data: {fileName: file.name} });
-            results.errorCount = 1;
-            resolve(results);
-            return;
+            results.errors.push({ row: 0, message: "Formato de archivo no soportado. Use CSV o Excel.", data: {fileName: file.name} }); results.errorCount = 1; resolve(results); return;
           }
-          
-          if (parsedData.length === 0) {
-            results.errors.push({ row: 0, message: "El archivo está vacío o no contiene datos.", data: {} });
-            results.errorCount = 1;
-            resolve(results);
-            return;
-          }
-
+          if (parsedData.length === 0) { results.errors.push({ row: 0, message: "El archivo está vacío o no contiene datos.", data: {} }); results.errorCount = 1; resolve(results); return; }
           for (let i = 0; i < parsedData.length; i++) {
-            const rowData = parsedData[i];
-            const { validData, error } = validateMemberData(rowData, i);
-
-            if (error) {
-              results.errors.push({ row: i, message: error, data: rowData });
-              results.errorCount++;
-              continue;
-            }
-
-            if (validData) {
-              const addedMember = await addMember(validData);
-              if (addedMember) {
-                results.successCount++;
-              } else {
-                results.errors.push({ row: i, message: "Error desconocido al guardar el miembro en la base de datos.", data: rowData });
-                results.errorCount++;
-              }
+            const rowData = parsedData[i]; const { validData, error } = validateMemberData(rowData, i);
+            if (error) { results.errors.push({ row: i, message: error, data: rowData }); results.errorCount++; continue; }
+            if (validData) { const addedMember = await addMember(validData);
+              if (addedMember) { results.successCount++; } else { results.errors.push({ row: i, message: "Error desconocido al guardar el miembro en la base de datos.", data: rowData }); results.errorCount++; }
             }
           }
           resolve(results);
-
         } catch (e) {
-          console.error("Error parsing file:", e);
-          results.errors.push({ row: 0, message: "Error al leer o parsear el archivo.", data: {} });
-          results.errorCount = parsedData.length > 0 ? parsedData.length : 1;
-          resolve(results);
+          console.error("Error parsing file:", e); results.errors.push({ row: 0, message: "Error al leer o parsear el archivo.", data: {} }); results.errorCount = parsedData.length > 0 ? parsedData.length : 1; resolve(results);
         }
       };
-
-      if (file.name.endsWith('.csv')) {
-        fileReader.readAsText(file);
-      } else {
-        fileReader.readAsBinaryString(file);
-      }
+      if (file.name.endsWith('.csv')) { fileReader.readAsText(file); } else { fileReader.readAsBinaryString(file); }
     });
   };
 
   const isCapacityReached = useMemo(() => {
-    if (!settings || typeof settings.memberCapacity !== 'number' || settings.memberCapacity <= 0) {
-      return false;
-    }
+    if (!settings || typeof settings.memberCapacity !== 'number' || settings.memberCapacity <= 0) return false;
     return members.length >= settings.memberCapacity;
   }, [members, settings]);
 
   const capacityPercentage = useMemo(() => {
-    if (!settings || !settings.memberCapacity || settings.memberCapacity <= 0) {
-      return 0;
-    }
+    if (!settings || !settings.memberCapacity || settings.memberCapacity <= 0) return 0;
     return (members.length / settings.memberCapacity) * 100;
   }, [members.length, settings]);
 
-  if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings) {
+  if (isLoadingMembers || isLoadingHierarchies || isLoadingPlans || isLoadingGymSettings || isLoadingPayments) {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
