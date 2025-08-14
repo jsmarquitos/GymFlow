@@ -6,7 +6,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
-import { Users, Receipt, Fingerprint, Landmark, Settings, LifeBuoy } from 'lucide-react';
+import { Users, Receipt, Fingerprint, Landmark, Settings, LifeBuoy, ShieldQuestion } from 'lucide-react';
 
 export default function AdminHelpPage() {
   return (
@@ -40,6 +40,21 @@ export default function AdminHelpPage() {
                   <li><strong>Editar:</strong> Haz clic en el menú de acciones (tres puntos) de un miembro y selecciona "Editar".</li>
                   <li><strong>Importar:</strong> Puedes añadir miembros masivamente usando un archivo CSV o Excel. Descarga la plantilla para ver el formato requerido.</li>
                   <li><strong>Jerarquías:</strong> Puedes ver un desglose de miembros por jerarquía haciendo clic en la tarjeta con el número total de miembros.</li>
+                </ul>
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="item-6">
+              <AccordionTrigger>
+                <div className="flex items-center gap-2">
+                  <ShieldQuestion className="h-5 w-5 text-primary"/> ¿Qué diferencia hay entre los estados "Activo", "Inactivo" y "Suspendido"?
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="pt-2 pl-2 text-sm text-muted-foreground">
+                <p className="mb-2">Los estados son clave para controlar el acceso y la gestión de los miembros.</p>
+                <ul className="list-disc space-y-2 pl-5">
+                  <li><strong>Activo:</strong> Es el estado normal. Un miembro `Activo` puede ingresar al gimnasio si su pago está al día. El sistema verifica la vigencia de su cuota en cada check-in.</li>
+                  <li><strong>Inactivo:</strong> Se usa para miembros que han dejado el gimnasio o con una deuda muy antigua. El sistema les negará el acceso siempre. Se considera `Inactivo` a un miembro si se le asigna este estado manualmente o si su pago lleva más de 60 días vencido.</li>
+                  <li><strong>Suspendido:</strong> Es un bloqueo temporal y manual. Se utiliza por razones disciplinarias u otras situaciones que requieran impedir el acceso de forma inmediata. Un miembro `Suspendido` no podrá ingresar, incluso si su pago está al día.</li>
                 </ul>
               </AccordionContent>
             </AccordionItem>
