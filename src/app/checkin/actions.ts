@@ -6,7 +6,7 @@ import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, Adm
 import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME, BONIFICADO_PLAN_ID, BONIFICADO_PLAN_NAME } from '@/lib/constants';
-import { getDay, parseISO } from 'date-fns';
+import { getDay, parseISO, differenceInDays } from 'date-fns';
 
 const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
@@ -80,7 +80,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
-  // 3. --- Bonificado Plan Logic (Second Highest Priority) ---
+  // 3. --- Bonificado Plan Logic (High Priority) ---
   if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
     const todayDay = getDay(new Date()); // 0: Sunday, 1: Monday, ..., 6: Saturday
     const allowedDays = [1, 3, 5]; // Monday, Wednesday, Friday
@@ -169,6 +169,7 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const paidUntilDate = latestPayment ? new Date(latestPayment.coveredPeriodEnd + 'T00:00:00') : null;
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
+  // 5a. --- Check for paid and active members ---
   if (member.status === 'Activo' && paidUntilDate && paidUntilDate >= today) {
     let successMessage = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Te deseamos un hermoso día.` : `¡Bienvenido/a de nuevo, ${firstName}!`;
     if(member.subscriptionPlanId === BONIFICADO_PLAN_ID) successMessage = `¡Acceso Bonificado Concedido, ${firstName}!`;
@@ -179,7 +180,16 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
     return result;
   }
   
-  // --- Unpaid/Expired Payment Warning Logic ---
+  // 5b. --- Check for automatic inactivity (more than 60 days overdue) ---
+  if (paidUntilDate && differenceInDays(today, paidUntilDate) > 60) {
+      const message = "Cuenta inactiva por falta de pago. Por favor, regulariza tu situación en recepción.";
+      const result = { name: member.name, status: 'Inactivo', planName: memberPlanName, paidUntil: formatDate(latestPayment!.coveredPeriodEnd), message, messageType: "error" as const, isBirthday };
+      await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: dni, statusShown: result.messageType, messageShown: result.message });
+      await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
+      return result;
+  }
+  
+  // 5c. --- Unpaid/Expired Payment Warning Logic ---
   const paidUntil = latestPayment ? formatDate(latestPayment.coveredPeriodEnd) : undefined;
   const warningReason = paidUntilDate ? `Tu último pago expiró el ${paidUntil}.` : `No encontramos un pago activo para tu plan.`;
   const message = `${warningReason} Por favor, regulariza tu situación en recepción.`;
@@ -191,8 +201,3 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 
   return result;
 }
-    
-
-
-    
-

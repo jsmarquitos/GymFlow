@@ -33,6 +33,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"; // Import Select components
 
 export function MembersClient() {
   const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
@@ -46,6 +47,7 @@ export function MembersClient() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<AdminMember | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | AdminMember['status']>("all"); // State for status filter
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [promptForPayment, setPromptForPayment] = useState<{ id: string; name: string } | null>(null);
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
@@ -118,20 +120,27 @@ export function MembersClient() {
   };
 
   const filteredMembers = useMemo(() => {
-    if (!searchTerm.trim()) {
-      return members;
+    let filtered = members;
+
+    if (filterStatus !== "all") {
+        filtered = filtered.filter(member => member.status === filterStatus);
     }
-    const lowercasedFilter = searchTerm.toLowerCase();
-    return members.filter(member =>
-      member.name.toLowerCase().includes(lowercasedFilter) ||
-      (member.email && member.email.toLowerCase().includes(lowercasedFilter)) ||
-      (member.dni && member.dni.includes(lowercasedFilter))
-    );
-  }, [members, searchTerm]);
+
+    if (searchTerm.trim()) {
+        const lowercasedFilter = searchTerm.toLowerCase();
+        filtered = filtered.filter(member =>
+            member.name.toLowerCase().includes(lowercasedFilter) ||
+            (member.email && member.email.toLowerCase().includes(lowercasedFilter)) ||
+            (member.dni && member.dni.includes(lowercasedFilter))
+        );
+    }
+    
+    return filtered;
+  }, [members, searchTerm, filterStatus]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm]);
+  }, [searchTerm, filterStatus]);
 
   const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
 
@@ -351,20 +360,34 @@ export function MembersClient() {
       )}
 
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="relative w-full sm:flex-grow md:flex-grow-0 md:w-auto sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Buscar miembro..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 w-full"
-          />
+        <div className="flex flex-col sm:flex-row gap-4 w-full flex-grow">
+          <div className="relative flex-grow sm:flex-grow-0 sm:w-auto">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Buscar miembro..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 w-full"
+            />
+          </div>
+          <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as "all" | AdminMember['status'])}>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
+              <SelectValue placeholder="Filtrar por estado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los Estados</SelectItem>
+              <SelectItem value="Activo">Activos</SelectItem>
+              <SelectItem value="Inactivo">Inactivos</SelectItem>
+              <SelectItem value="Suspendido">Suspendidos</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
+
         <div className="flex gap-2 w-full sm:w-auto">
           <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto" disabled={isCapacityReached}>
             <UploadCloud className="mr-2 h-4 w-4" />
-            Importar Miembros
+            Importar
           </Button>
           <TooltipProvider>
             <Tooltip>
@@ -372,7 +395,7 @@ export function MembersClient() {
                 <div className="w-full sm:w-auto">
                   <Button onClick={openFormForAdd} className="w-full" disabled={isCapacityReached}>
                     <PlusCircle className="mr-2 h-4 w-4" />
-                    Añadir Miembro
+                    Añadir
                   </Button>
                 </div>
               </TooltipTrigger>
