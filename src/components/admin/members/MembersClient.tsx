@@ -39,6 +39,7 @@ import { differenceInDays, parseISO } from "date-fns";
 
 export type MemberWithPaymentStatus = AdminMember & {
   paymentStatus: 'Al día' | 'Vencido' | 'Inactivo por Deuda' | 'Sin Pagos' | 'N/A';
+  lastPaymentDate?: string;
 };
 
 const PAYMENT_STATUS_OPTIONS: MemberWithPaymentStatus['paymentStatus'][] = ['Al día', 'Vencido', 'Inactivo por Deuda', 'Sin Pagos', 'N/A'];
@@ -128,6 +129,7 @@ export function MembersClient() {
 
     return members.map(member => {
       let paymentStatus: MemberWithPaymentStatus['paymentStatus'] = 'N/A';
+      let lastPaymentDate: string | undefined = undefined;
 
       if (member.primaryMemberId) {
         // Logica para adherentes puede ser N/A o heredar del titular. Por ahora N/A.
@@ -141,6 +143,7 @@ export function MembersClient() {
         if (!latestPayment) {
           paymentStatus = 'Sin Pagos';
         } else {
+          lastPaymentDate = latestPayment.paymentDate;
           const paidUntilDate = parseISO(latestPayment.coveredPeriodEnd);
           if (paidUntilDate >= today) {
             paymentStatus = 'Al día';
@@ -154,7 +157,7 @@ export function MembersClient() {
           }
         }
       }
-      return { ...member, paymentStatus };
+      return { ...member, paymentStatus, lastPaymentDate };
     });
   }, [members, payments]);
 
