@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { CheckinLogEntry } from "@/types";
@@ -10,9 +11,10 @@ import { Loader2, UserCircle, MessageSquare, CalendarClock, Fingerprint, AlertCi
 interface AttendanceLogTableProps {
   logs: CheckinLogEntry[];
   isLoading: boolean;
+  fetchLimit: number;
 }
 
-export function AttendanceLogTable({ logs, isLoading }: AttendanceLogTableProps) {
+export function AttendanceLogTable({ logs, isLoading, fetchLimit }: AttendanceLogTableProps) {
 
   const formatTimestamp = (isoString: string) => {
     try {
@@ -67,17 +69,17 @@ export function AttendanceLogTable({ logs, isLoading }: AttendanceLogTableProps)
   if (logs.length === 0) {
     return (
       <div className="text-center py-10 border rounded-md">
-        <p className="text-xl text-muted-foreground">No hay registros de asistencia.</p>
-        <p className="text-sm text-muted-foreground">Los eventos de check-in aparecerán aquí cuando se registren.</p>
+        <p className="text-xl text-muted-foreground">No hay registros que coincidan con los filtros.</p>
+        <p className="text-sm text-muted-foreground">Prueba a cambiar los filtros o el rango de fechas. Se muestran los últimos {fetchLimit} registros totales.</p>
       </div>
     );
   }
 
   return (
-    <ScrollArea className="h-[calc(100vh-300px)]">
+    <ScrollArea className="h-[calc(100vh-350px)]">
       <div className="rounded-md border shadow-sm">
         <Table>
-          <TableCaption>Mostrando los últimos {logs.length} registros de asistencia.</TableCaption>
+          <TableCaption>Mostrando {logs.length} registros (de los últimos {fetchLimit} totales).</TableCaption>
           <TableHeader>
             <TableRow>
               <TableHead className="w-[180px]">

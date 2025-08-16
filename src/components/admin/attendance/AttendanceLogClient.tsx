@@ -6,7 +6,7 @@ import type { CheckinLogEntry } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Trash2, Loader2 } from "lucide-react";
+import { Search, Trash2, Loader2, CalendarIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch } from 'firebase/firestore';
@@ -20,9 +20,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format, parseISO, isValid } from "date-fns";
+import { es } from "date-fns/locale";
+
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
-const LOGS_FETCH_LIMIT = 100; 
+const LOGS_FETCH_LIMIT = 500; // Increased limit for better date filtering
 
 export function AttendanceLogClient() {
   const [logs, setLogs] = useState<CheckinLogEntry[]>([]);
@@ -30,6 +36,8 @@ export function AttendanceLogClient() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [filterDateStart, setFilterDateStart] = useState<Date | undefined>();
+  const [filterDateEnd, setFilterDateEnd] = useState<Date | undefined>();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -120,42 +128,79 @@ export function AttendanceLogClient() {
   };
 
   const filteredLogs = useMemo(() => {
-    if (!searchTerm.trim()) {
-      return logs;
-    }
-    const lowercasedFilter = searchTerm.toLowerCase();
-    return logs.filter(log =>
-      (log.memberName && log.memberName.toLowerCase().includes(lowercasedFilter)) ||
-      log.dniSearched.toLowerCase().includes(lowercasedFilter) ||
-      log.messageShown.toLowerCase().includes(lowercasedFilter)
-    );
-  }, [logs, searchTerm]);
+    return logs.filter(log => {
+      const searchTermMatch = !searchTerm.trim() ||
+        (log.memberName && log.memberName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        log.dniSearched.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        log.messageShown.toLowerCase().includes(searchTerm.toLowerCase());
+
+      let dateMatch = true;
+      try {
+        const logDate = parseISO(log.timestamp);
+        if (!isValid(logDate)) {
+          dateMatch = false; // Exclude logs with invalid timestamps
+        } else {
+            if (filterDateStart) {
+              const start = new Date(filterDateStart.getFullYear(), filterDateStart.getMonth(), filterDateStart.getDate(), 0, 0, 0);
+              if (logDate < start) dateMatch = false;
+            }
+            if (filterDateEnd && dateMatch) {
+              const end = new Date(filterDateEnd.getFullYear(), filterDateEnd.getMonth(), filterDateEnd.getDate(), 23, 59, 59);
+              if (logDate > end) dateMatch = false;
+            }
+        }
+      } catch (e) {
+          dateMatch = false; // Error parsing date, exclude
+      }
+
+      return searchTermMatch && dateMatch;
+    });
+  }, [logs, searchTerm, filterDateStart, filterDateEnd]);
 
   return (
     <>
       <div className="space-y-8">
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-            <div className="relative w-full sm:flex-grow">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Buscar por miembro, DNI o mensaje..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 w-full"
-              />
+          <div className="flex flex-col xl:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
+            <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto flex-grow flex-wrap items-center">
+              <div className="relative flex-grow sm:flex-grow-0 sm:w-auto">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="Buscar por miembro, DNI..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 w-full sm:min-w-[250px]"
+                />
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateStart && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Fecha Desde</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
+              </Popover>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateEnd && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Fecha Hasta</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
+              </Popover>
             </div>
             <Button
               variant="destructive"
               onClick={() => setIsDeleteDialogOpen(true)}
               disabled={isLoading || logs.length === 0}
+              className="w-full xl:w-auto mt-4 xl:mt-0"
             >
               <Trash2 className="mr-2 h-4 w-4" />
               Eliminar Todos los Registros
             </Button>
           </div>
-          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} />
+          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} fetchLimit={LOGS_FETCH_LIMIT} />
         </div>
       </div>
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
