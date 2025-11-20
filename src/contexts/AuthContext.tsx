@@ -14,6 +14,7 @@ import {
 import { doc, getDoc, setDoc, collection, query, where, getDocs, limit, addDoc } from 'firebase/firestore';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth as getTempAuth, createUserWithEmailAndPassword } from 'firebase/auth';
+import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'; // Import the listener
 
 const USERS_COLLECTION = 'users';
 
@@ -212,6 +213,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={{ user, login, logout, isLoading, createNewUserWithRole }}>
       {children}
+      <FirebaseErrorListener />
     </AuthContext.Provider>
   );
 }
+
+    

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import type { CheckinLogEntry } from "@/types";
+import type { CheckinLogEntry, SecurityRuleContext } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,8 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
+import { FirestorePermissionError } from "@/firebase/errors";
+import { errorEmitter } from "@/firebase/error-emitter";
 
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
@@ -62,15 +64,18 @@ export function AttendanceLogClient() {
         setLogs(fetchedLogs);
         setIsLoading(false);
       },
-      (error) => {
+      async (error) => {
         console.error("Error obteniendo registros de check-in en tiempo real desde Firestore", error);
+        
+        const permissionError = new FirestorePermissionError({
+          path: logsCollectionRef.path,
+          operation: 'list',
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
+
         setLogs([]);
         setIsLoading(false);
-        toast({
-          title: "Error al Cargar Registros",
-          description: "No se pudieron cargar los registros de asistencia en tiempo real.",
-          variant: "destructive",
-        });
+        // Toast is now handled by the listener
       }
     );
 
@@ -97,31 +102,34 @@ export function AttendanceLogClient() {
             return;
         }
 
-        const batchArray = [];
-        let currentBatch = writeBatch(db);
-        let currentBatchSize = 0;
-
+        const batch = writeBatch(db);
         querySnapshot.docs.forEach((doc) => {
-            currentBatch.delete(doc.ref);
-            currentBatchSize++;
-            if (currentBatchSize === 500) {
-                batchArray.push(currentBatch);
-                currentBatch = writeBatch(db);
-                currentBatchSize = 0;
-            }
+            batch.delete(doc.ref);
         });
 
-        if (currentBatchSize > 0) {
-            batchArray.push(currentBatch);
-        }
-
-        await Promise.all(batchArray.map(batch => batch.commit()));
+        // Use .catch() for permission error handling
+        batch.commit().catch(async (serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: logsCollectionRef.path,
+                operation: 'delete', // This is a batch delete on a collection
+            } satisfies SecurityRuleContext);
+            errorEmitter.emit('permission-error', permissionError);
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+        }).then(() => {
+            if (!isDeleting) return; // If error was caught, don't toast success
+            toast({ title: "Éxito", description: `Se han eliminado ${querySnapshot.size} registros de asistencia.` });
+            setIsDeleting(false);
+            setIsDeleteDialogOpen(false);
+        });
         
-        toast({ title: "Éxito", description: `Se han eliminado ${querySnapshot.size} registros de asistencia.` });
-    } catch (error) {
-        console.error("Error eliminando registros de check-in:", error);
-        toast({ title: "Error", description: "No se pudieron eliminar los registros.", variant: "destructive" });
-    } finally {
+    } catch (error) { // Catch errors from getDocs
+        console.error("Error obteniendo documentos para eliminar:", error);
+        const permissionError = new FirestorePermissionError({
+            path: CHECKIN_LOGS_COLLECTION,
+            operation: 'list', // getDocs is a 'list' operation
+        } satisfies SecurityRuleContext);
+        errorEmitter.emit('permission-error', permissionError);
         setIsDeleting(false);
         setIsDeleteDialogOpen(false);
     }
@@ -228,3 +236,5 @@ export function AttendanceLogClient() {
     </>
   );
 }
+
+    

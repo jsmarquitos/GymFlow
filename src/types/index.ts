@@ -1,3 +1,4 @@
+
 import type { LucideIcon } from 'lucide-react';
 import type { FieldValue } from 'firebase/firestore'; 
 
@@ -55,7 +56,7 @@ export interface AdminMember {
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
-export type PaymentMethod = 'Efectivo' | 'Tarjeta de Crédito' | 'Tarjeta de Débito' | 'Transferencia Bancaria' | 'Otro' | 'Mercado Pago';
+export type PaymentMethod = 'Mercado Pago' | 'Transferencia Bancaria' | 'Efectivo' | 'Tarjeta de Crédito' | 'Tarjeta de Débito' | 'Otro';
 
 export interface PaymentRecord {
   id: string;
@@ -201,3 +202,11 @@ export interface ClassBooking {
   memberName: string; // Member's name
   bookingTime: FieldValue; // Server timestamp of when the booking was made
 }
+
+export type SecurityRuleContext = {
+  path: string;
+  operation: 'get' | 'list' | 'create' | 'update' | 'delete';
+  requestResourceData?: any;
+};
+
+    
