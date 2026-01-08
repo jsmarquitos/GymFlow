@@ -37,6 +37,22 @@
       ]
     },
     {
+      "collectionGroup": "checkinLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "dniSearched", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "checkinLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "memberName", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "classBookings",
       "queryScope": "COLLECTION",
       "fields": [
