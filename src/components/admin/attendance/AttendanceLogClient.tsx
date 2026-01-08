@@ -6,7 +6,7 @@ import type { CheckinLogEntry, SecurityRuleContext } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Trash2, Loader2, CalendarIcon } from "lucide-react";
+import { Search, Trash2, Loader2, CalendarIcon, FileText, FileSpreadsheet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where } from 'firebase/firestore';
@@ -32,6 +32,19 @@ import { errorEmitter } from "@/firebase/error-emitter";
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 const LOGS_FETCH_LIMIT = 500; 
 
+const formatCsvCell = (value: any): string => {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  let strValue = String(value);
+  if (strValue.includes(',') || strValue.includes('\n') || strValue.includes('"')) {
+    strValue = strValue.replace(/"/g, '""');
+    return `"${strValue}"`;
+  }
+  return strValue;
+};
+
+
 export function AttendanceLogClient() {
   const [logs, setLogs] = useState<CheckinLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,6 +53,8 @@ export function AttendanceLogClient() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterDateStart, setFilterDateStart] = useState<Date | undefined>();
   const [filterDateEnd, setFilterDateEnd] = useState<Date | undefined>();
+  const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
+  const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
   const { toast } = useToast();
   
   useEffect(() => {
@@ -58,13 +73,13 @@ export function AttendanceLogClient() {
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
     let logsQuery;
 
-    if (searchTerm.trim() !== "") {
-      // If there is a search term, query all documents. Filtering will be done client-side.
-      // This is less efficient for very large datasets but necessary for partial text search.
-      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"));
+    if (searchTerm.trim() !== "" && searchTerm.trim().match(/^\d{6,8}$/)) {
+      // If search term is a DNI, query specifically for it, ordering by timestamp.
+      logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
     } else {
-      // If no search term, just get the most recent logs.
-      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+      // Otherwise, get the most recent logs (or all if searching by name client-side).
+      // We load all for client-side name search to ensure we can find anyone.
+      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"));
     }
 
 
@@ -136,10 +151,10 @@ export function AttendanceLogClient() {
     let logsToFilter = logs;
     const lowercasedSearchTerm = searchTerm.toLowerCase();
 
-    if (searchTerm.trim()) {
+    // DNI search is handled by Firestore query, but name search is client-side
+    if (searchTerm.trim() && !searchTerm.trim().match(/^\d{6,8}$/)) {
         logsToFilter = logs.filter(log =>
             (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
-            log.dniSearched.toLowerCase().includes(lowercasedSearchTerm) ||
             log.messageShown.toLowerCase().includes(lowercasedSearchTerm)
         );
     }
@@ -167,10 +182,100 @@ export function AttendanceLogClient() {
       return dateMatch;
     });
   }, [logs, searchTerm, filterDateStart, filterDateEnd]);
+  
+  
+  const getLogsForExport = (): CheckinLogEntry[] | null => {
+    if (!exportStartDate || !exportEndDate) {
+      toast({ title: "Rango de Fechas Requerido", description: "Por favor, selecciona una fecha de inicio y fin para exportar.", variant: "destructive" });
+      return null;
+    }
+    if (exportEndDate < exportStartDate) {
+      toast({ title: "Rango de Fechas Inválido", description: "La fecha de fin no puede ser anterior a la fecha de inicio.", variant: "destructive"});
+      return null;
+    }
+
+    const logsToExport = filteredLogs.filter(log => {
+      const logDate = parseISO(log.timestamp);
+      if (!isValid(logDate)) return false;
+      const startOfDay = new Date(exportStartDate.getFullYear(), exportStartDate.getMonth(), exportStartDate.getDate(), 0, 0, 0);
+      const endOfDay = new Date(exportEndDate.getFullYear(), exportEndDate.getMonth(), exportEndDate.getDate(), 23, 59, 59);
+      return logDate >= startOfDay && logDate <= endOfDay;
+    });
+
+    if (logsToExport.length === 0) {
+      toast({ title: "Sin Datos para Exportar", description: "No se encontraron registros de check-in en el rango de fechas seleccionado." });
+      return null;
+    }
+    return logsToExport;
+  };
+
+  const handleExportCSV = () => {
+    const logsToExport = getLogsForExport();
+    if (!logsToExport) return;
+
+    const csvHeader = ["ID Log", "Timestamp", "DNI Buscado", "ID Miembro", "Nombre Miembro", "Estado", "Mensaje"].map(formatCsvCell).join(',') + '\n';
+    const csvRows = logsToExport.map(l => [l.logId, l.timestamp, l.dniSearched, l.memberId || "", l.memberName || "", l.statusShown, l.messageShown].map(formatCsvCell).join(',')).join('\n');
+    const csvString = csvHeader + csvRows;
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      const startDateFormatted = format(exportStartDate!, "yyyy-MM-dd");
+      const endDateFormatted = format(exportEndDate!, "yyyy-MM-dd");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `asistencias_${startDateFormatted}_a_${endDateFormatted}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast({ title: "Exportación CSV Iniciada", description: `Se ha iniciado la descarga de ${logsToExport.length} registros.`});
+    } else {
+       toast({ title: "Error de Exportación CSV", description: "Tu navegador no soporta la descarga directa de archivos.", variant: "destructive"});
+    }
+  };
+
+  const handleExportPDF = () => {
+    const logsToExport = getLogsForExport();
+    if (!logsToExport) return;
+    toast({ title: "Exportación a PDF (Simulación)", description: `La exportación a PDF de ${logsToExport.length} registros está en desarrollo.`, duration: 5000 });
+  };
+
 
   return (
     <>
       <div className="space-y-8">
+        <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
+            <h3 className="text-lg font-medium text-foreground">Exportar Registros de Asistencia</h3>
+            <div className="flex flex-col xl:flex-row gap-4 items-center flex-wrap">
+              <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportStartDate && "text-muted-foreground")}>
+                      <CalendarIcon className="mr-2 h-4 w-4" />{exportStartDate ? format(exportStartDate, "PPP", { locale: es }) : <span>Fecha desde</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportStartDate} onSelect={setExportStartDate} initialFocus /></PopoverContent>
+                </Popover>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportEndDate && "text-muted-foreground")}>
+                      <CalendarIcon className="mr-2 h-4 w-4" />{exportEndDate ? format(exportEndDate, "PPP", { locale: es }) : <span>Fecha hasta</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportEndDate} onSelect={setExportEndDate} disabled={(date) => exportStartDate && date < exportStartDate} initialFocus /></PopoverContent>
+                </Popover>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
+                <Button onClick={handleExportCSV} className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
+                  <FileSpreadsheet className="mr-2 h-4 w-4" /> Exportar a CSV (Excel)
+                </Button>
+                <Button onClick={handleExportPDF} variant="outline" className="w-full sm:w-auto">
+                  <FileText className="mr-2 h-4 w-4" /> Exportar a PDF
+                </Button>
+              </div>
+            </div>
+        </div>
         <div className="space-y-4">
           <div className="flex flex-col xl:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
             <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto flex-grow flex-wrap items-center">
@@ -187,7 +292,7 @@ export function AttendanceLogClient() {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateStart && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Fecha Desde</span>}
+                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Filtrar Desde</span>}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
@@ -195,7 +300,7 @@ export function AttendanceLogClient() {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateEnd && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Fecha Hasta</span>}
+                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Filtrar Hasta</span>}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
@@ -211,7 +316,7 @@ export function AttendanceLogClient() {
               Eliminar Todos los Registros
             </Button>
           </div>
-          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} fetchLimit={LOGS_FETCH_LIMIT} searchTerm={searchTerm} />
+          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} searchTerm={searchTerm} />
         </div>
       </div>
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

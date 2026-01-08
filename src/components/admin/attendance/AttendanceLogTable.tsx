@@ -11,11 +11,10 @@ import { Loader2, UserCircle, MessageSquare, CalendarClock, Fingerprint, AlertCi
 interface AttendanceLogTableProps {
   logs: CheckinLogEntry[];
   isLoading: boolean;
-  fetchLimit: number;
   searchTerm: string;
 }
 
-export function AttendanceLogTable({ logs, isLoading, fetchLimit, searchTerm }: AttendanceLogTableProps) {
+export function AttendanceLogTable({ logs, isLoading, searchTerm }: AttendanceLogTableProps) {
 
   const formatTimestamp = (isoString: string) => {
     try {
@@ -60,7 +59,7 @@ export function AttendanceLogTable({ logs, isLoading, fetchLimit, searchTerm }: 
   const isSearchActive = searchTerm.trim() !== "";
   const captionText = isSearchActive
     ? `Mostrando ${logs.length} resultado(s) para tu búsqueda.`
-    : `Mostrando hasta ${fetchLimit} de los registros más recientes.`;
+    : `Mostrando los registros más recientes.`;
 
 
   if (isLoading) {
@@ -76,7 +75,7 @@ export function AttendanceLogTable({ logs, isLoading, fetchLimit, searchTerm }: 
     return (
       <div className="text-center py-10 border rounded-md">
         <p className="text-xl text-muted-foreground">No hay registros que coincidan con los filtros.</p>
-        <p className="text-sm text-muted-foreground">{ isSearchActive ? "No se encontraron registros para tu búsqueda." : `Prueba a cambiar los filtros o el rango de fechas. Se muestran los últimos ${fetchLimit} registros.`}</p>
+        <p className="text-sm text-muted-foreground">{ isSearchActive ? "No se encontraron registros para tu búsqueda." : `Prueba a cambiar los filtros o el rango de fechas.`}</p>
       </div>
     );
   }
