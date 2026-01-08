@@ -92,7 +92,7 @@ export function AttendanceLogClient() {
         const permissionError = new FirestorePermissionError({
           path: logsCollectionRef.path,
           operation: 'list',
-        } satisfies SecurityRuleContext);
+        });
         errorEmitter.emit('permission-error', permissionError);
 
         setLogs([]);
@@ -136,7 +136,7 @@ export function AttendanceLogClient() {
         const permissionError = new FirestorePermissionError({
             path: CHECKIN_LOGS_COLLECTION,
             operation: 'list', // This is still a list operation to get docs before deleting
-        } satisfies SecurityRuleContext);
+        });
         errorEmitter.emit('permission-error', permissionError);
     } finally {
         setIsDeleting(false);
