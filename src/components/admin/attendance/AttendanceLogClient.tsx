@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import type { CheckinLogEntry, SecurityRuleContext } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Search, Trash2, Loader2, CalendarIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where, or } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,14 +36,47 @@ export function AttendanceLogClient() {
   const [logs, setLogs] = useState<CheckinLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterDateStart, setFilterDateStart] = useState<Date | undefined>();
   const [filterDateEnd, setFilterDateEnd] = useState<Date | undefined>();
   const { toast } = useToast();
 
+  const fetchAllLogsForSearch = useCallback(async (searchString: string) => {
+    if (!db) return;
+    setIsSearching(true);
+    setLogs([]); // Clear previous logs while searching
+
+    try {
+        const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
+        // Firestore doesn't support case-insensitive search natively.
+        // This query will be case-sensitive for memberName. DNI is fine as it's numeric.
+        const q = query(
+            logsCollectionRef,
+            or(
+                where("dniSearched", "==", searchString),
+                where("memberName", "==", searchString)
+            ),
+            orderBy("timestamp", "desc")
+        );
+        const querySnapshot = await getDocs(q);
+        const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
+        setLogs(fetchedLogs);
+    } catch (error) {
+        console.error("Error searching all logs for a member:", error);
+        toast({
+            title: "Error en la Búsqueda",
+            description: "No se pudieron obtener todos los registros para la búsqueda. Revisa los índices de Firestore.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsSearching(false);
+    }
+  }, [toast]);
+  
   useEffect(() => {
-    setIsLoading(true);
+    let unsubscribe = () => {};
     if (!db) {
       toast({
         title: "Error de Configuración",
@@ -54,11 +87,21 @@ export function AttendanceLogClient() {
       setIsLoading(false);
       return;
     }
+    
+    // If there is a search term, the specific search function handles data fetching.
+    if (searchTerm.trim().length > 2) {
+        fetchAllLogsForSearch(searchTerm.trim());
+        return;
+    } else {
+        setLogs([]); // Clear specific search results if search term is cleared
+    }
 
+    // Default listener for latest logs when no specific search is active.
+    setIsLoading(true);
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
     const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
 
-    const unsubscribe = onSnapshot(q, 
+    unsubscribe = onSnapshot(q, 
       (querySnapshot) => {
         const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
         setLogs(fetchedLogs);
@@ -75,13 +118,12 @@ export function AttendanceLogClient() {
 
         setLogs([]);
         setIsLoading(false);
-        // Toast is now handled by the listener
       }
     );
 
-    // Cleanup function to unsubscribe from the listener when the component unmounts
     return () => unsubscribe();
-  }, [toast]);
+  }, [toast, fetchAllLogsForSearch, searchTerm]);
+
 
   const handleDeleteAllLogs = async () => {
     if (!db) {
@@ -107,27 +149,26 @@ export function AttendanceLogClient() {
             batch.delete(doc.ref);
         });
 
-        // Use .catch() for permission error handling
         batch.commit().catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
                 path: logsCollectionRef.path,
-                operation: 'delete', // This is a batch delete on a collection
+                operation: 'delete', 
             } satisfies SecurityRuleContext);
             errorEmitter.emit('permission-error', permissionError);
             setIsDeleting(false);
             setIsDeleteDialogOpen(false);
         }).then(() => {
-            if (!isDeleting) return; // If error was caught, don't toast success
+            if (!isDeleting) return; 
             toast({ title: "Éxito", description: `Se han eliminado ${querySnapshot.size} registros de asistencia.` });
             setIsDeleting(false);
             setIsDeleteDialogOpen(false);
         });
         
-    } catch (error) { // Catch errors from getDocs
+    } catch (error) { 
         console.error("Error obteniendo documentos para eliminar:", error);
         const permissionError = new FirestorePermissionError({
             path: CHECKIN_LOGS_COLLECTION,
-            operation: 'list', // getDocs is a 'list' operation
+            operation: 'list',
         } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
         setIsDeleting(false);
@@ -136,17 +177,25 @@ export function AttendanceLogClient() {
   };
 
   const filteredLogs = useMemo(() => {
-    return logs.filter(log => {
-      const searchTermMatch = !searchTerm.trim() ||
-        (log.memberName && log.memberName.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        log.dniSearched.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        log.messageShown.toLowerCase().includes(searchTerm.toLowerCase());
+    // If a specific search is active, searchTerm is already applied at query time.
+    // We only need to apply date filters client-side.
+    let logsToFilter = logs;
 
+    // Apply client-side search only when not in full history search mode
+    if (!searchTerm.trim()) {
+        logsToFilter = logs.filter(log =>
+            (log.memberName && log.memberName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+            log.dniSearched.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            log.messageShown.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    }
+
+    return logsToFilter.filter(log => {
       let dateMatch = true;
       try {
         const logDate = parseISO(log.timestamp);
         if (!isValid(logDate)) {
-          dateMatch = false; // Exclude logs with invalid timestamps
+          dateMatch = false; 
         } else {
             if (filterDateStart) {
               const start = new Date(filterDateStart.getFullYear(), filterDateStart.getMonth(), filterDateStart.getDate(), 0, 0, 0);
@@ -158,10 +207,9 @@ export function AttendanceLogClient() {
             }
         }
       } catch (e) {
-          dateMatch = false; // Error parsing date, exclude
+          dateMatch = false; 
       }
-
-      return searchTermMatch && dateMatch;
+      return dateMatch;
     });
   }, [logs, searchTerm, filterDateStart, filterDateEnd]);
 
@@ -175,7 +223,7 @@ export function AttendanceLogClient() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   type="text"
-                  placeholder="Buscar por miembro, DNI..."
+                  placeholder="Buscar por DNI o nombre..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 w-full sm:min-w-[250px]"
@@ -208,7 +256,7 @@ export function AttendanceLogClient() {
               Eliminar Todos los Registros
             </Button>
           </div>
-          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} fetchLimit={LOGS_FETCH_LIMIT} />
+          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading || isSearching} fetchLimit={LOGS_FETCH_LIMIT} />
         </div>
       </div>
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
@@ -236,5 +284,3 @@ export function AttendanceLogClient() {
     </>
   );
 }
-
-    
