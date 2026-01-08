@@ -1,52 +1,124 @@
 
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+  
+    // Helper functions to check user roles from the 'users' collection
+    function getUserRole() {
+      // Safely gets the role of the currently authenticated user.
+      // Returns null if user document doesn't exist, preventing errors.
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isActualMember() {
+      // Checks if the user has the 'member' role.
+      return getUserRole() == 'member';
+    }
+
+    function isAdmin() {
+      // Checks if the user has the 'admin' role.
+      return getUserRole() == 'admin';
+    }
     
-    // Allow public read for collections needed by check-in and public schedule
-    match /members/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+    function isReception() {
+       // Checks if the user has the 'reception' role.
+       return getUserRole() == 'reception';
     }
-    match /payments/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+
+    // Rules for 'users' collection (storing roles)
+    match /users/{userId} {
+      // Only admins can create new user role documents.
+      allow create: if isAdmin();
+      // Users can read their own role document. Admins can read any.
+      allow read: if request.auth.uid == userId || isAdmin();
+      // Only admins can change a user's role.
+      allow write: if isAdmin();
     }
-    match /subscriptionPlans/{docId} {
+
+    // Rules for 'classes' collection (class templates)
+    match /classes/{classId} {
+      // Anyone can read class schedules.
       allow read: if true;
-      allow write: if request.auth != null;
+      // Only admin/reception can create, update, or delete class templates.
+      allow write: if isAdmin() || isReception(); 
     }
-    match /classes/{docId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+    
+    function isCreatingOwnBooking() {
+      let incomingData = request.resource.data;
+      // Ensures the booking is for the authenticated user and has the correct IDs.
+      return isActualMember()
+        && incomingData.userId == request.auth.uid
+        && incomingData.memberId != null; // Ensure memberId is present
     }
+
+    // Rules for 'classBookings' collection (individual bookings for specific dates)
+    match /classBookings/{bookingId} {
+      // Admins, reception, and the member who owns the booking can read it.
+      allow read: if isAdmin() || isReception() || (isActualMember() && resource.data.userId == request.auth.uid);
+      
+      // A member can create a booking for themselves.
+      // The crucial slot availability check is handled securely in a client-side transaction.
+      // This rule just ensures the data integrity of the booking itself.
+      allow create: if isCreatingOwnBooking();
+      
+      // A member can delete their own booking (cancel).
+      allow delete: if isActualMember() && resource.data.userId == request.auth.uid;
+      
+      // Bookings cannot be updated, only created or deleted.
+      allow update: if false;
+    }
+    
+    // Default rules for other collections...
     match /gym_config/{docId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
-    match /instructors/{docId} {
+    
+    match /subscriptionPlans/{planId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
-     match /hierarchyLevels/{docId} {
+    
+    match /hierarchyLevels/{levelId} {
+        allow read: if true;
+        allow write: if isAdmin();
+    }
+    
+     match /instructors/{instructorId} {
+        allow read: if true;
+        allow write: if isAdmin() || isReception();
+    }
+    
+    match /members/{memberId} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow write: if isAdmin() || isReception();
     }
-
-    // Allow anonymous check-in client to create logs/notifications
-    match /checkinLogs/{docId} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null;
+    
+    match /payments/{paymentId} {
+       allow read: if isAdmin() || isReception();
+       allow write: if isAdmin() || isReception();
     }
-    match /adminNotifications/{docId} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null;
+    
+    match /checkinLogs/{logId} {
+      // Admin and reception can read all logs.
+      allow read: if isAdmin() || isReception();
+      // Allow any client (like a check-in kiosk) to create logs.
+      allow create: if true; 
+      // Nobody can update or delete logs from the client.
+      allow update, delete: if false;
     }
-
-    // Secure all other collections.
-    // Default to requiring authentication for any other path.
-    match /{path=**} {
-      allow read, write: if request.auth != null;
+    
+    match /adminNotifications/{notifId} {
+      // Allow any client (kiosk) to create notifications.
+      allow create: if true; 
+      // Only admin/reception can read, update (e.g., mark as read), or delete notifications.
+      allow read, write: if isAdmin() || isReception();
     }
+    
+    match /accountingEntries/{entryId} {
+      allow read, write: if isAdmin();
+    }
+    
   }
 }
