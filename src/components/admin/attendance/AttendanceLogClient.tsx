@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Search, Trash2, Loader2, CalendarIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,10 +55,27 @@ export function AttendanceLogClient() {
       return;
     }
 
+    const isDniSearch = /^\d{7,8}$/.test(searchTerm.trim());
+    let logsQuery;
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
-    const q = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
 
-    const unsubscribe = onSnapshot(q, 
+    if (isDniSearch) {
+        // Query for a specific DNI, ordered by timestamp. This requires a composite index.
+        logsQuery = query(
+            logsCollectionRef, 
+            where("dniSearched", "==", searchTerm.trim()),
+            orderBy("timestamp", "desc")
+        );
+    } else {
+        // Default query: Fetch the most recent logs for the entire gym.
+        logsQuery = query(
+            logsCollectionRef, 
+            orderBy("timestamp", "desc"), 
+            firestoreLimit(LOGS_FETCH_LIMIT)
+        );
+    }
+
+    const unsubscribe = onSnapshot(logsQuery, 
       (querySnapshot) => {
         const fetchedLogs = querySnapshot.docs.map(doc => doc.data() as CheckinLogEntry);
         setLogs(fetchedLogs);
@@ -79,7 +96,7 @@ export function AttendanceLogClient() {
     );
 
     return () => unsubscribe();
-  }, [toast]);
+  }, [toast, searchTerm]);
 
 
   const handleDeleteAllLogs = async () => {
@@ -124,8 +141,10 @@ export function AttendanceLogClient() {
 
   const filteredLogs = useMemo(() => {
     let logsToFilter = logs;
+    const isDniSearch = /^\d{7,8}$/.test(searchTerm.trim());
 
-    if (searchTerm.trim()) {
+    // Apply text search only if it's not a DNI search, because DNI search is handled by the query
+    if (searchTerm.trim() && !isDniSearch) {
         const lowercasedFilter = searchTerm.toLowerCase();
         logsToFilter = logs.filter(log =>
             (log.memberName && log.memberName.toLowerCase().includes(lowercasedFilter)) ||
@@ -134,6 +153,7 @@ export function AttendanceLogClient() {
         );
     }
 
+    // Apply date filters to the results
     return logsToFilter.filter(log => {
       let dateMatch = true;
       try {
@@ -200,7 +220,7 @@ export function AttendanceLogClient() {
               Eliminar Todos los Registros
             </Button>
           </div>
-          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} fetchLimit={LOGS_FETCH_LIMIT} />
+          <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} fetchLimit={LOGS_FETCH_LIMIT} searchTerm={searchTerm} />
         </div>
       </div>
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

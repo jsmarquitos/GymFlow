@@ -105,7 +105,7 @@ service cloud.firestore {
       allow create: if true; // Allow check-in kiosk to write logs
       allow update, delete: if false;
     }
-
+    
     match /adminNotifications/{notifId} {
       allow create: if true; // Allow check-in kiosk to create notifications
       allow update: if isAdmin(); // Allow admin to mark as read
@@ -118,3 +118,4 @@ service cloud.firestore {
     
   }
 }
+
