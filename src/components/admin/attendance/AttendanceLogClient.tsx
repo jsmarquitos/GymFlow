@@ -301,5 +301,3 @@ export function AttendanceLogClient() {
     </>
   );
 }
-
-    
