@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Search, Trash2, Loader2, CalendarIcon, FileText, FileSpreadsheet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where } from 'firebase/firestore';
+import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,6 @@ import { es } from "date-fns/locale";
 import { FirestorePermissionError } from "@/firebase/errors";
 import { errorEmitter } from "@/firebase/error-emitter";
 
-
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
 const LOGS_FETCH_LIMIT = 500; 
 
@@ -43,7 +42,6 @@ const formatCsvCell = (value: any): string => {
   }
   return strValue;
 };
-
 
 export function AttendanceLogClient() {
   const [logs, setLogs] = useState<CheckinLogEntry[]>([]);
@@ -69,16 +67,9 @@ export function AttendanceLogClient() {
     }
 
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
-    let logsQuery;
-
-    // If search term is a DNI (numeric, 6-8 digits), query specifically for it to get all historical data.
-    if (searchTerm.trim() && searchTerm.trim().match(/^\d{8}$/)) {
-        logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
-    } else {
-        // Otherwise, just get the latest logs for performance, filtering by name will be done client-side.
-        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
-    }
-
+    // Simplified query to always fetch the latest N logs for performance.
+    // Filtering will be done on the client side.
+    const logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
 
     const unsubscribe = onSnapshot(logsQuery, 
       (querySnapshot) => {
@@ -101,8 +92,7 @@ export function AttendanceLogClient() {
     );
 
     return () => unsubscribe();
-  }, [toast, searchTerm]);
-
+  }, [toast]);
 
   const handleDeleteAllLogs = async () => {
     if (!db) {
@@ -113,6 +103,8 @@ export function AttendanceLogClient() {
     setIsDeleting(true);
     
     try {
+        // This query fetches all documents, which might be slow and costly.
+        // It's intended for a full wipe, as requested by the user action.
         const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
         const querySnapshot = await getDocs(logsCollectionRef);
         
@@ -133,9 +125,11 @@ export function AttendanceLogClient() {
         
     } catch (error) { 
         console.error("Error obteniendo documentos para eliminar:", error);
+        // This operation (getDocs on the whole collection) might fail if rules are too restrictive.
+        // The error here will be more specific to the 'list' operation needed for the deletion.
         const permissionError = new FirestorePermissionError({
             path: CHECKIN_LOGS_COLLECTION,
-            operation: 'list', // This is still a list operation to get docs before deleting
+            operation: 'list', // The getDocs is a 'list' operation.
         });
         errorEmitter.emit('permission-error', permissionError);
     } finally {
@@ -145,19 +139,16 @@ export function AttendanceLogClient() {
   };
 
   const filteredLogs = useMemo(() => {
-    let logsToFilter = logs;
-
-    // DNI search is handled by Firestore query, but name/general text search is client-side for performance.
-    if (searchTerm.trim() && !searchTerm.trim().match(/^\d{8}$/)) {
+    return logs.filter(log => {
+      let searchTermMatch = true;
+      if (searchTerm.trim()) {
         const lowercasedSearchTerm = searchTerm.toLowerCase();
-        logsToFilter = logs.filter(log =>
-            (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
-            log.messageShown.toLowerCase().includes(lowercasedSearchTerm)
-        );
-    }
-
-    // Apply date filters to the results (either all logs, DNI-specific, or name-filtered)
-    return logsToFilter.filter(log => {
+        searchTermMatch = 
+          (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
+          log.dniSearched.toLowerCase().includes(lowercasedSearchTerm) ||
+          log.messageShown.toLowerCase().includes(lowercasedSearchTerm);
+      }
+      
       let dateMatch = true;
       try {
         const logDate = parseISO(log.timestamp);
@@ -176,10 +167,10 @@ export function AttendanceLogClient() {
       } catch (e) {
           dateMatch = false; 
       }
-      return dateMatch;
+      
+      return searchTermMatch && dateMatch;
     });
   }, [logs, searchTerm, filterDateStart, filterDateEnd]);
-  
   
   const getLogsForExport = (): CheckinLogEntry[] | null => {
     if (filteredLogs.length === 0) {
@@ -220,7 +211,6 @@ export function AttendanceLogClient() {
     if (!logsToExport) return;
     toast({ title: "Exportación a PDF (Simulación)", description: `La exportación a PDF de ${logsToExport.length} registros está en desarrollo.`, duration: 5000 });
   };
-
 
   return (
     <>
