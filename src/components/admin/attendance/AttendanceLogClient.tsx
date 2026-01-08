@@ -72,7 +72,7 @@ export function AttendanceLogClient() {
     let logsQuery;
 
     // If search term is a DNI (numeric, 6-8 digits), query specifically for it to get all historical data.
-    if (searchTerm.trim() && searchTerm.trim().match(/^\d{6,8}$/)) {
+    if (searchTerm.trim() && searchTerm.trim().match(/^\d{8}$/)) {
         logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
     } else {
         // Otherwise, just get the latest logs for performance, filtering by name will be done client-side.
@@ -135,7 +135,7 @@ export function AttendanceLogClient() {
         console.error("Error obteniendo documentos para eliminar:", error);
         const permissionError = new FirestorePermissionError({
             path: CHECKIN_LOGS_COLLECTION,
-            operation: 'list',
+            operation: 'list', // This is still a list operation to get docs before deleting
         } satisfies SecurityRuleContext);
         errorEmitter.emit('permission-error', permissionError);
     } finally {
@@ -148,7 +148,7 @@ export function AttendanceLogClient() {
     let logsToFilter = logs;
 
     // DNI search is handled by Firestore query, but name/general text search is client-side for performance.
-    if (searchTerm.trim() && !searchTerm.trim().match(/^\d{6,8}$/)) {
+    if (searchTerm.trim() && !searchTerm.trim().match(/^\d{8}$/)) {
         const lowercasedSearchTerm = searchTerm.toLowerCase();
         logsToFilter = logs.filter(log =>
             (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
