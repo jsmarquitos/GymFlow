@@ -10,6 +10,8 @@ import { Search, Trash2, Loader2, CalendarIcon, FileSpreadsheet, FileText } from
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
 import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where } from 'firebase/firestore';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,13 +75,13 @@ export function AttendanceLogClient() {
     } else {
       // If there's a search term, query based on DNI first, without limit.
       // This is the key change to search the entire history.
-      const isDni = /^\d{8}$/.test(searchTerm.trim());
+      const isDni = /^\d+$/.test(searchTerm.trim());
       if (isDni) {
          logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
       } else {
         // Fallback for non-DNI search (will be less efficient and may require indexes for names)
         // For now, we revert to loading the latest and filtering on client for names.
-        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT * 5)); // Load more for text search
       }
     }
 
@@ -157,7 +159,7 @@ export function AttendanceLogClient() {
     return logs.filter(log => {
       // Text search filter (only applies if the query didn't handle it)
       let searchTermMatch = true;
-      const isDni = /^\d{8}$/.test(searchTerm.trim());
+      const isDni = /^\d+$/.test(searchTerm.trim());
       if (searchTerm.trim() && !isDni) { // Apply text filter only for non-DNI searches
         const lowercasedSearchTerm = searchTerm.toLowerCase();
         searchTermMatch = 
@@ -226,8 +228,54 @@ export function AttendanceLogClient() {
   const handleExportPDF = () => {
     const logsToExport = getLogsForExport();
     if (!logsToExport) return;
-    toast({ title: "Exportación a PDF (Simulación)", description: `La exportación a PDF de ${logsToExport.length} registros está en desarrollo.`, duration: 5000 });
+    
+    const doc = new jsPDF();
+    const tableColumns = ["Fecha y Hora", "DNI", "Miembro", "Estado", "Mensaje"];
+    const tableRows: any[][] = [];
+
+    logsToExport.forEach(log => {
+      const logData = [
+        format(parseISO(log.timestamp), "dd/MM/yyyy HH:mm:ss"),
+        log.dniSearched,
+        log.memberName || 'N/A',
+        log.statusShown,
+        log.messageShown,
+      ];
+      tableRows.push(logData);
+    });
+
+    const dateSuffix = format(new Date(), "dd 'de' MMMM, yyyy", { locale: es });
+    const memberName = searchTerm && /^\d+$/.test(searchTerm) === false ? searchTerm : (filteredLogs[0]?.memberName || "");
+    const title = memberName ? `Reporte de Asistencias para: ${memberName}` : "Reporte de Asistencias";
+
+    doc.setFontSize(18);
+    doc.text(title, 14, 22);
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+    const dateRange = (filterDateStart && filterDateEnd)
+      ? `Período: ${format(filterDateStart, 'dd/MM/yy')} - ${format(filterDateEnd, 'dd/MM/yy')}`
+      : `Generado el: ${dateSuffix}`;
+    doc.text(dateRange, 14, 28);
+
+    autoTable(doc, {
+      startY: 32,
+      head: [tableColumns],
+      body: tableRows,
+      theme: 'grid',
+      headStyles: { fillColor: [35, 39, 42] }, // Dark header
+      didDrawPage: function (data) {
+        // Footer
+        const str = "Página " + (doc.internal as any).getNumberOfPages();
+        doc.setFontSize(10);
+        doc.text(str, data.settings.margin.left, doc.internal.pageSize.height - 10);
+      },
+    });
+
+    const fileName = searchTerm ? `asistencias_${searchTerm.replace(/\s+/g, '_')}_${format(new Date(), "yyyy-MM-dd")}.pdf` : `asistencias_${format(new Date(), "yyyy-MM-dd")}.pdf`;
+    doc.save(fileName);
+    toast({ title: "Exportación a PDF Iniciada", description: `Se ha iniciado la descarga de ${logsToExport.length} registros.` });
   };
+
 
   return (
     <>
