@@ -57,9 +57,9 @@ export function AttendanceLogTable({ logs, isLoading, fetchLimit, searchTerm }: 
     }
   };
 
-  const isDniSearch = /^\d{7,8}$/.test(searchTerm.trim());
-  const captionText = isDniSearch
-    ? `Mostrando todos los registros históricos para el DNI buscado.`
+  const isSearchActive = searchTerm.trim() !== "";
+  const captionText = isSearchActive
+    ? `Mostrando ${logs.length} resultado(s) para tu búsqueda.`
     : `Mostrando hasta ${fetchLimit} de los registros más recientes.`;
 
 
@@ -76,7 +76,7 @@ export function AttendanceLogTable({ logs, isLoading, fetchLimit, searchTerm }: 
     return (
       <div className="text-center py-10 border rounded-md">
         <p className="text-xl text-muted-foreground">No hay registros que coincidan con los filtros.</p>
-        <p className="text-sm text-muted-foreground">{ isDniSearch ? "No se encontraron registros para el DNI buscado." : `Prueba a cambiar los filtros o el rango de fechas. Se muestran los últimos ${fetchLimit} registros.`}</p>
+        <p className="text-sm text-muted-foreground">{ isSearchActive ? "No se encontraron registros para tu búsqueda." : `Prueba a cambiar los filtros o el rango de fechas. Se muestran los últimos ${fetchLimit} registros.`}</p>
       </div>
     );
   }

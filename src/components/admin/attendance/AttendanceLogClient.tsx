@@ -55,25 +55,18 @@ export function AttendanceLogClient() {
       return;
     }
 
-    const isDniSearch = /^\d{7,8}$/.test(searchTerm.trim());
-    let logsQuery;
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
+    let logsQuery;
 
-    if (isDniSearch) {
-        // Query for a specific DNI, ordered by timestamp. This requires a composite index.
-        logsQuery = query(
-            logsCollectionRef, 
-            where("dniSearched", "==", searchTerm.trim()),
-            orderBy("timestamp", "desc")
-        );
+    if (searchTerm.trim() !== "") {
+      // If there is a search term, query all documents. Filtering will be done client-side.
+      // This is less efficient for very large datasets but necessary for partial text search.
+      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"));
     } else {
-        // Default query: Fetch the most recent logs for the entire gym.
-        logsQuery = query(
-            logsCollectionRef, 
-            orderBy("timestamp", "desc"), 
-            firestoreLimit(LOGS_FETCH_LIMIT)
-        );
+      // If no search term, just get the most recent logs.
+      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
     }
+
 
     const unsubscribe = onSnapshot(logsQuery, 
       (querySnapshot) => {
@@ -141,15 +134,13 @@ export function AttendanceLogClient() {
 
   const filteredLogs = useMemo(() => {
     let logsToFilter = logs;
-    const isDniSearch = /^\d{7,8}$/.test(searchTerm.trim());
+    const lowercasedSearchTerm = searchTerm.toLowerCase();
 
-    // Apply text search only if it's not a DNI search, because DNI search is handled by the query
-    if (searchTerm.trim() && !isDniSearch) {
-        const lowercasedFilter = searchTerm.toLowerCase();
+    if (searchTerm.trim()) {
         logsToFilter = logs.filter(log =>
-            (log.memberName && log.memberName.toLowerCase().includes(lowercasedFilter)) ||
-            log.dniSearched.toLowerCase().includes(lowercasedFilter) ||
-            log.messageShown.toLowerCase().includes(lowercasedFilter)
+            (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
+            log.dniSearched.toLowerCase().includes(lowercasedSearchTerm) ||
+            log.messageShown.toLowerCase().includes(lowercasedSearchTerm)
         );
     }
 
