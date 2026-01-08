@@ -53,8 +53,6 @@ export function AttendanceLogClient() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterDateStart, setFilterDateStart] = useState<Date | undefined>();
   const [filterDateEnd, setFilterDateEnd] = useState<Date | undefined>();
-  const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
-  const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
   const { toast } = useToast();
   
   useEffect(() => {
@@ -73,13 +71,12 @@ export function AttendanceLogClient() {
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
     let logsQuery;
 
-    if (searchTerm.trim() !== "" && searchTerm.trim().match(/^\d{6,8}$/)) {
-      // If search term is a DNI, query specifically for it, ordering by timestamp.
-      logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
+    // If search term is a DNI (numeric, 6-8 digits), query specifically for it to get all historical data.
+    if (searchTerm.trim() && searchTerm.trim().match(/^\d{6,8}$/)) {
+        logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
     } else {
-      // Otherwise, get the most recent logs (or all if searching by name client-side).
-      // We load all for client-side name search to ensure we can find anyone.
-      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"));
+        // Otherwise, just get the latest logs for performance, filtering by name will be done client-side.
+        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
     }
 
 
@@ -149,17 +146,17 @@ export function AttendanceLogClient() {
 
   const filteredLogs = useMemo(() => {
     let logsToFilter = logs;
-    const lowercasedSearchTerm = searchTerm.toLowerCase();
 
-    // DNI search is handled by Firestore query, but name search is client-side
+    // DNI search is handled by Firestore query, but name/general text search is client-side for performance.
     if (searchTerm.trim() && !searchTerm.trim().match(/^\d{6,8}$/)) {
+        const lowercasedSearchTerm = searchTerm.toLowerCase();
         logsToFilter = logs.filter(log =>
             (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
             log.messageShown.toLowerCase().includes(lowercasedSearchTerm)
         );
     }
 
-    // Apply date filters to the results
+    // Apply date filters to the results (either all logs, DNI-specific, or name-filtered)
     return logsToFilter.filter(log => {
       let dateMatch = true;
       try {
@@ -185,28 +182,11 @@ export function AttendanceLogClient() {
   
   
   const getLogsForExport = (): CheckinLogEntry[] | null => {
-    if (!exportStartDate || !exportEndDate) {
-      toast({ title: "Rango de Fechas Requerido", description: "Por favor, selecciona una fecha de inicio y fin para exportar.", variant: "destructive" });
+    if (filteredLogs.length === 0) {
+      toast({ title: "Sin Datos para Exportar", description: "No hay registros que coincidan con los filtros actuales para exportar." });
       return null;
     }
-    if (exportEndDate < exportStartDate) {
-      toast({ title: "Rango de Fechas Inválido", description: "La fecha de fin no puede ser anterior a la fecha de inicio.", variant: "destructive"});
-      return null;
-    }
-
-    const logsToExport = filteredLogs.filter(log => {
-      const logDate = parseISO(log.timestamp);
-      if (!isValid(logDate)) return false;
-      const startOfDay = new Date(exportStartDate.getFullYear(), exportStartDate.getMonth(), exportStartDate.getDate(), 0, 0, 0);
-      const endOfDay = new Date(exportEndDate.getFullYear(), exportEndDate.getMonth(), exportEndDate.getDate(), 23, 59, 59);
-      return logDate >= startOfDay && logDate <= endOfDay;
-    });
-
-    if (logsToExport.length === 0) {
-      toast({ title: "Sin Datos para Exportar", description: "No se encontraron registros de check-in en el rango de fechas seleccionado." });
-      return null;
-    }
-    return logsToExport;
+    return filteredLogs;
   };
 
   const handleExportCSV = () => {
@@ -220,10 +200,10 @@ export function AttendanceLogClient() {
     const link = document.createElement("a");
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
-      const startDateFormatted = format(exportStartDate!, "yyyy-MM-dd");
-      const endDateFormatted = format(exportEndDate!, "yyyy-MM-dd");
+      const dateSuffix = format(new Date(), "yyyy-MM-dd");
+      const fileName = searchTerm ? `asistencias_${searchTerm}_${dateSuffix}.csv` : `asistencias_${dateSuffix}.csv`;
       link.setAttribute("href", url);
-      link.setAttribute("download", `asistencias_${startDateFormatted}_a_${endDateFormatted}.csv`);
+      link.setAttribute("download", fileName);
       link.style.visibility = 'hidden';
       document.body.appendChild(link);
       link.click();
@@ -245,77 +225,54 @@ export function AttendanceLogClient() {
   return (
     <>
       <div className="space-y-8">
-        <div className="p-4 border rounded-lg shadow-sm bg-card space-y-4">
-            <h3 className="text-lg font-medium text-foreground">Exportar Registros de Asistencia</h3>
-            <div className="flex flex-col xl:flex-row gap-4 items-center flex-wrap">
-              <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportStartDate && "text-muted-foreground")}>
-                      <CalendarIcon className="mr-2 h-4 w-4" />{exportStartDate ? format(exportStartDate, "PPP", { locale: es }) : <span>Fecha desde</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportStartDate} onSelect={setExportStartDate} initialFocus /></PopoverContent>
-                </Popover>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportEndDate && "text-muted-foreground")}>
-                      <CalendarIcon className="mr-2 h-4 w-4" />{exportEndDate ? format(exportEndDate, "PPP", { locale: es }) : <span>Fecha hasta</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportEndDate} onSelect={setExportEndDate} disabled={(date) => exportStartDate && date < exportStartDate} initialFocus /></PopoverContent>
-                </Popover>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
-                <Button onClick={handleExportCSV} className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground">
-                  <FileSpreadsheet className="mr-2 h-4 w-4" /> Exportar a CSV (Excel)
-                </Button>
-                <Button onClick={handleExportPDF} variant="outline" className="w-full sm:w-auto">
-                  <FileText className="mr-2 h-4 w-4" /> Exportar a PDF
-                </Button>
-              </div>
+        <div className="flex flex-col xl:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
+          <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto flex-grow flex-wrap items-center">
+            <div className="relative flex-grow sm:flex-grow-0 sm:w-auto">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Buscar por DNI o nombre..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 w-full sm:min-w-[250px]"
+              />
             </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateStart && "text-muted-foreground")}>
+                  <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Filtrar Desde</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
+            </Popover>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateEnd && "text-muted-foreground")}>
+                  <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Filtrar Hasta</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
+            </Popover>
+             <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
+              <Button onClick={handleExportCSV} variant="outline" size="sm" className="w-full sm:w-auto">
+                <FileSpreadsheet className="mr-2 h-4 w-4" /> Exportar a CSV
+              </Button>
+              <Button onClick={handleExportPDF} variant="outline" size="sm" className="w-full sm:w-auto">
+                <FileText className="mr-2 h-4 w-4" /> Exportar a PDF
+              </Button>
+            </div>
+          </div>
+          <Button
+            variant="destructive"
+            onClick={() => setIsDeleteDialogOpen(true)}
+            disabled={isLoading || logs.length === 0}
+            className="w-full xl:w-auto mt-4 xl:mt-0"
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            Eliminar Todos los Registros
+          </Button>
         </div>
         <div className="space-y-4">
-          <div className="flex flex-col xl:flex-row justify-between items-center gap-4 p-4 border rounded-lg shadow-sm bg-card">
-            <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto flex-grow flex-wrap items-center">
-              <div className="relative flex-grow sm:flex-grow-0 sm:w-auto">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="text"
-                  placeholder="Buscar por DNI o nombre..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 w-full sm:min-w-[250px]"
-                />
-              </div>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateStart && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Filtrar Desde</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
-              </Popover>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateEnd && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Filtrar Hasta</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
-              </Popover>
-            </div>
-            <Button
-              variant="destructive"
-              onClick={() => setIsDeleteDialogOpen(true)}
-              disabled={isLoading || logs.length === 0}
-              className="w-full xl:w-auto mt-4 xl:mt-0"
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              Eliminar Todos los Registros
-            </Button>
-          </div>
           <AttendanceLogTable logs={filteredLogs} isLoading={isLoading} searchTerm={searchTerm} />
         </div>
       </div>
@@ -344,3 +301,5 @@ export function AttendanceLogClient() {
     </>
   );
 }
+
+    
