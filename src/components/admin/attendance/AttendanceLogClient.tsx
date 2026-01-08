@@ -2,14 +2,14 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import type { CheckinLogEntry, SecurityRuleContext } from "@/types";
+import type { CheckinLogEntry } from "@/types";
 import { AttendanceLogTable } from "./AttendanceLogTable";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Trash2, Loader2, CalendarIcon, FileText, FileSpreadsheet } from "lucide-react";
+import { Search, Trash2, Loader2, CalendarIcon, FileSpreadsheet, FileText } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch } from 'firebase/firestore';
+import { collection, query, orderBy, limit as firestoreLimit, onSnapshot, getDocs, writeBatch, where } from 'firebase/firestore';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,11 +25,9 @@ import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
-import { FirestorePermissionError } from "@/firebase/errors";
-import { errorEmitter } from "@/firebase/error-emitter";
 
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
-const LOGS_FETCH_LIMIT = 500; 
+const LOGS_FETCH_LIMIT = 500;
 
 const formatCsvCell = (value: any): string => {
   if (value === null || value === undefined) {
@@ -52,7 +50,7 @@ export function AttendanceLogClient() {
   const [filterDateStart, setFilterDateStart] = useState<Date | undefined>();
   const [filterDateEnd, setFilterDateEnd] = useState<Date | undefined>();
   const { toast } = useToast();
-  
+
   useEffect(() => {
     setIsLoading(true);
     if (!db) {
@@ -67,9 +65,23 @@ export function AttendanceLogClient() {
     }
 
     const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
-    // Simplified query to always fetch the latest N logs for performance.
-    // Filtering will be done on the client side.
-    const logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+    let logsQuery;
+
+    if (searchTerm.trim() === "") {
+      // Fetch latest logs for initial view when search is empty
+      logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+    } else {
+      // If there's a search term, query based on DNI first, without limit.
+      // This is the key change to search the entire history.
+      const isDni = /^\d{8}$/.test(searchTerm.trim());
+      if (isDni) {
+         logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
+      } else {
+        // Fallback for non-DNI search (will be less efficient and may require indexes for names)
+        // For now, we revert to loading the latest and filtering on client for names.
+        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
+      }
+    }
 
     const unsubscribe = onSnapshot(logsQuery, 
       (querySnapshot) => {
@@ -79,20 +91,18 @@ export function AttendanceLogClient() {
       },
       (error) => {
         console.error("Error obteniendo registros de check-in en tiempo real desde Firestore", error);
-        
-        const permissionError = new FirestorePermissionError({
-          path: logsCollectionRef.path,
-          operation: 'list',
+        toast({
+          title: "Error de Permisos o de Consulta",
+          description: "No se pudieron cargar los registros. Revisa los permisos e índices de la base de datos.",
+          variant: "destructive",
         });
-        errorEmitter.emit('permission-error', permissionError);
-
         setLogs([]);
         setIsLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, [toast]);
+  }, [toast, searchTerm]); // Re-run the effect when searchTerm changes
 
   const handleDeleteAllLogs = async () => {
     if (!db) {
@@ -103,8 +113,6 @@ export function AttendanceLogClient() {
     setIsDeleting(true);
     
     try {
-        // This query fetches all documents, which might be slow and costly.
-        // It's intended for a full wipe, as requested by the user action.
         const logsCollectionRef = collection(db, CHECKIN_LOGS_COLLECTION);
         const querySnapshot = await getDocs(logsCollectionRef);
         
@@ -115,23 +123,28 @@ export function AttendanceLogClient() {
             return;
         }
 
-        const batch = writeBatch(db);
-        querySnapshot.docs.forEach((doc) => {
-            batch.delete(doc.ref);
-        });
+        // Firestore write batches are limited to 500 operations.
+        // We need to process the deletion in chunks.
+        let deletedCount = 0;
+        for (let i = 0; i < querySnapshot.docs.length; i += 500) {
+            const batch = writeBatch(db);
+            const chunk = querySnapshot.docs.slice(i, i + 500);
+            chunk.forEach((doc) => {
+                batch.delete(doc.ref);
+            });
+            await batch.commit();
+            deletedCount += chunk.length;
+        }
 
-        await batch.commit();
-        toast({ title: "Éxito", description: `Se han eliminado ${querySnapshot.size} registros de asistencia.` });
+        toast({ title: "Éxito", description: `Se han eliminado ${deletedCount} registros de asistencia.` });
         
-    } catch (error) { 
-        console.error("Error obteniendo documentos para eliminar:", error);
-        // This operation (getDocs on the whole collection) might fail if rules are too restrictive.
-        // The error here will be more specific to the 'list' operation needed for the deletion.
-        const permissionError = new FirestorePermissionError({
-            path: CHECKIN_LOGS_COLLECTION,
-            operation: 'list', // The getDocs is a 'list' operation.
+    } catch (error: any) { 
+        console.error("Error al eliminar todos los registros:", error);
+        toast({
+            title: "Error al Eliminar",
+            description: `Ocurrió un error: ${error.message || 'Error desconocido'}. Es posible que se requieran permisos adicionales.`,
+            variant: "destructive",
         });
-        errorEmitter.emit('permission-error', permissionError);
     } finally {
         setIsDeleting(false);
         setIsDeleteDialogOpen(false);
@@ -139,16 +152,20 @@ export function AttendanceLogClient() {
   };
 
   const filteredLogs = useMemo(() => {
+    // If search term is a DNI, the query already filtered. We just apply date filters.
+    // If search term is text, we need to filter by text AND date.
     return logs.filter(log => {
+      // Text search filter (only applies if the query didn't handle it)
       let searchTermMatch = true;
-      if (searchTerm.trim()) {
+      const isDni = /^\d{8}$/.test(searchTerm.trim());
+      if (searchTerm.trim() && !isDni) { // Apply text filter only for non-DNI searches
         const lowercasedSearchTerm = searchTerm.toLowerCase();
         searchTermMatch = 
           (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
-          log.dniSearched.toLowerCase().includes(lowercasedSearchTerm) ||
           log.messageShown.toLowerCase().includes(lowercasedSearchTerm);
       }
       
+      // Date range filter
       let dateMatch = true;
       try {
         const logDate = parseISO(log.timestamp);

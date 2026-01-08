@@ -58,8 +58,8 @@ export function AttendanceLogTable({ logs, isLoading, searchTerm }: AttendanceLo
 
   const isSearchActive = searchTerm.trim() !== "";
   const captionText = isSearchActive
-    ? `Mostrando ${logs.length} resultado(s) para tu búsqueda.`
-    : `Mostrando los registros más recientes.`;
+    ? `Mostrando ${logs.length} resultado(s) para tu búsqueda en todo el historial.`
+    : `Mostrando los ${logs.length} registros más recientes.`;
 
 
   if (isLoading) {
