@@ -30,7 +30,7 @@ service cloud.firestore {
     // Rules for 'users' collection (storing roles)
     match /users/{userId} {
       allow create: if isAdmin();
-      allow read: if request.auth.uid == userId || isAdmin() || isReception();
+      allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin() || isReception();
       allow write: if isAdmin();
     }
 
@@ -48,56 +48,63 @@ service cloud.firestore {
       allow update: if false;
     }
     
-    // Default rules for other collections
+    // Gym config is public for display but restricted for editing
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
+    // Subscription plans are public for display
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
+    // Hierarchy levels are public for display
     match /hierarchyLevels/{levelId} {
         allow read: if true;
         allow write: if isAdmin();
     }
     
-     match /instructors/{instructorId} {
+    // Instructors are public for display
+    match /instructors/{instructorId} {
         allow read: if true;
         allow write: if isAdmin() || isReception();
     }
     
+    // Members must be readable by the kiosk to verify DNI
     match /members/{memberId} {
       allow read: if true;
       allow write: if isAdmin() || isReception();
     }
     
+    // Payments must be readable by the kiosk to verify access status
     match /payments/{paymentId} {
-       // Kiosk needs to read payments to verify member status
        allow read: if true; 
        allow write: if isAdmin() || isReception();
     }
     
+    // Check-in logs: Kiosk can create, Admins/Reception can read
     match /checkinLogs/{logId} {
       allow read: if isAdmin() || isReception();
       allow create: if true; 
       allow update, delete: if isAdmin();
     }
 
+    // Staff Attendance: Kiosk can create, Staff can read (to see their own logs or summary)
     match /staffAttendance/{logId} {
-      // Staff needs to read logs, kiosk needs to create them
       allow read: if true; 
       allow create: if true;
       allow update, delete: if isAdmin();
     }
     
+    // Admin Notifications: Kiosk can create, Admins see them
     match /adminNotifications/{notifId} {
       allow create: if true; 
       allow read, write: if isAdmin() || isReception();
     }
     
+    // Accounting: Strictly for Admins
     match /accountingEntries/{entryId} {
       allow read, write: if isAdmin();
     }
