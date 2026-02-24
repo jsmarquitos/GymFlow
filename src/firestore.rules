@@ -3,13 +3,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Helper functions to check user roles safely
+    // Funciones de ayuda seguras ante nulos (Kiosko unauthenticated)
     function isAuthenticated() {
       return request.auth != null;
     }
 
     function getUserRole() {
-      // Safely gets the role, returning null if not authenticated or doc doesn't exist
       return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role 
         : null;
@@ -27,20 +26,20 @@ service cloud.firestore {
       return getUserRole() == 'member';
     }
 
-    // Rules for 'users' collection (storing roles)
+    // Reglas para la colección 'users'
     match /users/{userId} {
       allow create: if isAdmin();
       allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin() || isReception();
       allow write: if isAdmin();
     }
 
-    // Rules for 'classes' collection
+    // Reglas para 'classes'
     match /classes/{classId} {
       allow read: if true;
       allow write: if isAdmin() || isReception(); 
     }
     
-    // Rules for 'classBookings' collection
+    // Reglas para 'classBookings'
     match /classBookings/{bookingId} {
       allow read: if isAdmin() || isReception() || (isAuthenticated() && resource.data.userId == request.auth.uid);
       allow create: if isActualMember() && request.resource.data.userId == request.auth.uid;
@@ -48,63 +47,63 @@ service cloud.firestore {
       allow update: if false;
     }
     
-    // Gym config is public for display but restricted for editing
+    // Configuración del gimnasio (Pública para lectura)
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    // Subscription plans are public for display
+    // Planes de suscripción (Públicos para lectura)
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    // Hierarchy levels are public for display
+    // Niveles de jerarquía (Públicos para lectura)
     match /hierarchyLevels/{levelId} {
         allow read: if true;
         allow write: if isAdmin();
     }
     
-    // Instructors are public for display
+    // Instructores (Públicos para lectura)
     match /instructors/{instructorId} {
         allow read: if true;
         allow write: if isAdmin() || isReception();
     }
     
-    // Members must be readable by the kiosk to verify DNI
+    // Miembros (Lectura pública para validación en Kiosko)
     match /members/{memberId} {
       allow read: if true;
       allow write: if isAdmin() || isReception();
     }
     
-    // Payments must be readable by the kiosk to verify access status
+    // Pagos (Lectura pública para validación de acceso en Kiosko)
     match /payments/{paymentId} {
-       allow read: if true; 
+       allow read: if true;
        allow write: if isAdmin() || isReception();
     }
     
-    // Check-in logs: Kiosk can create, Admins/Reception can read
+    // Logs de asistencia: Creación pública para el Kiosko
     match /checkinLogs/{logId} {
-      allow read: if isAdmin() || isReception();
       allow create: if true; 
+      allow read: if isAdmin() || isReception();
       allow update, delete: if isAdmin();
     }
 
-    // Staff Attendance: Kiosk can create, Staff can read (to see their own logs or summary)
+    // Asistencia de Personal: Creación pública para el Kiosko
     match /staffAttendance/{logId} {
-      allow read: if true; 
       allow create: if true;
+      allow read: if isAdmin() || isReception() || true; 
       allow update, delete: if isAdmin();
     }
     
-    // Admin Notifications: Kiosk can create, Admins see them
+    // Notificaciones de Admin: Creación pública para el Kiosko
     match /adminNotifications/{notifId} {
       allow create: if true; 
       allow read, write: if isAdmin() || isReception();
     }
     
-    // Accounting: Strictly for Admins
+    // Contabilidad: Estrictamente para Admins
     match /accountingEntries/{entryId} {
       allow read, write: if isAdmin();
     }

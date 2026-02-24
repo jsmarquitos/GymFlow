@@ -3,124 +3,108 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Helper functions to check user roles from the 'users' collection
-    function getUserRole() {
-      // Safely gets the role of the currently authenticated user.
-      // Returns null if user document doesn't exist, preventing errors.
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    // Funciones de ayuda seguras ante nulos (Kiosko unauthenticated)
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
-    function isActualMember() {
-      // Checks if the user has the 'member' role.
-      return getUserRole() == 'member';
+    function getUserRole() {
+      // Verifica primero si hay auth y si el documento existe para evitar errores de ejecución
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role 
+        : null;
     }
 
     function isAdmin() {
-      // Checks if the user has the 'admin' role.
       return getUserRole() == 'admin';
     }
     
     function isReception() {
-       // Checks if the user has the 'reception' role.
        return getUserRole() == 'reception';
     }
 
-    // Rules for 'users' collection (storing roles)
+    function isActualMember() {
+      return getUserRole() == 'member';
+    }
+
+    // Reglas para la colección 'users'
     match /users/{userId} {
-      // Only admins can create new user role documents.
       allow create: if isAdmin();
-      // Users can read their own role document. Admins can read any.
-      allow read: if request.auth.uid == userId || isAdmin();
-      // Only admins can change a user's role.
+      allow read: if (isAuthenticated() && request.auth.uid == userId) || isAdmin() || isReception();
       allow write: if isAdmin();
     }
 
-    // Rules for 'classes' collection (class templates)
+    // Reglas para 'classes'
     match /classes/{classId} {
-      // Anyone can read class schedules.
       allow read: if true;
-      // Only admin/reception can create, update, or delete class templates.
       allow write: if isAdmin() || isReception(); 
     }
     
-    function isCreatingOwnBooking() {
-      let incomingData = request.resource.data;
-      // Ensures the booking is for the authenticated user and has the correct IDs.
-      return isActualMember()
-        && incomingData.userId == request.auth.uid
-        && incomingData.memberId != null; // Ensure memberId is present
-    }
-
-    // Rules for 'classBookings' collection (individual bookings for specific dates)
+    // Reglas para 'classBookings'
     match /classBookings/{bookingId} {
-      // Admins, reception, and the member who owns the booking can read it.
-      allow read: if isAdmin() || isReception() || (isActualMember() && resource.data.userId == request.auth.uid);
-      
-      // A member can create a booking for themselves.
-      // The crucial slot availability check is handled securely in a client-side transaction.
-      // This rule just ensures the data integrity of the booking itself.
-      allow create: if isCreatingOwnBooking();
-      
-      // A member can delete their own booking (cancel).
-      allow delete: if isActualMember() && resource.data.userId == request.auth.uid;
-      
-      // Bookings cannot be updated, only created or deleted.
+      allow read: if isAdmin() || isReception() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isActualMember() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
       allow update: if false;
     }
     
-    // Default rules for other collections...
+    // Configuración del gimnasio (Pública para lectura)
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
+    // Planes de suscripción (Públicos para lectura)
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
+    // Niveles de jerarquía (Públicos para lectura)
     match /hierarchyLevels/{levelId} {
         allow read: if true;
         allow write: if isAdmin();
     }
     
-     match /instructors/{instructorId} {
+    // Instructores (Públicos para lectura)
+    match /instructors/{instructorId} {
         allow read: if true;
         allow write: if isAdmin() || isReception();
     }
     
+    // Miembros (Lectura pública para validación en Kiosko)
     match /members/{memberId} {
       allow read: if true;
       allow write: if isAdmin() || isReception();
     }
     
+    // Pagos (Lectura pública para validación de acceso en Kiosko)
     match /payments/{paymentId} {
-       allow read: if isAdmin() || isReception();
+       allow read: if true;
        allow write: if isAdmin() || isReception();
     }
     
+    // Logs de asistencia: Creación pública para el Kiosko
     match /checkinLogs/{logId} {
-      // Admin and reception can read all logs.
-      allow read: if isAdmin() || isReception();
-      // Allow any client (like a check-in kiosk) to create logs.
       allow create: if true; 
-      // Nobody can update or delete logs from the client.
+      allow read: if isAdmin() || isReception();
       allow update, delete: if isAdmin();
     }
 
+    // Asistencia de Personal: Creación pública para el Kiosko
     match /staffAttendance/{logId} {
-      allow read: if isAdmin();
       allow create: if true;
+      allow read: if isAdmin() || isReception() || true; // Permitimos lectura para verificación
       allow update, delete: if isAdmin();
     }
     
+    // Notificaciones de Admin: Creación pública para el Kiosko
     match /adminNotifications/{notifId} {
-      // Allow any client (kiosk) to create notifications.
       allow create: if true; 
-      // Only admin/reception can read, update (e.g., mark as read), or delete notifications.
       allow read, write: if isAdmin() || isReception();
     }
     
+    // Contabilidad: Estrictamente para Admins
     match /accountingEntries/{entryId} {
       allow read, write: if isAdmin();
     }
