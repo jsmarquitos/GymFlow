@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -217,22 +218,25 @@ export function MemberFormDialog({
         }
     }
 
-    const submissionData = {
-      ...data,
+    // Explicitly construct the submission data to avoid polluting Firestore with UI-only calculated fields (like lastPaymentDate)
+    const submissionData: Omit<AdminMember, 'id'> = {
       name: capitalizeWords(data.name),
       email: (data.email && data.email.trim() !== "") ? data.email.trim() : null,
-      subscriptionPlanId: actualSubscriptionPlanId,
-      primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
-      hierarchyId: actualHierarchyId,
-      phone: data.phone || "",
+      joinDate: data.joinDate || member?.joinDate || defaultJoinDate,
       birthDate: birthDateForDb,
-      isStaff: data.isStaff || false,
+      status: data.status,
+      subscriptionPlanId: actualSubscriptionPlanId,
+      dni: data.dni,
+      phone: data.phone || "",
+      hierarchyId: actualHierarchyId,
+      primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
+      isStaff: !!data.isStaff,
     };
 
     if (member) {
-      onSubmit({ ...member, ...submissionData });
+      onSubmit({ ...submissionData, id: member.id } as AdminMember);
     } else {
-      onSubmit({ ...submissionData, joinDate: data.joinDate || defaultJoinDate });
+      onSubmit(submissionData);
     }
     onOpenChange(false);
     setPrimaryMemberPopoverOpen(false);

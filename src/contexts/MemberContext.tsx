@@ -93,14 +93,22 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>): Promise<AdminMember | undefined> => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return undefined; }
     try {
+      // Create a clean object with only persistable fields to avoid undefined values in Firestore
       const memberToAdd = { 
-        ...newMemberData, 
-        primaryMemberId: newMemberData.primaryMemberId || null,
-        phone: newMemberData.phone || null,
+        name: newMemberData.name,
+        email: newMemberData.email || null,
+        joinDate: newMemberData.joinDate,
         birthDate: newMemberData.birthDate || null,
+        status: newMemberData.status,
+        subscriptionPlanId: newMemberData.subscriptionPlanId || null,
+        dni: newMemberData.dni || null,
+        phone: newMemberData.phone || null,
+        hierarchyId: newMemberData.hierarchyId || null,
+        primaryMemberId: newMemberData.primaryMemberId || null,
+        isStaff: !!newMemberData.isStaff,
       };
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
-      return { ...memberToAdd, id: docRef.id }; 
+      return { ...memberToAdd, id: docRef.id } as AdminMember; 
     } catch (error) {
       console.error("Error al añadir miembro a Firestore (MemberContext):", error);
       return undefined;
@@ -110,13 +118,22 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const updateMember = useCallback(async (updatedMemberData: AdminMember) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
+      // Define precisely which fields to send to Firestore to avoid 'undefined' values
+      // and to prevent persisting UI-calculated fields like 'lastPaymentDate'.
       const memberToUpdate = { 
-        ...updatedMemberData, 
-        primaryMemberId: updatedMemberData.primaryMemberId || null,
-        phone: updatedMemberData.phone || null,
+        name: updatedMemberData.name,
+        email: updatedMemberData.email || null,
+        joinDate: updatedMemberData.joinDate,
         birthDate: updatedMemberData.birthDate || null,
+        status: updatedMemberData.status,
+        subscriptionPlanId: updatedMemberData.subscriptionPlanId || null,
+        dni: updatedMemberData.dni || null,
+        phone: updatedMemberData.phone || null,
+        hierarchyId: updatedMemberData.hierarchyId || null,
+        primaryMemberId: updatedMemberData.primaryMemberId || null,
+        isStaff: !!updatedMemberData.isStaff,
       };
-      const memberDocRef = doc(db, MEMBERS_COLLECTION, memberToUpdate.id);
+      const memberDocRef = doc(db, MEMBERS_COLLECTION, updatedMemberData.id);
       await updateDoc(memberDocRef, memberToUpdate);
     } catch (error) {
       console.error("Error al actualizar miembro en Firestore (MemberContext):", error);
@@ -158,8 +175,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
 
   const getMemberById = useCallback((memberId: string): AdminMember | undefined => {
-    // This now references the local state, which is fine since the table gets members from context.
-    // If you were calling this from a server action, you'd need a direct DB query.
     return members.find(member => member.id === memberId);
   }, [members]);
 
