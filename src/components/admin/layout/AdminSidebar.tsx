@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2, LifeBuoy, Clock } from "lucide-react"; 
-import type { NavItemConfig, UserRole } from "@/types";
+import type { NavItemConfig } from "@/types";
 import { cn } from "@/lib/utils";
 import {
   Sidebar,
@@ -16,14 +16,13 @@ import {
   useSidebar
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { Button } from "@/components/ui/button"; 
-import { useAuth } from "@/hooks/useAuth"; // Import useAuth
+import { useAuth } from "@/hooks/useAuth";
 
 const adminNavItems: NavItemConfig[] = [
   { href: "/admin/members", label: "Miembros", icon: Users, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/payments", label: "Pagos", icon: Receipt, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, allowedRoles: ['admin', 'reception'] },
-  { href: "/admin/staff-attendance", label: "Asistencia Personal", icon: Clock, allowedRoles: ['admin'] },
+  { href: "/admin/staff-attendance", label: "Asistencias del Personal", icon: Clock, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, allowedRoles: ['admin', 'reception'] }, 
   { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },
@@ -37,10 +36,10 @@ const adminNavItems: NavItemConfig[] = [
 export function AdminSidebar() {
   const pathname = usePathname();
   const { state: sidebarState, isMobile } = useSidebar();
-  const { user } = useAuth(); // Get current user
+  const { user } = useAuth();
 
   const visibleNavItems = adminNavItems.filter(item => {
-    if (!user || !user.role) return false; // User not loaded or no role
+    if (!user || !user.role) return false;
     return item.allowedRoles?.includes(user.role);
   });
 

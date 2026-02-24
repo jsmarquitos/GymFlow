@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { AdminMember, SubscriptionPlan, HierarchyLevel } from "@/types";
@@ -6,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableCap
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle, Link2, AlertCircle, Clock, CalendarClock } from "lucide-react"; 
+import { Edit, Trash2, MoreHorizontal, Star, Users, Home, CalendarDays, ShieldCheck, ShieldAlert, ShieldOff, UserCircle, Link2, AlertCircle, Clock, CalendarClock, Briefcase } from "lucide-react"; 
 import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
@@ -192,6 +191,11 @@ export function MembersTable({
                     {member.name}
                     {member.subscriptionPlanId === VIP_PLAN_ID && (
                       <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
+                    )}
+                    {member.isStaff && (
+                      <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200 text-[10px] h-5 py-0 px-1.5 flex items-center">
+                        <Briefcase className="mr-1 h-3 w-3" /> Staff
+                      </Badge>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground">
