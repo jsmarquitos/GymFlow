@@ -3,72 +3,52 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
   
-    // Helper functions to check user roles from the 'users' collection
-    function getUserRole() {
-      // Safely gets the role of the currently authenticated user.
-      // Returns null if user document doesn't exist, preventing errors.
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    // Helper functions to check user roles safely
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
-    function isActualMember() {
-      // Checks if the user has the 'member' role.
-      return getUserRole() == 'member';
+    function getUserRole() {
+      // Safely gets the role, returning null if not authenticated or doc doesn't exist
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role 
+        : null;
     }
 
     function isAdmin() {
-      // Checks if the user has the 'admin' role.
       return getUserRole() == 'admin';
     }
     
     function isReception() {
-       // Checks if the user has the 'reception' role.
        return getUserRole() == 'reception';
+    }
+
+    function isActualMember() {
+      return getUserRole() == 'member';
     }
 
     // Rules for 'users' collection (storing roles)
     match /users/{userId} {
-      // Only admins can create new user role documents.
       allow create: if isAdmin();
-      // Users can read their own role document. Admins can read any.
-      allow read: if request.auth.uid == userId || isAdmin();
-      // Only admins can change a user's role.
+      allow read: if request.auth.uid == userId || isAdmin() || isReception();
       allow write: if isAdmin();
     }
 
-    // Rules for 'classes' collection (class templates)
+    // Rules for 'classes' collection
     match /classes/{classId} {
-      // Anyone can read class schedules.
       allow read: if true;
-      // Only admin/reception can create, update, or delete class templates.
       allow write: if isAdmin() || isReception(); 
     }
     
-    function isCreatingOwnBooking() {
-      let incomingData = request.resource.data;
-      // Ensures the booking is for the authenticated user and has the correct IDs.
-      return isActualMember()
-        && incomingData.userId == request.auth.uid
-        && incomingData.memberId != null; // Ensure memberId is present
-    }
-
-    // Rules for 'classBookings' collection (individual bookings for specific dates)
+    // Rules for 'classBookings' collection
     match /classBookings/{bookingId} {
-      // Admins, reception, and the member who owns the booking can read it.
-      allow read: if isAdmin() || isReception() || (isActualMember() && resource.data.userId == request.auth.uid);
-      
-      // A member can create a booking for themselves.
-      // The crucial slot availability check is handled securely in a client-side transaction.
-      // This rule just ensures the data integrity of the booking itself.
-      allow create: if isCreatingOwnBooking();
-      
-      // A member can delete their own booking (cancel).
-      allow delete: if isActualMember() && resource.data.userId == request.auth.uid;
-      
-      // Bookings cannot be updated, only created or deleted.
+      allow read: if isAdmin() || isReception() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isActualMember() && request.resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
       allow update: if false;
     }
     
-    // Default rules for other collections...
+    // Default rules for other collections
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -95,7 +75,8 @@ service cloud.firestore {
     }
     
     match /payments/{paymentId} {
-       allow read: if isAdmin() || isReception();
+       // Kiosk needs to read payments to verify member status
+       allow read: if true; 
        allow write: if isAdmin() || isReception();
     }
     
@@ -106,7 +87,8 @@ service cloud.firestore {
     }
 
     match /staffAttendance/{logId} {
-      allow read: if isAdmin() || isReception();
+      // Staff needs to read logs, kiosk needs to create them
+      allow read: if true; 
       allow create: if true;
       allow update, delete: if isAdmin();
     }
