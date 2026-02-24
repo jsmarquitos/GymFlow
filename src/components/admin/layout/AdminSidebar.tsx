@@ -1,9 +1,8 @@
-
 'use client';
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2, LifeBuoy } from "lucide-react"; // Added LifeBuoy
+import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2, LifeBuoy, Clock } from "lucide-react"; 
 import type { NavItemConfig, UserRole } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -24,6 +23,7 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/members", label: "Miembros", icon: Users, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/payments", label: "Pagos", icon: Receipt, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/attendance", label: "Asistencias", icon: ClipboardList, allowedRoles: ['admin', 'reception'] },
+  { href: "/admin/staff-attendance", label: "Asistencia Personal", icon: Clock, allowedRoles: ['admin'] },
   { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, allowedRoles: ['admin', 'reception'] }, 
   { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },

@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -106,6 +105,12 @@ service cloud.firestore {
       // Allow any client (like a check-in kiosk) to create logs.
       allow create: if true; 
       // Nobody can update or delete logs from the client.
+      allow update, delete: if isAdmin();
+    }
+
+    match /staffAttendance/{logId} {
+      allow read: if isAdmin();
+      allow create: if true;
       allow update, delete: if isAdmin();
     }
     

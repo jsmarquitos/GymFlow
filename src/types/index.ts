@@ -1,4 +1,3 @@
-
 import type { LucideIcon } from 'lucide-react';
 import type { FieldValue } from 'firebase/firestore'; 
 
@@ -52,7 +51,8 @@ export interface AdminMember {
   dni?: string;
   phone?: string;
   hierarchyId?: string | null;
-  primaryMemberId?: string | null; 
+  primaryMemberId?: string | null;
+  isStaff?: boolean; // New field for receptionists
 }
 
 export type PaymentStatus = 'Pagado' | 'Pendiente' | 'Vencido' | 'Cancelado';
@@ -115,12 +115,14 @@ export interface MemberDisplayInfo {
   paidUntil?: string;
   hierarchyName?: string;
   message: string;
-  messageType: "success" | "warning" | "error";
+  messageType: "success" | "warning" | "error" | "info";
   isVip?: boolean; 
   isDependent?: boolean; 
   isBonificado?: boolean;
   primaryMemberName?: string;
   isBirthday?: boolean;
+  isStaff?: boolean; // New field to trigger staff UI
+  memberId?: string;
 }
 
 
@@ -132,6 +134,15 @@ export interface CheckinLogEntry {
   timestamp: string; 
   statusShown: 'success' | 'warning' | 'error' | 'info'; 
   messageShown: string;
+}
+
+export interface StaffAttendanceLog {
+  id: string;
+  staffId: string;
+  staffName: string;
+  dni: string;
+  timestamp: string;
+  type: 'entrada' | 'salida';
 }
 
 export type AdminNotificationStatus = 'success' | 'error' | 'warning' | 'info';
@@ -208,5 +219,3 @@ export type SecurityRuleContext = {
   operation: 'get' | 'list' | 'create' | 'update' | 'delete';
   requestResourceData?: any;
 };
-
-    

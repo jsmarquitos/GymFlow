@@ -1,8 +1,7 @@
-
 'use server';
 
 import { db } from '@/lib/firebaseConfig';
-import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry, MemberDisplayInfo } from '@/types';
+import type { AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry, MemberDisplayInfo, StaffAttendanceLog } from '@/types';
 import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { formatDate, VIP_PLAN_ID, VIP_PLAN_NAME, BONIFICADO_PLAN_ID, BONIFICADO_PLAN_NAME } from '@/lib/constants';
@@ -12,6 +11,7 @@ const MEMBERS_COLLECTION = 'members';
 const PLANS_COLLECTION = 'subscriptionPlans';
 const PAYMENTS_COLLECTION = 'payments';
 const CHECKIN_LOGS_COLLECTION = 'checkinLogs';
+const STAFF_ATTENDANCE_COLLECTION = 'staffAttendance';
 const ADMIN_NOTIFICATIONS_COLLECTION = 'adminNotifications';
 
 async function logCheckinEvent(logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>): Promise<void> {
@@ -59,6 +59,18 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   const memberDoc = querySnapshot.docs[0];
   const member = { id: memberDoc.id, ...memberDoc.data() } as AdminMember;
   const firstName = member.name.trim().split(" ")[0];
+
+  // Logic for STAFF / Receptionists
+  if (member.isStaff) {
+    return {
+      name: member.name,
+      status: member.status,
+      message: `Hola ${firstName}, ¿vienes a trabajar o a entrenar?`,
+      messageType: 'info',
+      isStaff: true,
+      memberId: member.id
+    };
+  }
 
   const isBirthday = ((birthDateString: string | null | undefined): boolean => {
     if (!birthDateString) return false;
@@ -200,4 +212,46 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
   await logAdminNotification({ dniSearched: dni, memberId: member.id, memberName: member.name, checkinMessage: result.message, checkinStatus: result.messageType });
 
   return result;
+}
+
+export async function processStaffClocking(memberId: string, type: 'entrada' | 'salida'): Promise<{ success: boolean, message: string }> {
+  if (!db) return { success: false, message: "Error de base de datos" };
+  
+  try {
+    const memberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, memberId));
+    if (!memberDoc.exists()) return { success: false, message: "Miembro no encontrado" };
+    
+    const member = memberDoc.data() as AdminMember;
+    const log: Omit<StaffAttendanceLog, 'id'> = {
+      staffId: memberId,
+      staffName: member.name,
+      dni: member.dni || '',
+      timestamp: new Date().toISOString(),
+      type: type
+    };
+    
+    await addDoc(collection(db, STAFF_ATTENDANCE_COLLECTION), log);
+    return { 
+      success: true, 
+      message: `Registro de ${type} laboral exitoso para ${member.name.split(' ')[0]}.` 
+    };
+  } catch (error) {
+    console.error("Error logging staff clocking:", error);
+    return { success: false, message: "Error al registrar asistencia laboral." };
+  }
+}
+
+export async function processMemberAccessFromStaff(memberId: string): Promise<MemberDisplayInfo | { isError: true, message: string, messageType: 'info' | 'error' }> {
+  if (!db) return { isError: true, message: "Error de base de datos", messageType: 'error' };
+  const memberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, memberId));
+  if (!memberDoc.exists()) return { isError: true, message: "Miembro no encontrado", messageType: 'error' };
+  
+  const member = memberDoc.data() as AdminMember;
+  // Temporary bypass isStaff to treat as normal member checkin logic
+  const originalIsStaff = member.isStaff;
+  member.isStaff = false; 
+  
+  // We need to re-run the DNI logic but targeting this ID.
+  // For simplicity, we just call the main processCheckin with the DNI.
+  return processCheckin(member.dni || '');
 }

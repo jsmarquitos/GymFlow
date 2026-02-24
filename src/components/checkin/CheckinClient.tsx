@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon, PartyPopper, Award } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, FileText, Star, Users2Icon, PartyPopper, Award, Briefcase, LogOut, LogIn } from "lucide-react";
 import type { MemberDisplayInfo } from "@/types";
 import { cn } from "@/lib/utils";
-import { processCheckin } from "@/app/checkin/actions";
+import { processCheckin, processStaffClocking, processMemberAccessFromStaff } from "@/app/checkin/actions";
+import { useToast } from "@/hooks/use-toast";
 
 const checkinFormSchema = z.object({
   dni: z.string()
@@ -33,9 +34,11 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [memberDisplayInfo, setMemberDisplayInfo] = useState<MemberDisplayInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isStaffMode, setIsStaffMode] = useState(false);
   const resetTimerRef = useRef<NodeJS.Timeout | null>(null);
   const dniInputRef = useRef<HTMLInputElement>(null);
   const [showConfetti, setShowConfetti] = useState(false);
+  const { toast } = useToast();
   const [windowSize, setWindowSize] = useState<{ width: number | undefined, height: number | undefined }>({
     width: undefined,
     height: undefined,
@@ -81,6 +84,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     setError(null);
     setIsSubmitting(false);
     setShowConfetti(false);
+    setIsStaffMode(false);
     onVipCheckinStatusChange(false);
     onBirthdayCheckinStatusChange(false);
     onCheckinStatusChange('idle');
@@ -88,7 +92,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
   }, [form, onVipCheckinStatusChange, onBirthdayCheckinStatusChange, onCheckinStatusChange, focusDniInput]);
 
   useEffect(() => {
-    if (memberDisplayInfo || error) {
+    if ((memberDisplayInfo || error) && !isStaffMode) {
       clearResetTimer();
       const duration = (memberDisplayInfo?.isBirthday || showConfetti) ? 7000 : 4000;
       resetTimerRef.current = setTimeout(() => {
@@ -98,7 +102,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     return () => {
       clearResetTimer();
     };
-  }, [memberDisplayInfo, error, handleClear, showConfetti]);
+  }, [memberDisplayInfo, error, handleClear, showConfetti, isStaffMode]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
@@ -132,6 +136,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       setError(result.message);
       onCheckinStatusChange(result.messageType);
     } else {
+      if (result.isStaff) {
+        setIsStaffMode(true);
+      }
       onVipCheckinStatusChange(!!result.isVip);
       onBirthdayCheckinStatusChange(!!result.isBirthday);
       if(result.isBirthday) {
@@ -145,6 +152,33 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     form.reset({ dni: "" });
   };
 
+  const handleStaffClocking = async (type: 'entrada' | 'salida') => {
+    if (!memberDisplayInfo?.memberId) return;
+    setIsSubmitting(true);
+    const result = await processStaffClocking(memberDisplayInfo.memberId, type);
+    if (result.success) {
+      toast({ title: "Asistencia Laboral", description: result.message });
+      handleClear();
+    } else {
+      setError(result.message);
+    }
+    setIsSubmitting(false);
+  };
+
+  const handleStaffMemberAccess = async () => {
+    if (!memberDisplayInfo?.memberId) return;
+    setIsSubmitting(true);
+    const result = await processMemberAccessFromStaff(memberDisplayInfo.memberId);
+    if ('isError' in result) {
+      setError(result.message);
+    } else {
+      setIsStaffMode(false); // Switch to normal member result UI
+      setMemberDisplayInfo(result);
+      onCheckinStatusChange(result.messageType);
+    }
+    setIsSubmitting(false);
+  };
+
 
   const getStatusColor = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isBirthday?: boolean, isBonificado?: boolean) => {
     if (isBirthday) return 'text-yellow-500 dark:text-yellow-300';
@@ -153,11 +187,13 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     if (status === "success") return "text-green-700 dark:text-green-300";
     if (status === "warning") return "text-orange-700 dark:text-orange-300";
     if (status === "error") return "text-red-700 dark:text-red-300";
+    if (status === "info") return "text-blue-700 dark:text-blue-300";
     return "text-foreground";
   };
 
-  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean, isBirthday?: boolean, isBonificado?: boolean) => {
+  const getStatusIconElement = (status: MemberDisplayInfo["messageType"], isVip?: boolean, isDependent?: boolean, isBirthday?: boolean, isBonificado?: boolean, isStaff?: boolean) => {
     const iconSize = "h-20 w-20";
+    if (isStaff) return <Briefcase className={cn(iconSize, "mx-auto")} />;
     if (isBirthday) return <PartyPopper className={cn(iconSize, "mx-auto")} />;
     if (isVip) return <Star className={cn(iconSize, "mx-auto")} />;
     if (isBonificado && status === 'success') return <Award className={cn(iconSize, "mx-auto")} />;
@@ -165,6 +201,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     if (status === "success") return <CheckCircle className={cn(iconSize, "mx-auto")} />;
     if (status === "warning") return <AlertTriangle className={cn(iconSize, "mx-auto")} />;
     if (status === "error") return <XCircle className={cn(iconSize, "mx-auto")} />;
+    if (status === "info") return <Briefcase className={cn(iconSize, "mx-auto")} />;
     return null;
   };
 
@@ -225,73 +262,113 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
               <XCircle className="h-24 w-24 mx-auto text-red-700 dark:text-red-300" />
               <p className="text-4xl font-semibold text-red-700 dark:text-red-300">Error en Check-in</p>
               <p className="text-lg text-muted-foreground">{error}</p>
+              <Button onClick={handleClear} variant="outline" className="mt-4">Volver</Button>
             </div>
           )}
 
           {memberDisplayInfo && (
             <div className={cn("text-center space-y-4 p-4 rounded-lg transition-colors duration-300")}>
               <div className={cn("mb-5", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado))}>
-                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado)}
+                {getStatusIconElement(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isDependent, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado, memberDisplayInfo.isStaff)}
               </div>
               <p className={cn("text-3xl font-bold", getStatusColor(memberDisplayInfo.messageType, memberDisplayInfo.isVip, memberDisplayInfo.isBirthday, memberDisplayInfo.isBonificado))}>{memberDisplayInfo.message}</p>
-              <Card className={cn("text-left mt-6 shadow-md",
-                memberDisplayInfo.isBirthday ? 'bg-yellow-100/70 dark:bg-yellow-800/30 border-yellow-500' :
-                memberDisplayInfo.isBonificado ? 'bg-purple-100/70 dark:bg-purple-800/30 border-purple-500' :
-                memberDisplayInfo.isVip ? 'bg-gray-200/80 dark:bg-gray-800/50 border-yellow-500' :
-                memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
-                memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
-                memberDisplayInfo.messageType === 'error' ? 'bg-red-100/70 dark:bg-red-700/40 border-red-500' :
-                'bg-background/70'
-              )}>
-                <CardHeader className="pb-3 pt-4 px-5">
-                  <CardTitle className={cn("text-2xl flex items-center",
-                    memberDisplayInfo.isBirthday ? 'text-yellow-700 dark:text-yellow-200' :
-                    memberDisplayInfo.isBonificado ? 'text-purple-700 dark:text-purple-200' :
-                    memberDisplayInfo.isVip ? 'text-yellow-400 dark:text-amber-200' :
-                    memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
-                    memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
-                    memberDisplayInfo.messageType === 'error' ? 'text-red-800 dark:text-red-200' :
-                    'text-primary'
-                  )}>
-                     <User className="mr-2.5 h-6 w-6" /> {memberDisplayInfo.name}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className={cn("space-y-2 text-lg px-5 pb-5",
-                   memberDisplayInfo.isBirthday ? 'text-yellow-800 dark:text-yellow-100' :
-                   memberDisplayInfo.isBonificado ? 'text-purple-800 dark:text-purple-100' :
-                   memberDisplayInfo.isVip ? 'text-gray-900 dark:text-gray-100' :
-                   memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
-                   memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
-                   memberDisplayInfo.messageType === 'error' ? 'text-red-900 dark:text-red-100' :
-                   ''
+              
+              {isStaffMode ? (
+                <div className="grid grid-cols-1 gap-4 mt-8">
+                  <div className="grid grid-cols-2 gap-4">
+                    <Button 
+                      variant="outline" 
+                      size="lg" 
+                      className="h-24 text-lg border-primary/50 hover:bg-primary/10"
+                      onClick={() => handleStaffClocking('entrada')}
+                      disabled={isSubmitting}
+                    >
+                      <LogIn className="mr-2 h-6 w-6 text-green-600" />
+                      Iniciar Turno
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="lg" 
+                      className="h-24 text-lg border-primary/50 hover:bg-primary/10"
+                      onClick={() => handleStaffClocking('salida')}
+                      disabled={isSubmitting}
+                    >
+                      <LogOut className="mr-2 h-6 w-6 text-red-600" />
+                      Finalizar Turno
+                    </Button>
+                  </div>
+                  <Button 
+                    variant="secondary" 
+                    size="lg" 
+                    className="h-16 text-lg w-full"
+                    onClick={handleStaffMemberAccess}
+                    disabled={isSubmitting}
+                  >
+                    <User className="mr-2 h-6 w-6" />
+                    Solo Acceso al Gimnasio
+                  </Button>
+                  <Button variant="ghost" onClick={handleClear} className="mt-4">Cancelar</Button>
+                </div>
+              ) : (
+                <Card className={cn("text-left mt-6 shadow-md",
+                  memberDisplayInfo.isBirthday ? 'bg-yellow-100/70 dark:bg-yellow-800/30 border-yellow-500' :
+                  memberDisplayInfo.isBonificado ? 'bg-purple-100/70 dark:bg-purple-800/30 border-purple-500' :
+                  memberDisplayInfo.isVip ? 'bg-gray-200/80 dark:bg-gray-800/50 border-yellow-500' :
+                  memberDisplayInfo.messageType === 'success' ? 'bg-green-100/70 dark:bg-green-700/40 border-green-500' :
+                  memberDisplayInfo.messageType === 'warning' ? 'bg-orange-100/70 dark:bg-orange-700/40 border-orange-500' :
+                  memberDisplayInfo.messageType === 'error' ? 'bg-red-100/70 dark:bg-red-700/40 border-red-500' :
+                  'bg-background/70'
                 )}>
-                  <div className="flex items-center">
-                    <FileText className="mr-2.5 h-5 w-5 text-muted-foreground" />
-                    <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
-                  </div>
-                  <div className="flex items-center">
-                    <span className={cn("mr-2.5 p-1 rounded-full h-3 w-3 inline-block",
-                      memberDisplayInfo.status === 'Activo' ? (
-                        memberDisplayInfo.messageType === 'success' ? 'bg-green-500' :
-                        'bg-gray-500'
-                      ) : memberDisplayInfo.status === 'Inactivo' ? 'bg-gray-500' : 'bg-red-500',
-                    )}></span>
-                    <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
-                  </div>
-                  {!memberDisplayInfo.isVip && !memberDisplayInfo.isBonificado && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
+                  <CardHeader className="pb-3 pt-4 px-5">
+                    <CardTitle className={cn("text-2xl flex items-center",
+                      memberDisplayInfo.isBirthday ? 'text-yellow-700 dark:text-yellow-200' :
+                      memberDisplayInfo.isBonificado ? 'text-purple-700 dark:text-purple-200' :
+                      memberDisplayInfo.isVip ? 'text-yellow-400 dark:text-amber-200' :
+                      memberDisplayInfo.messageType === 'success' ? 'text-green-800 dark:text-green-200' :
+                      memberDisplayInfo.messageType === 'warning' ? 'text-orange-800 dark:text-orange-200' :
+                      memberDisplayInfo.messageType === 'error' ? 'text-red-800 dark:text-red-200' :
+                      'text-primary'
+                    )}>
+                       <User className="mr-2.5 h-6 w-6" /> {memberDisplayInfo.name}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className={cn("space-y-2 text-lg px-5 pb-5",
+                     memberDisplayInfo.isBirthday ? 'text-yellow-800 dark:text-yellow-100' :
+                     memberDisplayInfo.isBonificado ? 'text-purple-800 dark:text-purple-100' :
+                     memberDisplayInfo.isVip ? 'text-gray-900 dark:text-gray-100' :
+                     memberDisplayInfo.messageType === 'success' ? 'text-green-900 dark:text-green-100' :
+                     memberDisplayInfo.messageType === 'warning' ? 'text-orange-900 dark:text-orange-100' :
+                     memberDisplayInfo.messageType === 'error' ? 'text-red-900 dark:text-red-100' :
+                     ''
+                  )}>
                     <div className="flex items-center">
-                        <CalendarClock className="mr-2.5 h-5 w-5 text-muted-foreground" />
-                        <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
+                      <FileText className="mr-2.5 h-5 w-5 text-muted-foreground" />
+                      <strong>Plan:</strong> <span className="ml-1.5">{memberDisplayInfo.planName || "N/A"}</span>
                     </div>
-                  )}
-                   {memberDisplayInfo.isDependent && memberDisplayInfo.primaryMemberName && (
-                    <div className="flex items-center text-base text-muted-foreground pt-1.5">
-                        <Users2Icon className="mr-2 h-4 w-4" />
-                        <span>Titular: {memberDisplayInfo.primaryMemberName}</span>
+                    <div className="flex items-center">
+                      <span className={cn("mr-2.5 p-1 rounded-full h-3 w-3 inline-block",
+                        memberDisplayInfo.status === 'Activo' ? (
+                          memberDisplayInfo.messageType === 'success' ? 'bg-green-500' :
+                          'bg-gray-500'
+                        ) : memberDisplayInfo.status === 'Inactivo' ? 'bg-gray-500' : 'bg-red-500',
+                      )}></span>
+                      <strong>Estado:</strong> <span className="ml-1.5">{memberDisplayInfo.status}</span>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                    {!memberDisplayInfo.isVip && !memberDisplayInfo.isBonificado && !memberDisplayInfo.isDependent && memberDisplayInfo.paidUntil && (
+                      <div className="flex items-center">
+                          <CalendarClock className="mr-2.5 h-5 w-5 text-muted-foreground" />
+                          <strong>Pagado hasta:</strong> <span className="ml-1.5">{memberDisplayInfo.paidUntil}</span>
+                      </div>
+                    )}
+                     {memberDisplayInfo.isDependent && memberDisplayInfo.primaryMemberName && (
+                      <div className="flex items-center text-base text-muted-foreground pt-1.5">
+                          <Users2Icon className="mr-2 h-4 w-4" />
+                          <span>Titular: {memberDisplayInfo.primaryMemberName}</span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
         </CardContent>

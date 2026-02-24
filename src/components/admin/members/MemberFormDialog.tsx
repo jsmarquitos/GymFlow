@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -21,6 +20,7 @@ import { format, parseISO, parse, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useGymSettings } from "@/hooks/useGymSettings";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
@@ -45,6 +45,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   subscriptionPlanId: z.string().nullable().optional(),
   joinDate: z.string().optional(),
   primaryMemberId: z.string().nullable().optional(),
+  isStaff: z.boolean().optional(),
 }).superRefine((data, ctx) => {
   const isAdherenteMode = data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE;
 
@@ -141,6 +142,7 @@ export function MemberFormDialog({
       joinDate: defaultJoinDate,
       primaryMemberId: null,
       birthDate: null,
+      isStaff: false,
     },
   });
 
@@ -160,12 +162,13 @@ export function MemberFormDialog({
           name: member.name,
           dni: member.dni || "",
           phone: member.phone || "",
-          email: member.email || "", // Use member.email or empty string
+          email: member.email || "", 
           status: member.status,
           subscriptionPlanId: formSubscriptionPlanId,
           joinDate: member.joinDate,
           primaryMemberId: member.primaryMemberId || null,
           birthDate: member.birthDate ? format(parseISO(member.birthDate), 'dd/MM/yyyy') : null,
+          isStaff: member.isStaff || false,
         });
       } else {
         form.reset({
@@ -179,6 +182,7 @@ export function MemberFormDialog({
           joinDate: defaultJoinDate,
           primaryMemberId: null,
           birthDate: null,
+          isStaff: false,
         });
       }
     }
@@ -216,12 +220,13 @@ export function MemberFormDialog({
     const submissionData = {
       ...data,
       name: capitalizeWords(data.name),
-      email: (data.email && data.email.trim() !== "") ? data.email.trim() : null, // Convert empty/undefined email to null
+      email: (data.email && data.email.trim() !== "") ? data.email.trim() : null,
       subscriptionPlanId: actualSubscriptionPlanId,
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
       hierarchyId: actualHierarchyId,
       phone: data.phone || "",
       birthDate: birthDateForDb,
+      isStaff: data.isStaff || false,
     };
 
     if (member) {
@@ -355,6 +360,28 @@ export function MemberFormDialog({
                     </FormItem>
                   )}
                 />
+                
+                <FormField
+                  control={form.control}
+                  name="isStaff"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 bg-muted/20">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>¿Es Personal / Recepcionista?</FormLabel>
+                        <FormDescription>
+                          Marcar si este miembro debe registrar ingreso y egreso laboral en el check-in.
+                        </FormDescription>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={form.control}
                   name="phone"
