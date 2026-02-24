@@ -43,13 +43,13 @@ service cloud.firestore {
       allow update: if false;
     }
     
-    // Configuración del gimnasio (Pública para lectura en Kiosko)
+    // Configuración del gimnasio (Lectura pública para el Kiosko)
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    // Planes de suscripción (Públicos para lectura en Kiosko)
+    // Planes de suscripción (Lectura pública para el Kiosko)
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -79,21 +79,21 @@ service cloud.firestore {
        allow write: if isAdmin() || isReception();
     }
     
-    // Logs de asistencia: Creación pública para el Kiosko, lectura para personal
+    // Logs de asistencia: Creación pública para el Kiosko
     match /checkinLogs/{logId} {
       allow create: if true; 
       allow read: if isAuthenticated();
       allow update, delete: if isAdmin();
     }
 
-    // Asistencia de Personal: Creación pública para el Kiosko, lectura para personal
+    // Asistencia de Personal: Creación pública para el Kiosko
     match /staffAttendance/{logId} {
       allow create: if true;
       allow read: if isAuthenticated();
       allow update, delete: if isAdmin();
     }
     
-    // Notificaciones de Admin: Creación pública, lectura para personal
+    // Notificaciones de Admin: Creación pública para el Kiosko
     match /adminNotifications/{notifId} {
       allow create: if true; 
       allow read, write: if isAuthenticated();
