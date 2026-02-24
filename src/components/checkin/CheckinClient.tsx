@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -104,21 +105,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     };
   }, [memberDisplayInfo, error, handleClear, showConfetti, isStaffMode]);
 
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        if (!memberDisplayInfo && !error && !isSubmitting) {
-          focusDniInput();
-        }
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [memberDisplayInfo, error, isSubmitting, focusDniInput]);
-
-
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
     setIsSubmitting(true);
     setMemberDisplayInfo(null);
@@ -128,55 +114,81 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     onBirthdayCheckinStatusChange(false);
     onCheckinStatusChange('idle');
 
-    await new Promise(resolve => setTimeout(resolve, 700));
+    try {
+      const result = await processCheckin(data.dni);
 
-    const result = await processCheckin(data.dni);
-
-    if ('isError' in result) {
-      setError(result.message);
-      onCheckinStatusChange(result.messageType);
-    } else {
-      if (result.isStaff) {
-        setIsStaffMode(true);
+      if ('isError' in result) {
+        setError(result.message);
+        onCheckinStatusChange(result.messageType);
+      } else {
+        if (result.isStaff) {
+          setIsStaffMode(true);
+        }
+        onVipCheckinStatusChange(!!result.isVip);
+        onBirthdayCheckinStatusChange(!!result.isBirthday);
+        if(result.isBirthday) {
+          setShowConfetti(true);
+        }
+        onCheckinStatusChange(result.messageType);
+        setMemberDisplayInfo(result);
       }
-      onVipCheckinStatusChange(!!result.isVip);
-      onBirthdayCheckinStatusChange(!!result.isBirthday);
-      if(result.isBirthday) {
-        setShowConfetti(true);
-      }
-      onCheckinStatusChange(result.messageType);
-      setMemberDisplayInfo(result);
+    } catch (e: any) {
+      setError("Error de comunicación con el servidor. Intenta de nuevo.");
+      console.error("Checkin submission error:", e);
+    } finally {
+      setIsSubmitting(false);
+      form.reset({ dni: "" });
     }
-    
-    setIsSubmitting(false);
-    form.reset({ dni: "" });
   };
 
   const handleStaffClocking = async (type: 'entrada' | 'salida') => {
     if (!memberDisplayInfo?.memberId) return;
+    
     setIsSubmitting(true);
-    const result = await processStaffClocking(memberDisplayInfo.memberId, type);
-    if (result.success) {
-      toast({ title: "Asistencia Laboral", description: result.message });
-      handleClear();
-    } else {
-      setError(result.message);
+    setError(null);
+
+    try {
+      const result = await processStaffClocking(memberDisplayInfo.memberId, type);
+      if (result.success) {
+        toast({ title: "Asistencia Laboral", description: result.message });
+        handleClear();
+      } else {
+        setError(result.message);
+        setMemberDisplayInfo(null); // Clear member info to show error screen
+        setIsStaffMode(false);
+      }
+    } catch (e: any) {
+      setError("Error al procesar el registro laboral.");
+      setMemberDisplayInfo(null);
+      setIsStaffMode(false);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
   const handleStaffMemberAccess = async () => {
     if (!memberDisplayInfo?.memberId) return;
     setIsSubmitting(true);
-    const result = await processMemberAccessFromStaff(memberDisplayInfo.memberId);
-    if ('isError' in result) {
-      setError(result.message);
-    } else {
-      setIsStaffMode(false); // Switch to normal member result UI
-      setMemberDisplayInfo(result);
-      onCheckinStatusChange(result.messageType);
+    setError(null);
+
+    try {
+      const result = await processMemberAccessFromStaff(memberDisplayInfo.memberId);
+      if ('isError' in result) {
+        setError(result.message);
+        setMemberDisplayInfo(null);
+        setIsStaffMode(false);
+      } else {
+        setIsStaffMode(false); // Switch to normal member result UI
+        setMemberDisplayInfo(result);
+        onCheckinStatusChange(result.messageType);
+      }
+    } catch (e: any) {
+      setError("Error al procesar el acceso como miembro.");
+      setMemberDisplayInfo(null);
+      setIsStaffMode(false);
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   };
 
 
@@ -207,9 +219,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
 
   const handleDniChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { value } = event.target;
-    form.setValue('dni', value, { shouldValidate: true });
-    if (value.length === 8 && !isSubmitting && !memberDisplayInfo && !error) {
-      checkinFormSchema.shape.dni.safeParse(value).success && form.handleSubmit(onSubmit)();
+    const numericValue = value.replace(/\D/g, '');
+    form.setValue('dni', numericValue, { shouldValidate: true });
+    if (numericValue.length === 8 && !isSubmitting && !memberDisplayInfo && !error) {
+      form.handleSubmit(onSubmit)();
     }
   };
 
@@ -238,6 +251,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                           onChange={handleDniChange}
                           maxLength={8}
                           autoFocus
+                          disabled={isSubmitting}
                         />
                       </FormControl>
                       <FormMessage className="text-center text-lg mt-2" />
@@ -260,9 +274,9 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
           {error && !memberDisplayInfo && (
             <div className="text-center space-y-6 py-8">
               <XCircle className="h-24 w-24 mx-auto text-red-700 dark:text-red-300" />
-              <p className="text-4xl font-semibold text-red-700 dark:text-red-300">Error en Check-in</p>
+              <p className="text-4xl font-semibold text-red-700 dark:text-red-300">Aviso</p>
               <p className="text-lg text-muted-foreground">{error}</p>
-              <Button onClick={handleClear} variant="outline" className="mt-4">Volver</Button>
+              <Button onClick={handleClear} variant="outline" className="mt-4" size="lg">Volver a intentar</Button>
             </div>
           )}
 
@@ -279,21 +293,21 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                     <Button 
                       variant="outline" 
                       size="lg" 
-                      className="h-24 text-lg border-primary/50 hover:bg-primary/10"
+                      className="h-24 text-lg border-primary/50 hover:bg-primary/10 flex-col gap-1"
                       onClick={() => handleStaffClocking('entrada')}
                       disabled={isSubmitting}
                     >
-                      <LogIn className="mr-2 h-6 w-6 text-green-600" />
+                      <LogIn className="h-8 w-8 text-green-600" />
                       Iniciar Turno
                     </Button>
                     <Button 
                       variant="outline" 
                       size="lg" 
-                      className="h-24 text-lg border-primary/50 hover:bg-primary/10"
+                      className="h-24 text-lg border-primary/50 hover:bg-primary/10 flex-col gap-1"
                       onClick={() => handleStaffClocking('salida')}
                       disabled={isSubmitting}
                     >
-                      <LogOut className="mr-2 h-6 w-6 text-red-600" />
+                      <LogOut className="h-8 w-8 text-red-600" />
                       Finalizar Turno
                     </Button>
                   </div>
@@ -307,7 +321,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
                     <User className="mr-2 h-6 w-6" />
                     Solo Acceso al Gimnasio
                   </Button>
-                  <Button variant="ghost" onClick={handleClear} className="mt-4">Cancelar</Button>
+                  <Button variant="ghost" onClick={handleClear} className="mt-4" disabled={isSubmitting}>Cancelar</Button>
                 </div>
               ) : (
                 <Card className={cn("text-left mt-6 shadow-md",

@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebaseConfig';
@@ -215,11 +216,16 @@ export async function processCheckin(dni: string): Promise<MemberDisplayInfo | {
 }
 
 export async function processStaffClocking(memberId: string, type: 'entrada' | 'salida'): Promise<{ success: boolean, message: string }> {
-  if (!db) return { success: false, message: "Error de base de datos" };
+  if (!db) {
+    console.error("Database connection missing in processStaffClocking");
+    return { success: false, message: "Error de conexión con la base de datos." };
+  }
   
   try {
     const memberDoc = await getDoc(doc(db, MEMBERS_COLLECTION, memberId));
-    if (!memberDoc.exists()) return { success: false, message: "Miembro no encontrado" };
+    if (!memberDoc.exists()) {
+      return { success: false, message: "No se encontró el registro del recepcionista." };
+    }
     
     const member = memberDoc.data() as AdminMember;
     const log: Omit<StaffAttendanceLog, 'id'> = {
@@ -231,13 +237,14 @@ export async function processStaffClocking(memberId: string, type: 'entrada' | '
     };
     
     await addDoc(collection(db, STAFF_ATTENDANCE_COLLECTION), log);
+    const logTypeMsg = type === 'entrada' ? 'ingreso' : 'egreso';
     return { 
       success: true, 
-      message: `Registro de ${type} laboral exitoso para ${member.name.split(' ')[0]}.` 
+      message: `Registro de ${logTypeMsg} laboral exitoso para ${member.name.split(' ')[0]}.` 
     };
-  } catch (error) {
-    console.error("Error logging staff clocking:", error);
-    return { success: false, message: "Error al registrar asistencia laboral." };
+  } catch (error: any) {
+    console.error("Detailed error in processStaffClocking:", error);
+    return { success: false, message: `Error al registrar: ${error.message || "Error desconocido"}` };
   }
 }
 
@@ -247,11 +254,6 @@ export async function processMemberAccessFromStaff(memberId: string): Promise<Me
   if (!memberDoc.exists()) return { isError: true, message: "Miembro no encontrado", messageType: 'error' };
   
   const member = memberDoc.data() as AdminMember;
-  // Temporary bypass isStaff to treat as normal member checkin logic
-  const originalIsStaff = member.isStaff;
-  member.isStaff = false; 
-  
   // We need to re-run the DNI logic but targeting this ID.
-  // For simplicity, we just call the main processCheckin with the DNI.
   return processCheckin(member.dni || '');
 }
