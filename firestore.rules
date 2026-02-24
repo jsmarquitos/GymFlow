@@ -9,7 +9,6 @@ service cloud.firestore {
     }
 
     function getUserRole() {
-      // Retorna el rol del usuario o null si no está autenticado o no tiene documento
       return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role 
         : null;
@@ -21,10 +20,6 @@ service cloud.firestore {
     
     function isReception() {
        return getUserRole() == 'reception';
-    }
-
-    function isActualMember() {
-      return getUserRole() == 'member';
     }
 
     // Colección 'users'
@@ -43,18 +38,18 @@ service cloud.firestore {
     // Colección 'classBookings'
     match /classBookings/{bookingId} {
       allow read: if isAdmin() || isReception() || (isAuthenticated() && resource.data.userId == request.auth.uid);
-      allow create: if isActualMember() && request.resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
       allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
       allow update: if false;
     }
     
-    // Configuración del gimnasio (Pública para lectura)
+    // Configuración del gimnasio (Pública para lectura en Kiosko)
     match /gym_config/{docId} {
       allow read: if true;
       allow write: if isAdmin();
     }
     
-    // Planes de suscripción (Públicos para lectura)
+    // Planes de suscripción (Públicos para lectura en Kiosko)
     match /subscriptionPlans/{planId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -84,21 +79,21 @@ service cloud.firestore {
        allow write: if isAdmin() || isReception();
     }
     
-    // Logs de asistencia: Creación pública, lectura para personal autenticado
+    // Logs de asistencia: Creación pública para el Kiosko, lectura para personal
     match /checkinLogs/{logId} {
       allow create: if true; 
       allow read: if isAuthenticated();
       allow update, delete: if isAdmin();
     }
 
-    // Asistencia de Personal: Creación pública, lectura para personal autenticado
+    // Asistencia de Personal: Creación pública para el Kiosko, lectura para personal
     match /staffAttendance/{logId} {
       allow create: if true;
       allow read: if isAuthenticated();
       allow update, delete: if isAdmin();
     }
     
-    // Notificaciones de Admin: Creación pública, lectura y actualización para personal autenticado
+    // Notificaciones de Admin: Creación pública, lectura para personal
     match /adminNotifications/{notifId} {
       allow create: if true; 
       allow read, write: if isAuthenticated();

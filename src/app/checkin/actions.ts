@@ -1,4 +1,3 @@
-
 'use server';
 
 import { db } from '@/lib/firebaseConfig';
@@ -236,15 +235,17 @@ export async function processStaffClocking(memberId: string, type: 'entrada' | '
       type: type
     };
     
+    // Attempt the write. Firestore rules allow create: if true.
     await addDoc(collection(db, STAFF_ATTENDANCE_COLLECTION), log);
+    
     const logTypeMsg = type === 'entrada' ? 'ingreso' : 'egreso';
     return { 
       success: true, 
       message: `Registro de ${logTypeMsg} laboral exitoso para ${member.name.split(' ')[0]}.` 
     };
   } catch (error: any) {
-    console.error("Detailed error in processStaffClocking:", error);
-    return { success: false, message: `Error al registrar: ${error.message || "Error desconocido"}` };
+    console.error("Detailed error in processStaffClocking (Server Action):", error.message, error.code);
+    return { success: false, message: `Error de permisos o conexión al registrar asistencia laboral. Por favor, contacta al administrador.` };
   }
 }
 
@@ -254,6 +255,5 @@ export async function processMemberAccessFromStaff(memberId: string): Promise<Me
   if (!memberDoc.exists()) return { isError: true, message: "Miembro no encontrado", messageType: 'error' };
   
   const member = memberDoc.data() as AdminMember;
-  // We need to re-run the DNI logic but targeting this ID.
   return processCheckin(member.dni || '');
 }
