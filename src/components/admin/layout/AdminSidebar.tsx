@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Users, CreditCard, Activity, Receipt, Settings, UserCog, ClipboardList, BarChart, Landmark, Users2, LifeBuoy, Clock } from "lucide-react"; 
+import { Users, CreditCard, Activity, Receipt, Settings, ClipboardList, BarChart, Landmark, Users2, LifeBuoy, Clock } from "lucide-react"; 
 import type { NavItemConfig } from "@/types";
 import { cn } from "@/lib/utils";
 import {
@@ -25,7 +25,6 @@ const adminNavItems: NavItemConfig[] = [
   { href: "/admin/staff-attendance", label: "Asistencias del Personal", icon: Clock, allowedRoles: ['admin', 'reception'] },
   { href: "/admin/occupancy", label: "Ocupación", icon: BarChart, allowedRoles: ['admin', 'reception'] }, 
   { href: "/admin/classes", label: "Clases", icon: Activity, allowedRoles: ['admin', 'reception'] },
-  { href: "/admin/instructors", label: "Instructores", icon: UserCog, allowedRoles: ['admin'] },
   { href: "/admin/subscriptions", label: "Planes", icon: CreditCard, allowedRoles: ['admin'] },
   { href: "/admin/accounting", label: "Contabilidad", icon: Landmark, allowedRoles: ['admin'] }, 
   { href: "/admin/users", label: "Usuarios Sistema", icon: Users2, allowedRoles: ['admin'] },

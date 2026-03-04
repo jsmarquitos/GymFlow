@@ -1,0 +1,18 @@
+{
+  "yoga": {
+    "url": "https://picsum.photos/seed/yoga/600/400",
+    "hint": "yoga fitness"
+  },
+  "hiit": {
+    "url": "https://picsum.photos/seed/hiit/600/400",
+    "hint": "hiit gym"
+  },
+  "cycling": {
+    "url": "https://picsum.photos/seed/cycling/600/400",
+    "hint": "cycling gym"
+  },
+  "default": {
+    "url": "https://picsum.photos/seed/gym/600/400",
+    "hint": "gym fitness"
+  }
+}

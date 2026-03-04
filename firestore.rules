@@ -61,12 +61,6 @@ service cloud.firestore {
         allow write: if isAdmin();
     }
     
-    // Instructores (Públicos para lectura)
-    match /instructors/{instructorId} {
-        allow read: if true;
-        allow write: if isAdmin() || isReception();
-    }
-    
     // Miembros (Lectura pública para validación en Kiosko)
     match /members/{memberId} {
       allow read: if true;

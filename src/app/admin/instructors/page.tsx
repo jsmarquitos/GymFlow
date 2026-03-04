@@ -1,11 +1,7 @@
-
-import { InstructorsClient } from "@/components/admin/instructors/InstructorsClient";
-
-export default function AdminInstructorsPage() {
+export default function AdminInstructorsPagePlaceholder() {
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-semibold text-foreground">Gestión de Instructores</h2>
-      <InstructorsClient />
+    <div className="flex flex-col items-center justify-center min-h-[400px]">
+      <h2 className="text-xl font-semibold text-muted-foreground">Esta sección ha sido eliminada.</h2>
     </div>
   );
 }
