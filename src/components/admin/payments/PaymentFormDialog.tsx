@@ -14,7 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarIcon, Check, Search, User, CreditCard, DollarSign, X } from "lucide-react";
+import { CalendarIcon, Search, User, CreditCard, DollarSign, X, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -271,7 +271,7 @@ export function PaymentFormDialog({
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Fecha de Pago</FormLabel>
-                      <Popover>
+                      <Popover modal={true}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
@@ -280,7 +280,7 @@ export function PaymentFormDialog({
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
                         </PopoverContent>
                       </Popover>
@@ -352,7 +352,7 @@ export function PaymentFormDialog({
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Inicio del Período</FormLabel>
-                      <Popover>
+                      <Popover modal={true}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
@@ -361,7 +361,7 @@ export function PaymentFormDialog({
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>
@@ -375,7 +375,7 @@ export function PaymentFormDialog({
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Fin del Período</FormLabel>
-                      <Popover>
+                      <Popover modal={true}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
@@ -384,7 +384,7 @@ export function PaymentFormDialog({
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>
