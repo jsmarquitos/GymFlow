@@ -126,7 +126,6 @@ export function MemberFormDialog({
   const { members: allMembers, getDependentsOfMember } = useMembers();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
-  const [titularSearch, setTitularSearch] = useState('');
 
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
@@ -149,7 +148,6 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (isOpen) {
-      setTitularSearch(''); 
       if (member) {
         let formSubscriptionPlanId: string | null = member.subscriptionPlanId;
         if (member.primaryMemberId && !member.subscriptionPlanId) {
@@ -240,7 +238,6 @@ export function MemberFormDialog({
     }
     onOpenChange(false);
     setPrimaryMemberPopoverOpen(false);
-    setTitularSearch('');
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
@@ -287,13 +284,7 @@ export function MemberFormDialog({
 
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { 
-        onOpenChange(open); 
-        if (!open) {
-            setPrimaryMemberPopoverOpen(false);
-            setTitularSearch(''); 
-        }
-    }}>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh]">
         <DialogHeader>
           <DialogTitle>{member ? "Editar Miembro" : "Añadir Nuevo Miembro"}</DialogTitle>
@@ -483,10 +474,7 @@ export function MemberFormDialog({
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
                         <FormLabel>Vincular a Titular (Con Plan Familiar)</FormLabel>
-                        <Popover open={primaryMemberPopoverOpen} onOpenChange={(open) => {
-                           setPrimaryMemberPopoverOpen(open);
-                           if (!open) setTitularSearch(''); 
-                        }}>
+                        <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button
@@ -509,63 +497,41 @@ export function MemberFormDialog({
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                             <Command>
-                              <CommandInput 
-                                placeholder="Buscar titular (nombre o DNI)..."
-                                value={titularSearch}
-                                onValueChange={setTitularSearch}
-                              />
+                              <CommandInput placeholder="Buscar titular (nombre o DNI)..." />
                               <CommandList>
-                                {titularSearch.trim() === '' ? (
-                                  <div className="py-6 text-center text-sm text-muted-foreground">
-                                    Escribe el nombre o DNI del titular.
-                                  </div>
-                                ) : (
-                                  <>
-                                    <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
-                                    <CommandGroup>
-                                      {potentialPrimaryMembersList
-                                        .filter(pmItem => 
-                                          pmItem.label.toLowerCase().includes(titularSearch.toLowerCase())
-                                        )
-                                        .map(pmItem => (
-                                        <CommandItem
-                                          key={pmItem.id}
-                                          value={pmItem.label} 
-                                          onSelect={() => {
-                                            if (!pmItem.isDisabled) {
-                                              form.setValue('primaryMemberId', pmItem.id, {
-                                                shouldValidate: true,
-                                                shouldDirty: true,
-                                                shouldTouch: true
-                                              });
-                                              setPrimaryMemberPopoverOpen(false);
-                                              setTitularSearch(''); 
-                                            }
-                                          }}
-                                          disabled={pmItem.isDisabled}
-                                          className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
-                                        >
-                                          <Check
-                                            className={cn(
-                                              "mr-2 h-4 w-4",
-                                              pmItem.id === field.value
-                                                ? "opacity-100"
-                                                : "opacity-0"
-                                            )}
-                                          />
-                                          {pmItem.label}
-                                        </CommandItem>
-                                      )
-                                    )}
-                                    </CommandGroup>
-                                  </>
-                                )}
+                                <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
+                                <CommandGroup>
+                                  {potentialPrimaryMembersList.map(pmItem => (
+                                    <CommandItem
+                                      key={pmItem.id}
+                                      value={pmItem.label.toLowerCase()} 
+                                      onSelect={() => {
+                                        if (!pmItem.isDisabled) {
+                                          field.onChange(pmItem.id);
+                                          setPrimaryMemberPopoverOpen(false);
+                                        }
+                                      }}
+                                      disabled={pmItem.isDisabled}
+                                      className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          pmItem.id === field.value
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      {pmItem.label}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
                               </CommandList>
                             </Command>
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          Solo se listan miembros con Plan Familiar activo y cupo disponible. Escribe para buscar por nombre o DNI.
+                          Solo se listan miembros con Plan Familiar activo y cupo disponible.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -599,10 +565,7 @@ export function MemberFormDialog({
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">
               <DialogClose asChild>
-                <Button type="button" variant="outline" onClick={() => {
-                    setPrimaryMemberPopoverOpen(false);
-                    setTitularSearch('');
-                }}>Cancelar</Button>
+                <Button type="button" variant="outline">Cancelar</Button>
               </DialogClose>
               <Button type="submit">
                 {member ? "Guardar Cambios" : "Añadir Miembro"}

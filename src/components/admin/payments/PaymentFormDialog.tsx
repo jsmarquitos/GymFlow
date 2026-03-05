@@ -53,7 +53,7 @@ interface PaymentFormDialogProps {
 
 export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit, initialMemberInfo }: PaymentFormDialogProps) {
   
-  const [memberSearchTerm, setMemberSearchTerm] = useState('');
+  const [openMemberPopover, setOpenMemberPopover] = useState(false);
 
   const initialDefaultValues = useMemo(() => {
     const today = new Date();
@@ -77,7 +77,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   useEffect(() => {
     if (isOpen) {
-      setMemberSearchTerm(''); // Reset search on open
       if (paymentItem) {
         form.reset({
           memberId: paymentItem.memberId,
@@ -116,16 +115,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     onOpenChange(false);
   };
   
-  const filteredMembers = useMemo(() => {
-    if (!memberSearchTerm) return members;
-    return members.filter(
-      (member) =>
-        member.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
-        (member.dni && member.dni.includes(memberSearchTerm))
-    );
-  }, [members, memberSearchTerm]);
-
-
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -143,12 +132,13 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
               render={({ field }) => (
                 <FormItem> 
                   <FormLabel>Miembro</FormLabel>
-                  <Popover onOpenChange={() => setMemberSearchTerm('')}>
+                  <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                     <PopoverTrigger asChild>
                       <FormControl>
                         <Button
                           variant="outline"
                           role="combobox"
+                          aria-expanded={openMemberPopover}
                           className={cn(
                             "w-full justify-between",
                             !field.value && "text-muted-foreground"
@@ -164,21 +154,18 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       </FormControl>
                     </PopoverTrigger>
                     <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                      <Command filter={() => 1}>
-                        <CommandInput 
-                          placeholder="Buscar miembro por nombre o DNI..." 
-                          value={memberSearchTerm}
-                          onValueChange={setMemberSearchTerm}
-                        />
+                      <Command>
+                        <CommandInput placeholder="Buscar miembro por nombre o DNI..." />
                          <CommandList>
                           <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                           <CommandGroup>
-                            {filteredMembers.slice(0, 100).map((member) => (
+                            {members.map((member) => (
                               <CommandItem
-                                value={member.id} 
                                 key={member.id}
+                                value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()}
                                 onSelect={() => { 
                                   field.onChange(member.id);
+                                  setOpenMemberPopover(false);
                                 }}
                               >
                                 <Check

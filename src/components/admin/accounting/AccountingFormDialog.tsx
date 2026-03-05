@@ -55,7 +55,7 @@ interface AccountingFormDialogProps {
 
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
   const { members, isLoading: isLoadingMembers } = useMembers();
-  const [memberSearchTerm, setMemberSearchTerm] = useState('');
+  const [openMemberPopover, setOpenMemberPopover] = useState(false);
   
   const defaultTransactionDate = useMemo(() => {
     const d = new Date();
@@ -83,7 +83,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
 
   useEffect(() => {
     if (isOpen) {
-      setMemberSearchTerm('');
       if (entry) {
         form.reset({
           date: isValid(parseISO(entry.date)) ? parseISO(entry.date) : defaultTransactionDate,
@@ -142,15 +141,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   };
   
   const categoryOptions = transactionType === "Ingreso" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
-  const filteredMembers = useMemo(() => {
-    if (!memberSearchTerm) return members;
-    return members.filter(
-      (member) =>
-        member.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
-        (member.dni && member.dni.includes(memberSearchTerm))
-    );
-  }, [members, memberSearchTerm]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -236,23 +226,26 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     render={({ field }) => (
                       <FormItem> 
                         <FormLabel>Miembro (Opcional para cuotas)</FormLabel>
-                        <Popover onOpenChange={() => setMemberSearchTerm('')}>
+                        <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" className={cn("w-full justify-between",!field.value && "text-muted-foreground")}>
+                              <Button variant="outline" role="combobox" aria-expanded={openMemberPopover} className={cn("w-full justify-between",!field.value && "text-muted-foreground")}>
                                 {field.value ? members.find(m => m.id === field.value)?.name : "Selecciona un miembro"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command filter={() => 1}>
-                              <CommandInput placeholder="Buscar miembro por nombre o DNI..." value={memberSearchTerm} onValueChange={setMemberSearchTerm}/>
+                            <Command>
+                              <CommandInput placeholder="Buscar miembro por nombre o DNI..." />
                               <CommandList>
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
-                                  {filteredMembers.slice(0, 100).map((member) => (
-                                    <CommandItem value={member.id} key={member.id} onSelect={() => field.onChange(member.id)}>
+                                  {members.map((member) => (
+                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()} onSelect={() => { 
+                                      field.onChange(member.id);
+                                      setOpenMemberPopover(false);
+                                    }}>
                                       <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
                                       {member.name} (DNI: {member.dni || 'N/A'})
                                     </CommandItem>
