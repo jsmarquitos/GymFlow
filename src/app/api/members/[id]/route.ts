@@ -1,6 +1,20 @@
 
+import { NextResponse } from 'next/server';
+
 /**
- * Este archivo ha sido desactivado para evitar conflictos de rutas dinámicas en Next.js.
- * Toda la lógica se encuentra en /src/app/api/members/[userId]/route.ts
+ * @fileOverview This route handler is disabled to resolve Next.js dynamic path naming conflicts.
+ * The folder [id] conflicts with [userId] at the same hierarchical level.
+ * All logic has been consolidated into src/app/api/members/[userId]/route.ts.
  */
-export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  return NextResponse.json({ error: "Ruta deshabilitada. Use /api/members/[userId]" }, { status: 404 });
+}
+
+export async function PUT() {
+  return NextResponse.json({ error: "Ruta deshabilitada. Use /api/members/[userId]" }, { status: 404 });
+}
+
+export async function DELETE() {
+  return NextResponse.json({ error: "Ruta deshabilitada. Use /api/members/[userId]" }, { status: 404 });
+}

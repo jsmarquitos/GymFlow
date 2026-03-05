@@ -235,7 +235,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                   type="button" 
                                   variant="ghost" 
                                   size="sm" 
-                                  onClick={() => {
+                                  onPointerDown={(e) => {
+                                    e.preventDefault();
                                     field.onChange(null);
                                     setSearchQuery("");
                                   }}

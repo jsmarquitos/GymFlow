@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -108,29 +109,22 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     };
   }, [memberDisplayInfo, error, handleClear, showConfetti, isStaffMode]);
 
-  // Logging helpers (Client-side)
-  const logCheckinEvent = async (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
-    try {
-      await addDoc(collection(db!, 'checkinLogs'), {
-        ...logEntryData,
-        logId: uuidv4(),
-        timestamp: new Date().toISOString()
-      });
-    } catch (e) {
-      console.error("Error logging checkin:", e);
-    }
+  const logCheckinEvent = (logEntryData: Omit<CheckinLogEntry, 'logId' | 'timestamp'>) => {
+    if (!db) return;
+    addDoc(collection(db, 'checkinLogs'), {
+      ...logEntryData,
+      logId: uuidv4(),
+      timestamp: new Date().toISOString()
+    }).catch(e => console.error("Error background logging checkin:", e));
   };
 
-  const logAdminNotification = async (notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>) => {
-    try {
-      await addDoc(collection(db!, 'adminNotifications'), {
-        ...notificationData,
-        timestamp: new Date().toISOString(),
-        notifiedAdmin: false
-      });
-    } catch (e) {
-      console.error("Error logging admin notification:", e);
-    }
+  const logAdminNotification = (notificationData: Omit<AdminNotificationEntry, 'id' | 'timestamp' | 'notifiedAdmin'>) => {
+    if (!db) return;
+    addDoc(collection(db, 'adminNotifications'), {
+      ...notificationData,
+      timestamp: new Date().toISOString(),
+      notifiedAdmin: false
+    }).catch(e => console.error("Error background logging admin notification:", e));
   };
 
   const onSubmit: SubmitHandler<CheckinFormValues> = async (data) => {
@@ -149,17 +143,16 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     }
 
     try {
-      // 1. Find member by DNI
       const membersRef = collection(db, 'members');
       const q = query(membersRef, where("dni", "==", data.dni), limit(1));
       const querySnapshot = await getDocs(q);
 
       if (querySnapshot.empty) {
-        const errMsg = "DNI no encontrado. Por favor, verifica el número o consulta en recepción.";
+        const errMsg = "DNI no encontrado. Verificá el número o consultá en recepción.";
         setError(errMsg);
         onCheckinStatusChange('info');
-        await logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errMsg });
-        await logAdminNotification({ dniSearched: data.dni, checkinMessage: errMsg, checkinStatus: 'info' });
+        logCheckinEvent({ dniSearched: data.dni, statusShown: 'info', messageShown: errMsg });
+        logAdminNotification({ dniSearched: data.dni, checkinMessage: errMsg, checkinStatus: 'info' });
         setIsSubmitting(false);
         return;
       }
@@ -168,7 +161,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       const member = { id: memberDoc.id, ...memberDoc.data() } as AdminMember;
       const firstName = member.name.trim().split(" ")[0];
 
-      // Logic for STAFF
       if (member.isStaff) {
         setMemberDisplayInfo({
           name: member.name,
@@ -184,7 +176,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         return;
       }
 
-      // Check birthday
       const isBirthday = (() => {
         if (!member.birthDate) return false;
         const today = new Date();
@@ -192,18 +183,25 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         return today.getMonth() === bd.getMonth() && today.getDate() === bd.getDate();
       })();
 
-      // 2. Check Status
       if (member.status === 'Suspendido' || member.status === 'Inactivo') {
         const msg = `Acceso denegado. Tu cuenta está ${member.status.toLowerCase()}.`;
         const result: MemberDisplayInfo = { name: member.name, status: member.status, message: msg, messageType: "error", isBirthday };
         setMemberDisplayInfo(result);
         onCheckinStatusChange('error');
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'error', messageShown: msg });
+        logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'error', messageShown: msg });
         setIsSubmitting(false);
         return;
       }
 
-      // 3. Bonificado Logic
+      // Parallel fetch for speed
+      const [planDoc, paySnap] = await Promise.all([
+        member.subscriptionPlanId ? getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : Promise.resolve(null),
+        getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), limit(10)))
+      ]);
+
+      const plan = planDoc?.exists() ? planDoc.data() as SubscriptionPlan : null;
+      const planName = plan?.name || 'Sin Plan';
+
       if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
         const todayDay = getDay(new Date());
         if (![1, 3, 5].includes(todayDay)) {
@@ -211,27 +209,23 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
           const result: MemberDisplayInfo = { name: member.name, status: member.status, planName: BONIFICADO_PLAN_NAME, message: msg, messageType: "warning", isBonificado: true, isBirthday };
           setMemberDisplayInfo(result);
           onCheckinStatusChange('warning');
-          await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'warning', messageShown: msg });
+          logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'warning', messageShown: msg });
           setIsSubmitting(false);
           return;
         }
       }
 
-      // 4. General Access Validation
-      const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : null;
-      const plan = planDoc?.exists() ? planDoc.data() as SubscriptionPlan : null;
-      const planName = plan?.name || 'Sin Plan';
-
-      // Payments
-      const payQ = query(collection(db, 'payments'), where("memberId", "==", member.id), where("status", "==", "Pagado"), limit(10));
-      const paySnap = await getDocs(payQ);
-      const payments = paySnap.docs.map(d => d.data() as PaymentRecord).sort((a,b) => b.coveredPeriodEnd.localeCompare(a.coveredPeriodEnd));
+      const payments = paySnap.docs
+        .map(d => d.data() as PaymentRecord)
+        .filter(p => p.status === 'Pagado')
+        .sort((a,b) => b.coveredPeriodEnd.localeCompare(a.coveredPeriodEnd));
+      
       const latestPayment = payments[0] || null;
       const paidUntilDate = latestPayment ? new Date(`${latestPayment.coveredPeriodEnd}T00:00:00`) : null;
       const today = new Date(); today.setHours(0,0,0,0);
 
       if (member.status === 'Activo' && ((paidUntilDate && paidUntilDate >= today) || member.subscriptionPlanId === VIP_PLAN_ID)) {
-        const msg = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfruta tu día.` : `¡Bienvenido/a, ${firstName}!`;
+        const msg = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfrutá tu día.` : `¡Bienvenido/a, ${firstName}!`;
         const result: MemberDisplayInfo = { 
           name: member.name, 
           status: member.status, 
@@ -245,13 +239,14 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         setMemberDisplayInfo(result);
         onCheckinStatusChange('success');
         if (isBirthday) setShowConfetti(true);
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'success', messageShown: msg });
+        // Background logs
+        logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'success', messageShown: msg });
       } else {
-        const msg = "Pago vencido o sin registro. Por favor, regulariza tu situación en recepción.";
+        const msg = "Pago vencido o sin registro. Por favor, regularizá tu situación en recepción.";
         const result: MemberDisplayInfo = { name: member.name, status: member.status, planName, message: msg, messageType: "warning", isBirthday };
         setMemberDisplayInfo(result);
         onCheckinStatusChange('warning');
-        await logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'warning', messageShown: msg });
+        logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'warning', messageShown: msg });
       }
 
     } catch (e: any) {
@@ -287,10 +282,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
 
   const handleStaffMemberAccess = () => {
     if (!memberDisplayInfo?.memberId) return;
-    // Just re-run the process without staff mode
     setIsStaffMode(false);
-    // Triggering access as member by finding member again but skipping staff prompt
-    // For simplicity, we just clear and ask to enter DNI again or reuse the data
     handleClear(); 
     toast({ description: "Por favor, ingresa tu DNI nuevamente para acceder como miembro." });
   };
