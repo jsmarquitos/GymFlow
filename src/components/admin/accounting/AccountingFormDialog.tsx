@@ -255,11 +255,16 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
                                   {filteredMembers.map((member) => (
-                                    <CommandItem key={member.id} value={member.id} onSelect={() => { 
-                                      form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
-                                      setOpenMemberPopover(false);
-                                      setMemberSearch("");
-                                    }}>
+                                    <CommandItem 
+                                      key={member.id} 
+                                      value={member.id + member.name} 
+                                      onSelect={() => { 
+                                        form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
+                                        setOpenMemberPopover(false);
+                                        setMemberSearch("");
+                                      }}
+                                      onPointerDown={(e) => e.preventDefault()}
+                                    >
                                       <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
                                       {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
                                     </CommandItem>

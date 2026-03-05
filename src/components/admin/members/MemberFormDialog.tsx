@@ -420,7 +420,10 @@ export function MemberFormDialog({
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                          <PopoverContent 
+                            className="w-[--radix-popover-trigger-width] p-0" 
+                            onOpenAutoFocus={(e) => e.preventDefault()}
+                          >
                             <Command shouldFilter={false}>
                               <CommandInput 
                                 placeholder="Buscar titular (nombre o DNI)..." 
@@ -433,7 +436,7 @@ export function MemberFormDialog({
                                   {filteredPotentials.map(pmItem => (
                                     <CommandItem
                                       key={pmItem.id}
-                                      value={pmItem.id}
+                                      value={pmItem.id + pmItem.name}
                                       onSelect={() => {
                                         if (!pmItem.isDisabled) {
                                           field.onChange(pmItem.id);
@@ -441,6 +444,7 @@ export function MemberFormDialog({
                                           setMemberSearch("");
                                         }
                                       }}
+                                      onPointerDown={(e) => e.preventDefault()}
                                       disabled={pmItem.isDisabled}
                                       className={cn(pmItem.isDisabled && "opacity-50 cursor-not-allowed")}
                                     >
