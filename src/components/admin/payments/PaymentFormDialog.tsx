@@ -54,6 +54,7 @@ interface PaymentFormDialogProps {
 export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit, initialMemberInfo }: PaymentFormDialogProps) {
   
   const [openMemberPopover, setOpenMemberPopover] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
 
   const initialDefaultValues = useMemo(() => {
     const today = new Date();
@@ -97,6 +98,21 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       }
     }
   }, [paymentItem, isOpen, form, initialDefaultValues, initialMemberInfo]);
+
+  useEffect(() => {
+    if (!openMemberPopover) {
+      setMemberSearch("");
+    }
+  }, [openMemberPopover]);
+
+  const filteredMembers = useMemo(() => {
+    if (!memberSearch) return members;
+    const search = memberSearch.toLowerCase();
+    return members.filter(m => 
+      m.name.toLowerCase().includes(search) || 
+      (m.dni && m.dni.includes(search))
+    );
+  }, [members, memberSearch]);
 
   const handleSubmit: SubmitHandler<PaymentFormValues> = (data) => {
     const submissionData = {
@@ -151,18 +167,22 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       </FormControl>
                     </PopoverTrigger>
                     <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                      <Command>
-                        <CommandInput placeholder="Buscar por nombre o DNI..." />
+                      <Command shouldFilter={false}>
+                        <CommandInput 
+                          placeholder="Buscar por nombre o DNI..." 
+                          value={memberSearch}
+                          onValueChange={setMemberSearch}
+                        />
                         <CommandList>
                           <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                           <CommandGroup>
-                            {members.map((member) => (
+                            {filteredMembers.map((member) => (
                               <CommandItem
                                 key={member.id}
-                                value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()}
                                 onSelect={() => {
                                   form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                   setOpenMemberPopover(false);
+                                  setMemberSearch("");
                                 }}
                               >
                                 <Check

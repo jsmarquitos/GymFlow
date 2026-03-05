@@ -56,6 +56,7 @@ interface AccountingFormDialogProps {
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
   const { members, isLoading: isLoadingMembers } = useMembers();
   const [openMemberPopover, setOpenMemberPopover] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
   
   const defaultTransactionDate = useMemo(() => {
     const d = new Date();
@@ -118,6 +119,21 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
       form.setValue("category", EXPENSE_CATEGORIES[0]);
     }
   }, [transactionType, currentCategory, form]);
+
+  useEffect(() => {
+    if (!openMemberPopover) {
+      setMemberSearch("");
+    }
+  }, [openMemberPopover]);
+
+  const filteredMembers = useMemo(() => {
+    if (!memberSearch) return members;
+    const search = memberSearch.toLowerCase();
+    return members.filter(m => 
+      m.name.toLowerCase().includes(search) || 
+      (m.dni && m.dni.includes(search))
+    );
+  }, [members, memberSearch]);
 
 
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
@@ -236,15 +252,20 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                            <Command>
-                              <CommandInput placeholder="Buscar por nombre o DNI..." />
+                            <Command shouldFilter={false}>
+                              <CommandInput 
+                                placeholder="Buscar por nombre o DNI..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
                               <CommandList>
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
-                                  {members.map((member) => (
-                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()} onSelect={() => { 
+                                  {filteredMembers.map((member) => (
+                                    <CommandItem key={member.id} onSelect={() => { 
                                       form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                       setOpenMemberPopover(false);
+                                      setMemberSearch("");
                                     }}>
                                       <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
                                       {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}

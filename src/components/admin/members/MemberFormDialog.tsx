@@ -30,7 +30,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   hierarchyId: z.string().nullable().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
   birthDate: z.string().optional().nullable().refine((val) => {
-    if (!val || val.trim() === '') return true; // Allow empty
+    if (!val || val.trim() === '') return true; 
     return /^\d{2}\/\d{2}\/\d{4}$/.test(val);
   }, {
     message: 'El formato de fecha debe ser DD/MM/AAAA.'
@@ -61,7 +61,7 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   if (!isAdherenteMode && data.primaryMemberId) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular. Si tiene un plan propio, no puede tener titular.",
+      message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular.",
       path: ["primaryMemberId"],
     });
   }
@@ -74,11 +74,8 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
     });
   }
 
-  // Validación de DNI único
   if (data.dni) {
-    const dniExists = allMembers.some(
-      (m) => m.dni === data.dni && m.id !== currentMemberId 
-    );
+    const dniExists = allMembers.some((m) => m.dni === data.dni && m.id !== currentMemberId);
     if (dniExists) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -88,11 +85,8 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
     }
   }
 
-  // Validación de email único, solo si el email es proporcionado
   if (data.email && data.email.trim() !== "") {
-    const emailExists = allMembers.some(
-      (m) => m.email && m.email.toLowerCase() === data.email.toLowerCase() && m.id !== currentMemberId
-    );
+    const emailExists = allMembers.some((m) => m.email && m.email.toLowerCase() === data.email.toLowerCase() && m.id !== currentMemberId);
     if (emailExists) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -126,6 +120,7 @@ export function MemberFormDialog({
   const { members: allMembers, getDependentsOfMember } = useMembers();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
   const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
+  const [memberSearch, setMemberSearch] = useState("");
 
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
@@ -185,35 +180,29 @@ export function MemberFormDialog({
         });
       }
     }
-  }, [member, isOpen, form, defaultJoinDate, availableHierarchies]);
+  }, [member, isOpen, form, defaultJoinDate]);
+
+  useEffect(() => {
+    if (!primaryMemberPopoverOpen) {
+      setMemberSearch("");
+    }
+  }, [primaryMemberPopoverOpen]);
 
   const capitalizeWords = (str: string | null | undefined): string => {
     if (!str) return "";
-    return str
-      .toLowerCase()
-      .split(' ')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
+    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    const actualSubscriptionPlanId =
-      (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE)
-      ? null
-      : data.subscriptionPlanId;
-
+    const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
     const actualHierarchyId = data.hierarchyId === NO_HIERARCHY_VALUE ? null : data.hierarchyId;
 
     let birthDateForDb: string | null = null;
     if (data.birthDate) {
         try {
             const parsedDate = parse(data.birthDate, 'dd/MM/yyyy', new Date());
-            if (isValid(parsedDate)) {
-                birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
-            }
-        } catch (e) {
-            console.warn("Could not parse birthDate from form input, saving as null:", data.birthDate);
-        }
+            if (isValid(parsedDate)) birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
+        } catch (e) { console.warn("Error parsing birthDate:", data.birthDate); }
     }
 
     const submissionData: Omit<AdminMember, 'id'> = {
@@ -240,9 +229,7 @@ export function MemberFormDialog({
   };
 
   const potentialPrimaryMembersList = useMemo(() => {
-    if (isLoadingGymSettings || !settings || !availablePlans || availablePlans.length === 0) {
-      return [];
-    }
+    if (isLoadingGymSettings || !settings || !availablePlans || availablePlans.length === 0) return [];
     const maxDependentsAllowed = settings.maxFamilyDependents ?? 2;
 
     return allMembers
@@ -250,7 +237,6 @@ export function MemberFormDialog({
       .map(pm => {
         const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
         const existingDependents = getDependentsOfMember(pm.id);
-        
         let itemIsDisabled: boolean;
         let itemLabelSuffix: string;
 
@@ -263,12 +249,9 @@ export function MemberFormDialog({
             itemIsDisabled = true;
             itemLabelSuffix = `(Familiar, LÍMITE ALCANZADO ${existingDependents.length}/${maxDependentsAllowed})`;
           }
-        } else if (plan && plan.isFamilyPlan === false) {
-          itemIsDisabled = true;
-          itemLabelSuffix = `(${plan.name} - No Familiar)`;
         } else { 
           itemIsDisabled = true;
-          itemLabelSuffix = '(Sin Plan Familiar Asignado)';
+          itemLabelSuffix = plan ? `(${plan.name} - No Familiar)` : '(Sin Plan Familiar)';
         }
         return {
           id: pm.id,
@@ -281,6 +264,12 @@ export function MemberFormDialog({
       })
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
+
+  const filteredPotentials = useMemo(() => {
+    if (!memberSearch) return potentialPrimaryMembersList;
+    const search = memberSearch.toLowerCase();
+    return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
+  }, [potentialPrimaryMembersList, memberSearch]);
 
 
   return (
@@ -303,9 +292,7 @@ export function MemberFormDialog({
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Nombre Completo</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ej: Ana Pérez" {...field} />
-                        </FormControl>
+                        <FormControl><Input placeholder="Ej: Ana Pérez" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -323,12 +310,8 @@ export function MemberFormDialog({
                               value={field.value ?? ''}
                               onChange={(e) => {
                                 let value = e.target.value.replace(/\D/g, '');
-                                if (value.length > 2) {
-                                  value = `${value.slice(0, 2)}/${value.slice(2)}`;
-                                }
-                                if (value.length > 5) {
-                                  value = `${value.slice(0, 5)}/${value.slice(5, 9)}`;
-                                }
+                                if (value.length > 2) value = `${value.slice(0, 2)}/${value.slice(2)}`;
+                                if (value.length > 5) value = `${value.slice(0, 5)}/${value.slice(5, 9)}`;
                                 field.onChange(value);
                               }}
                               maxLength={10}
@@ -345,12 +328,8 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>DNI (8 dígitos, único)</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} />
-                      </FormControl>
-                      <FormDescription>
-                        El DNI se usará como contraseña inicial para que el miembro inicie sesión.
-                      </FormDescription>
+                      <FormControl><Input placeholder="Ej: 12345678" {...field} type="text" maxLength={8} /></FormControl>
+                      <FormDescription>El DNI se usará como contraseña inicial.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -361,17 +340,10 @@ export function MemberFormDialog({
                   name="isStaff"
                   render={({ field }) => (
                     <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 bg-muted/20">
-                      <FormControl>
-                        <Checkbox
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                        />
-                      </FormControl>
+                      <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                       <div className="space-y-1 leading-none">
                         <FormLabel>¿Es Personal / Recepcionista?</FormLabel>
-                        <FormDescription>
-                          Marcar si este miembro debe registrar ingreso y egreso laboral en el check-in.
-                        </FormDescription>
+                        <FormDescription>Marcar si debe registrar ingreso laboral.</FormDescription>
                       </div>
                     </FormItem>
                   )}
@@ -383,9 +355,7 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Teléfono (Opcional)</FormLabel>
-                      <FormControl>
-                        <Input type="tel" placeholder="Ej: 1122334455" {...field} />
-                      </FormControl>
+                      <FormControl><Input type="tel" placeholder="Ej: 1122334455" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -395,13 +365,8 @@ export function MemberFormDialog({
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Correo Electrónico (Opcional, único)</FormLabel>
-                      <FormControl>
-                        <Input type="email" placeholder="ej: ana.perez@correo.com" {...field} value={field.value ?? ''} />
-                      </FormControl>
-                       <FormDescription>
-                        Si se proporciona, se creará una cuenta de usuario para que el miembro pueda iniciar sesión.
-                      </FormDescription>
+                      <FormLabel>Correo Electrónico (Opcional)</FormLabel>
+                      <FormControl><Input type="email" placeholder="ej: ana.perez@correo.com" {...field} value={field.value ?? ''} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -412,15 +377,8 @@ export function MemberFormDialog({
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Jerarquía (Opcional)</FormLabel>
-                      <Select
-                        onValueChange={(value) => field.onChange(value === NO_HIERARCHY_VALUE ? null : value)}
-                        value={field.value || NO_HIERARCHY_VALUE}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona una jerarquía" />
-                          </SelectTrigger>
-                        </FormControl>
+                      <Select onValueChange={(value) => field.onChange(value === NO_HIERARCHY_VALUE ? null : value)} value={field.value || NO_HIERARCHY_VALUE}>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Selecciona una jerarquía" /></SelectTrigger></FormControl>
                         <SelectContent>
                            <SelectItem value={NO_HIERARCHY_VALUE}>Sin Jerarquía</SelectItem>
                           {availableHierarchies.map(level => (
@@ -441,27 +399,18 @@ export function MemberFormDialog({
                       <Select
                         onValueChange={(value) => {
                           field.onChange(value);
-                          if (value !== SPECIAL_PLAN_ID_IS_ADHERENTE) {
-                            form.setValue('primaryMemberId', null, { shouldValidate: true });
-                          }
+                          if (value !== SPECIAL_PLAN_ID_IS_ADHERENTE) form.setValue('primaryMemberId', null, { shouldValidate: true });
                         }}
                         value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}
                       >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un tipo o plan" />
-                          </SelectTrigger>
-                        </FormControl>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger></FormControl>
                         <SelectContent>
                           <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Es Adherente (Vincular a Titular)</SelectItem>
                           {availablePlans.map(plan => (
-                            <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration}) {plan.isFamilyPlan ? "(Plan Familiar)" : ""}</SelectItem>
+                            <SelectItem key={plan.id} value={plan.id}>{plan.name} ({plan.duration})</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <FormDescription>
-                        Si es 'Adherente', se requerirá vincular a un titular con Plan Familiar.
-                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -477,49 +426,36 @@ export function MemberFormDialog({
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                aria-expanded={primaryMemberPopoverOpen}
-                                className={cn(
-                                  "w-full justify-between",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value
-                                  ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado")
-                                  : "Selecciona un titular"}
+                              <Button variant="outline" role="combobox" aria-expanded={primaryMemberPopoverOpen} className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                {field.value ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado") : "Selecciona un titular"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                            <Command>
-                              <CommandInput placeholder="Buscar titular (nombre o DNI)..." />
+                            <Command shouldFilter={false}>
+                              <CommandInput 
+                                placeholder="Buscar titular (nombre o DNI)..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
                               <CommandList>
                                 <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
                                 <CommandGroup>
-                                  {potentialPrimaryMembersList.map(pmItem => (
+                                  {filteredPotentials.map(pmItem => (
                                     <CommandItem
                                       key={pmItem.id}
-                                      value={pmItem.searchValue} 
                                       onSelect={() => {
                                         if (!pmItem.isDisabled) {
                                           field.onChange(pmItem.id);
                                           setPrimaryMemberPopoverOpen(false);
+                                          setMemberSearch("");
                                         }
                                       }}
                                       disabled={pmItem.isDisabled}
-                                      className={cn(pmItem.isDisabled && "text-muted-foreground opacity-50 cursor-not-allowed")}
+                                      className={cn(pmItem.isDisabled && "opacity-50 cursor-not-allowed")}
                                     >
-                                      <Check
-                                        className={cn(
-                                          "mr-2 h-4 w-4",
-                                          pmItem.id === field.value
-                                            ? "opacity-100"
-                                            : "opacity-0"
-                                        )}
-                                      />
+                                      <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
                                       {pmItem.label}
                                     </CommandItem>
                                   ))}
@@ -528,9 +464,6 @@ export function MemberFormDialog({
                             </Command>
                           </PopoverContent>
                         </Popover>
-                        <FormDescription>
-                          Solo se listan miembros con Plan Familiar activo y cupo disponible.
-                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -544,11 +477,7 @@ export function MemberFormDialog({
                     <FormItem>
                       <FormLabel>Estado</FormLabel>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecciona un estado" />
-                          </SelectTrigger>
-                        </FormControl>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Selecciona un estado" /></SelectTrigger></FormControl>
                         <SelectContent>
                           <SelectItem value="Activo">Activo</SelectItem>
                           <SelectItem value="Inactivo">Inactivo</SelectItem>
@@ -562,12 +491,8 @@ export function MemberFormDialog({
               </div>
             </ScrollArea>
             <DialogFooter className="pt-4 border-t">
-              <DialogClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
-              </DialogClose>
-              <Button type="submit">
-                {member ? "Guardar Cambios" : "Añadir Miembro"}
-              </Button>
+              <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
+              <Button type="submit">{member ? "Guardar Cambios" : "Añadir Miembro"}</Button>
             </DialogFooter>
           </form>
         </Form>
