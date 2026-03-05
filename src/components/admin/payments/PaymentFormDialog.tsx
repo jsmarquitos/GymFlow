@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandList, CommandItem } from "@/components/ui/command";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
@@ -137,11 +137,6 @@ export function PaymentFormDialog({
     onOpenChange(false);
   };
 
-  const selectedMember = useMemo(() => {
-    const mId = form.watch("memberId");
-    return members.find(m => m.id === mId);
-  }, [form.watch("memberId"), members]);
-
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
@@ -172,7 +167,7 @@ export function PaymentFormDialog({
                 name="memberId"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Miembro</FormLabel>
+                    <FormLabel>Buscar Miembro</FormLabel>
                     <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                       <PopoverTrigger asChild>
                         <FormControl>
