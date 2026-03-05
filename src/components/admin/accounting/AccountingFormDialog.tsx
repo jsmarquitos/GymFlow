@@ -42,10 +42,6 @@ const accountingFormSchema = z.object({
       path: ["memberId"],
     });
   }
-  if (data.type === 'Gasto' && !data.supplier && data.category !== 'Otro Gasto') { // Example: supplier might be optional for "Otro Gasto"
-     // Depending on strictness, you might require supplier for most expense categories.
-     // For this example, let's make it optional only for "Otro Gasto"
-  }
 });
 
 type AccountingFormValues = z.infer<typeof accountingFormSchema>;
@@ -116,11 +112,10 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     }
   }, [entry, isOpen, form, defaultTransactionDate]);
 
-  // Reset category if type changes and current category is not valid for new type
   useEffect(() => {
-    if (transactionType === "Ingreso" && !INCOME_CATEGORIES.includes(currentCategory as IncomeCategory)) {
+    if (transactionType === "Ingreso" && !INCOME_CATEGORIES.includes(currentCategory as any)) {
       form.setValue("category", INCOME_CATEGORIES[0]);
-    } else if (transactionType === "Gasto" && !EXPENSE_CATEGORIES.includes(currentCategory as ExpenseCategory)) {
+    } else if (transactionType === "Gasto" && !EXPENSE_CATEGORIES.includes(currentCategory as any)) {
       form.setValue("category", EXPENSE_CATEGORIES[0]);
     }
   }, [transactionType, currentCategory, form]);
@@ -139,7 +134,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     };
 
     if (entry) {
-      onSubmit({ ...entry, ...submissionData });
+      onSubmit({ ...entry, ...submissionData } as AccountingEntry);
     } else {
       onSubmit(submissionData as Omit<AccountingEntry, 'id' | 'relatedPaymentId'>);
     }
@@ -149,13 +144,13 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   const categoryOptions = transactionType === "Ingreso" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   const filteredMembers = useMemo(() => {
-    if (isLoadingMembers || !memberSearchTerm) return members;
+    if (!memberSearchTerm) return members;
     return members.filter(
       (member) =>
         member.name.toLowerCase().includes(memberSearchTerm.toLowerCase()) ||
         (member.dni && member.dni.includes(memberSearchTerm))
     );
-  }, [members, memberSearchTerm, isLoadingMembers]);
+  }, [members, memberSearchTerm]);
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -168,7 +163,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="py-4">
-            <ScrollArea className="h-[calc(80vh - 150px)] pr-3"> {/* Adjusted height */}
+            <ScrollArea className="h-[calc(80vh-150px)] pr-3">
               <div className="space-y-4 p-1">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
@@ -254,23 +249,15 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                             <Command filter={() => 1}>
                               <CommandInput placeholder="Buscar miembro por nombre o DNI..." value={memberSearchTerm} onValueChange={setMemberSearchTerm}/>
                               <CommandList>
-                                {isLoadingMembers ? <CommandEmpty>Cargando miembros...</CommandEmpty> : 
-                                  (memberSearchTerm.trim() === '' && filteredMembers.length > 5) ? (
-                                    <div className="py-6 text-center text-sm text-muted-foreground">Escribe para buscar...</div>
-                                  ) : (
-                                    <>
-                                      <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
-                                      <CommandGroup>
-                                        {filteredMembers.slice(0, 100).map((member) => ( // Limit results for performance
-                                          <CommandItem value={member.id} key={member.id} onSelect={() => field.onChange(member.id)}>
-                                            <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                            {member.name} (DNI: {member.dni || 'N/A'})
-                                          </CommandItem>
-                                        ))}
-                                      </CommandGroup>
-                                    </>
-                                  )
-                                }
+                                <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
+                                <CommandGroup>
+                                  {filteredMembers.slice(0, 100).map((member) => (
+                                    <CommandItem value={member.id} key={member.id} onSelect={() => field.onChange(member.id)}>
+                                      <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
+                                      {member.name} (DNI: {member.dni || 'N/A'})
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
                               </CommandList>
                             </Command>
                           </PopoverContent>

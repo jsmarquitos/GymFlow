@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -163,43 +164,35 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       </FormControl>
                     </PopoverTrigger>
                     <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                      <Command filter={() => 1}> {/* Disable CMDK internal filtering */}
+                      <Command filter={() => 1}>
                         <CommandInput 
                           placeholder="Buscar miembro por nombre o DNI..." 
                           value={memberSearchTerm}
                           onValueChange={setMemberSearchTerm}
                         />
                          <CommandList>
-                          {memberSearchTerm.trim() === '' ? (
-                             <div className="py-6 text-center text-sm text-muted-foreground">
-                                Escribe para buscar un miembro.
-                              </div>
-                          ) : (
-                            <>
-                              <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
-                              <CommandGroup>
-                                {filteredMembers.map((member) => (
-                                  <CommandItem
-                                    value={member.id} 
-                                    key={member.id}
-                                    onSelect={(currentValue) => { 
-                                      field.onChange(currentValue);
-                                    }}
-                                  >
-                                    <Check
-                                      className={cn(
-                                        "mr-2 h-4 w-4",
-                                        member.id === field.value
-                                          ? "opacity-100"
-                                          : "opacity-0"
-                                      )}
-                                    />
-                                    {member.name} (DNI: {member.dni || 'N/A'})
-                                  </CommandItem>
-                                ))}
-                              </CommandGroup>
-                            </>
-                          )}
+                          <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
+                          <CommandGroup>
+                            {filteredMembers.slice(0, 100).map((member) => (
+                              <CommandItem
+                                value={member.id} 
+                                key={member.id}
+                                onSelect={() => { 
+                                  field.onChange(member.id);
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    member.id === field.value
+                                      ? "opacity-100"
+                                      : "opacity-0"
+                                  )}
+                                />
+                                {member.name} (DNI: {member.dni || 'N/A'})
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
                         </CommandList>
                       </Command>
                     </PopoverContent>
