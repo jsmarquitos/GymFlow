@@ -434,14 +434,14 @@ export function MemberFormDialog({
                               </div>
                               <ScrollArea className="max-h-[300px] overflow-y-auto">
                                 {filteredPotentials.length === 0 ? (
-                                  <div className="py-6 text-center text-sm">No se encontró ningún titular elegible.</div>
+                                  <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún titular elegible.</div>
                                 ) : (
                                   <div className="p-1">
                                     {filteredPotentials.map(pmItem => (
                                       <div
                                         key={pmItem.id}
                                         className={cn(
-                                          "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none",
+                                          "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none",
                                           pmItem.isDisabled ? "opacity-50 cursor-not-allowed" : "hover:bg-accent hover:text-accent-foreground",
                                           pmItem.id === field.value && "bg-accent text-accent-foreground"
                                         )}

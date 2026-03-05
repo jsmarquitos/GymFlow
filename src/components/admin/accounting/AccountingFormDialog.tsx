@@ -260,14 +260,14 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                               </div>
                               <ScrollArea className="max-h-[300px] overflow-y-auto">
                                 {filteredMembers.length === 0 ? (
-                                  <div className="py-6 text-center text-sm">No se encontró ningún miembro.</div>
+                                  <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún miembro.</div>
                                 ) : (
                                   <div className="p-1">
                                     {filteredMembers.map((member) => (
                                       <div
                                         key={member.id}
                                         className={cn(
-                                          "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+                                          "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
                                           member.id === field.value && "bg-accent text-accent-foreground"
                                         )}
                                         onPointerDown={(e) => {
