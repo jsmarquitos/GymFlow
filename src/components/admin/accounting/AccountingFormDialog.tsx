@@ -160,7 +160,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     control={form.control}
                     name="date"
                     render={({ field }) => (
-                      <FormItem> 
+                      <FormItem className="flex flex-col"> 
                         <FormLabel>Fecha del Movimiento</FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
@@ -187,7 +187,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Tipo de Transacción</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl><SelectTrigger><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="Ingreso">Ingreso</SelectItem>
@@ -224,30 +224,30 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     control={form.control}
                     name="memberId"
                     render={({ field }) => (
-                      <FormItem> 
+                      <FormItem className="flex flex-col"> 
                         <FormLabel>Miembro (Opcional para cuotas)</FormLabel>
                         <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" aria-expanded={openMemberPopover} className={cn("w-full justify-between",!field.value && "text-muted-foreground")}>
+                              <Button variant="outline" role="combobox" aria-expanded={openMemberPopover} className={cn("w-full justify-between font-normal",!field.value && "text-muted-foreground")}>
                                 {field.value ? members.find(m => m.id === field.value)?.name : "Selecciona un miembro"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                             <Command>
-                              <CommandInput placeholder="Buscar miembro por nombre o DNI..." />
+                              <CommandInput placeholder="Buscar por nombre o DNI..." />
                               <CommandList>
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
                                   {members.map((member) => (
-                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()} onSelect={() => { 
-                                      field.onChange(member.id);
+                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''}`} onSelect={() => { 
+                                      form.setValue("memberId", member.id, { shouldValidate: true });
                                       setOpenMemberPopover(false);
                                     }}>
                                       <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                      {member.name} (DNI: {member.dni || 'N/A'})
+                                      {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
                                     </CommandItem>
                                   ))}
                                 </CommandGroup>

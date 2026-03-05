@@ -89,7 +89,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
           notes: paymentItem.notes || "",
         });
       } else {
-        // New payment
         const defaultVals = { ...initialDefaultValues };
         if (initialMemberInfo) { 
           defaultVals.memberId = initialMemberInfo.id;
@@ -130,7 +129,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
               control={form.control}
               name="memberId"
               render={({ field }) => (
-                <FormItem> 
+                <FormItem className="flex flex-col"> 
                   <FormLabel>Miembro</FormLabel>
                   <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                     <PopoverTrigger asChild>
@@ -140,43 +139,39 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                           role="combobox"
                           aria-expanded={openMemberPopover}
                           className={cn(
-                            "w-full justify-between",
+                            "w-full justify-between font-normal",
                             !field.value && "text-muted-foreground"
                           )}
                         >
                           {field.value
-                            ? members.find(
-                                (member) => member.id === field.value
-                              )?.name
+                            ? members.find((m) => m.id === field.value)?.name
                             : "Selecciona un miembro"}
                           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                       <Command>
-                        <CommandInput placeholder="Buscar miembro por nombre o DNI..." />
-                         <CommandList>
+                        <CommandInput placeholder="Buscar por nombre o DNI..." />
+                        <CommandList>
                           <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                           <CommandGroup>
                             {members.map((member) => (
                               <CommandItem
                                 key={member.id}
-                                value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()}
-                                onSelect={() => { 
-                                  field.onChange(member.id);
+                                value={`${member.name} ${member.dni || ''}`}
+                                onSelect={() => {
+                                  form.setValue("memberId", member.id, { shouldValidate: true });
                                   setOpenMemberPopover(false);
                                 }}
                               >
                                 <Check
                                   className={cn(
                                     "mr-2 h-4 w-4",
-                                    member.id === field.value
-                                      ? "opacity-100"
-                                      : "opacity-0"
+                                    member.id === field.value ? "opacity-100" : "opacity-0"
                                   )}
                                 />
-                                {member.name} (DNI: {member.dni || 'N/A'})
+                                {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
                               </CommandItem>
                             ))}
                           </CommandGroup>
@@ -194,7 +189,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 control={form.control}
                 name="paymentDate"
                 render={({ field }) => (
-                  <FormItem> 
+                  <FormItem className="flex flex-col"> 
                     <FormLabel>Fecha de Pago</FormLabel>
                     <Popover>
                       <PopoverTrigger asChild>
@@ -249,7 +244,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Método de Pago</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Selecciona un método" />
@@ -271,7 +266,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Estado del Pago</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Selecciona un estado" />
@@ -296,7 +291,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   control={form.control}
                   name="coveredPeriodStart"
                   render={({ field }) => (
-                    <FormItem> 
+                    <FormItem className="flex flex-col"> 
                       <FormLabel>Fecha de Inicio</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -319,7 +314,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   control={form.control}
                   name="coveredPeriodEnd"
                   render={({ field }) => (
-                    <FormItem> 
+                    <FormItem className="flex flex-col"> 
                       <FormLabel>Fecha de Fin</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
@@ -347,7 +342,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Notas (Opcional)</FormLabel>
-                  <FormControl><Textarea placeholder="Añade notas adicionales sobre el pago..." {...field} rows={3} /></FormControl>
+                  <FormControl><Textarea placeholder="Añade notas adicionales sobre el pago..." {...field} value={field.value || ""} rows={3} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )}
