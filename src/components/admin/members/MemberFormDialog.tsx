@@ -422,6 +422,7 @@ export function MemberFormDialog({
                           </PopoverTrigger>
                           <PopoverContent 
                             className="w-[--radix-popover-trigger-width] p-0" 
+                            align="start"
                             onOpenAutoFocus={(e) => e.preventDefault()}
                           >
                             <Command shouldFilter={false}>
@@ -436,7 +437,7 @@ export function MemberFormDialog({
                                   {filteredPotentials.map(pmItem => (
                                     <CommandItem
                                       key={pmItem.id}
-                                      value={pmItem.id + pmItem.name}
+                                      value={pmItem.id}
                                       onSelect={() => {
                                         if (!pmItem.isDisabled) {
                                           field.onChange(pmItem.id);

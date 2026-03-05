@@ -244,7 +244,11 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                          <PopoverContent 
+                            className="w-[--radix-popover-trigger-width] p-0" 
+                            align="start" 
+                            onOpenAutoFocus={(e) => e.preventDefault()}
+                          >
                             <Command shouldFilter={false}>
                               <CommandInput 
                                 placeholder="Buscar por nombre o DNI..." 
@@ -257,7 +261,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                   {filteredMembers.map((member) => (
                                     <CommandItem 
                                       key={member.id} 
-                                      value={member.id + member.name} 
+                                      value={member.id} 
                                       onSelect={() => { 
                                         form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                         setOpenMemberPopover(false);

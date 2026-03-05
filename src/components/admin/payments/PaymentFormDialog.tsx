@@ -176,13 +176,13 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             {filteredMembers.map((member) => (
                               <CommandItem
                                 key={member.id}
-                                value={member.id + member.name}
+                                value={member.id}
                                 onSelect={() => {
                                   form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                   setOpenMemberPopover(false);
                                   setMemberSearch("");
                                 }}
-                                onPointerDown={(e) => e.preventDefault()} // Fix for selection in Dialog
+                                onPointerDown={(e) => e.preventDefault()}
                               >
                                 <Check
                                   className={cn(
