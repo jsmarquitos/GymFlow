@@ -161,18 +161,22 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       const member = { id: memberDoc.id, ...memberDoc.data() } as AdminMember;
       const firstName = member.name.trim().split(" ")[0];
 
+      // PRIORIDAD: Staff - Respuesta instantánea
       if (member.isStaff) {
-        setMemberDisplayInfo({
+        const info: MemberDisplayInfo = {
           name: member.name,
           status: member.status,
           message: `Hola ${firstName}, ¿vienes a trabajar o a entrenar?`,
           messageType: 'info',
           isStaff: true,
           memberId: member.id
-        });
+        };
+        setMemberDisplayInfo(info);
         setIsStaffMode(true);
         onCheckinStatusChange('info');
         setIsSubmitting(false);
+        // Log en segundo plano
+        logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'info', messageShown: info.message });
         return;
       }
 
@@ -193,7 +197,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         return;
       }
 
-      // Parallel fetch for speed
+      // Consultas paralelas para miembros normales
       const [planDoc, paySnap] = await Promise.all([
         member.subscriptionPlanId ? getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : Promise.resolve(null),
         getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), limit(10)))
@@ -239,7 +243,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         setMemberDisplayInfo(result);
         onCheckinStatusChange('success');
         if (isBirthday) setShowConfetti(true);
-        // Background logs
         logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'success', messageShown: msg });
       } else {
         const msg = "Pago vencido o sin registro. Por favor, regularizá tu situación en recepción.";
@@ -258,26 +261,27 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
     }
   };
 
-  const handleStaffClocking = async (type: 'entrada' | 'salida') => {
+  const handleStaffClocking = (type: 'entrada' | 'salida') => {
     if (!memberDisplayInfo?.memberId || !db) return;
-    setIsSubmitting(true);
-    try {
-      await addDoc(collection(db, 'staffAttendance'), {
-        staffId: memberDisplayInfo.memberId,
-        staffName: memberDisplayInfo.name,
-        dni: form.getValues('dni') || 'N/A',
-        timestamp: new Date().toISOString(),
-        type: type
-      });
+    
+    // UI Instantánea
+    toast({ title: "Procesando...", description: "Registrando tu asistencia laboral." });
+    
+    // Registro en segundo plano
+    addDoc(collection(db, 'staffAttendance'), {
+      staffId: memberDisplayInfo.memberId,
+      staffName: memberDisplayInfo.name,
+      dni: form.getValues('dni') || 'N/A',
+      timestamp: new Date().toISOString(),
+      type: type
+    }).then(() => {
       toast({ title: "Registro Exitoso", description: `Has marcado tu ${type === 'entrada' ? 'ingreso' : 'egreso'} laboral.` });
-      handleClear();
-    } catch (e) {
-      setError("Error de permisos al registrar asistencia laboral.");
-      setMemberDisplayInfo(null);
-      setIsStaffMode(false);
-    } finally {
-      setIsSubmitting(false);
-    }
+    }).catch(e => {
+      console.error("Error logging staff attendance:", e);
+      toast({ variant: "destructive", title: "Error", description: "No se pudo registrar la asistencia en el servidor." });
+    });
+
+    handleClear(); // Limpiar UI inmediatamente
   };
 
   const handleStaffMemberAccess = () => {
