@@ -21,6 +21,7 @@ import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 
 const accountingFormSchema = z.object({
@@ -121,7 +122,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
 
   const filteredMembers = useMemo(() => {
     const search = memberSearch.toLowerCase();
-    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))
@@ -249,42 +249,36 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                             align="start" 
                             onOpenAutoFocus={(e) => e.preventDefault()}
                           >
-                            <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
-                              <div className="flex items-center border-b px-3">
-                                <Input
-                                  placeholder="Buscar por nombre o DNI..."
-                                  className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
-                                  value={memberSearch}
-                                  onChange={(e) => setMemberSearch(e.target.value)}
-                                />
-                              </div>
-                              <ScrollArea className="max-h-[300px] overflow-y-auto">
+                            <Command shouldFilter={false}>
+                              <CommandInput 
+                                placeholder="Buscar por nombre o DNI..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
+                              <CommandList>
                                 {filteredMembers.length === 0 ? (
-                                  <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún miembro.</div>
+                                  <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 ) : (
-                                  <div className="p-1">
+                                  <CommandGroup>
                                     {filteredMembers.map((member) => (
-                                      <div
+                                      <CommandItem
                                         key={member.id}
-                                        className={cn(
-                                          "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                                          member.id === field.value && "bg-accent text-accent-foreground"
-                                        )}
-                                        onPointerDown={(e) => {
-                                          e.preventDefault();
-                                          form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
+                                        value={member.id}
+                                        onPointerDown={(e) => e.preventDefault()}
+                                        onSelect={() => {
+                                          form.setValue("memberId", member.id, { shouldValidate: true });
                                           setOpenMemberPopover(false);
                                           setMemberSearch("");
                                         }}
                                       >
                                         <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
                                         {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
-                                      </div>
+                                      </CommandItem>
                                     ))}
-                                  </div>
+                                  </CommandGroup>
                                 )}
-                              </ScrollArea>
-                            </div>
+                              </CommandList>
+                            </Command>
                           </PopoverContent>
                         </Popover>
                         <FormMessage />

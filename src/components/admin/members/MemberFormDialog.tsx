@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { format, parseISO, parse, isValid } from "date-fns";
 import { useGymSettings } from "@/hooks/useGymSettings";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
@@ -218,7 +219,6 @@ export function MemberFormDialog({
 
   const filteredPotentials = useMemo(() => {
     const search = memberSearch.toLowerCase();
-    if (!search) return potentialPrimaryMembersList;
     return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
   }, [potentialPrimaryMembersList, memberSearch]);
 
@@ -423,32 +423,25 @@ export function MemberFormDialog({
                             align="start"
                             onOpenAutoFocus={(e) => e.preventDefault()}
                           >
-                            <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
-                              <div className="flex items-center border-b px-3">
-                                <Input
-                                  placeholder="Buscar titular (nombre o DNI)..."
-                                  className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
-                                  value={memberSearch}
-                                  onChange={(e) => setMemberSearch(e.target.value)}
-                                />
-                              </div>
-                              <ScrollArea className="max-h-[300px] overflow-y-auto">
+                            <Command shouldFilter={false}>
+                              <CommandInput 
+                                placeholder="Buscar titular (nombre o DNI)..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
+                              <CommandList>
                                 {filteredPotentials.length === 0 ? (
-                                  <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún titular elegible.</div>
+                                  <CommandEmpty>No se encontró ningún titular elegible.</CommandEmpty>
                                 ) : (
-                                  <div className="p-1">
+                                  <CommandGroup>
                                     {filteredPotentials.map(pmItem => (
-                                      <div
+                                      <CommandItem
                                         key={pmItem.id}
-                                        className={cn(
-                                          "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none",
-                                          pmItem.isDisabled ? "opacity-50 cursor-not-allowed" : "hover:bg-accent hover:text-accent-foreground",
-                                          pmItem.id === field.value && "bg-accent text-accent-foreground"
-                                        )}
-                                        onPointerDown={(e) => {
+                                        value={pmItem.id}
+                                        disabled={pmItem.isDisabled}
+                                        onPointerDown={(e) => e.preventDefault()}
+                                        onSelect={() => {
                                           if (!pmItem.isDisabled) {
-                                            // Prevención de pérdida de foco en React 19 / Next.js 15
-                                            e.preventDefault();
                                             form.setValue("primaryMemberId", pmItem.id, { shouldValidate: true });
                                             setPrimaryMemberPopoverOpen(false);
                                             setMemberSearch("");
@@ -457,12 +450,12 @@ export function MemberFormDialog({
                                       >
                                         <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
                                         {pmItem.label}
-                                      </div>
+                                      </CommandItem>
                                     ))}
-                                  </div>
+                                  </CommandGroup>
                                 )}
-                              </ScrollArea>
-                            </div>
+                              </CommandList>
+                            </Command>
                           </PopoverContent>
                         </Popover>
                         <FormMessage />

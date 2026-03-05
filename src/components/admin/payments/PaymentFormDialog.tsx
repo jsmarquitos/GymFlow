@@ -19,6 +19,7 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Debe seleccionar un miembro."),
@@ -98,7 +99,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   const filteredMembers = useMemo(() => {
     const search = memberSearch.toLowerCase();
-    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))
@@ -162,31 +162,24 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       align="start" 
                       onOpenAutoFocus={(e) => e.preventDefault()}
                     >
-                      <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
-                        <div className="flex items-center border-b px-3">
-                          <Input
-                            placeholder="Buscar por nombre o DNI..."
-                            className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
-                            value={memberSearch}
-                            onChange={(e) => setMemberSearch(e.target.value)}
-                          />
-                        </div>
-                        <ScrollArea className="max-h-[300px] overflow-y-auto">
+                      <Command shouldFilter={false}>
+                        <CommandInput 
+                          placeholder="Buscar miembro por nombre o DNI..." 
+                          value={memberSearch}
+                          onValueChange={setMemberSearch}
+                        />
+                        <CommandList>
                           {filteredMembers.length === 0 ? (
-                            <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún miembro.</div>
+                            <CommandEmpty>No se encontraron miembros.</CommandEmpty>
                           ) : (
-                            <div className="p-1">
+                            <CommandGroup>
                               {filteredMembers.map((member) => (
-                                <div
+                                <CommandItem
                                   key={member.id}
-                                  className={cn(
-                                    "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
-                                    member.id === field.value && "bg-accent text-accent-foreground"
-                                  )}
-                                  onPointerDown={(e) => {
-                                    // Prevención de pérdida de foco en React 19 / Next.js 15
-                                    e.preventDefault();
-                                    form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
+                                  value={member.id}
+                                  onPointerDown={(e) => e.preventDefault()}
+                                  onSelect={() => {
+                                    form.setValue("memberId", member.id, { shouldValidate: true });
                                     setOpenMemberPopover(false);
                                     setMemberSearch("");
                                   }}
@@ -198,12 +191,12 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                                     )}
                                   />
                                   {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
-                                </div>
+                                </CommandItem>
                               ))}
-                            </div>
+                            </CommandGroup>
                           )}
-                        </ScrollArea>
-                      </div>
+                        </CommandList>
+                      </Command>
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
@@ -389,3 +382,4 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     </Dialog>
   );
 }
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
