@@ -443,7 +443,7 @@ export function MemberFormDialog({
                                     {filteredPotentials.map(pmItem => (
                                       <CommandItem
                                         key={pmItem.id}
-                                        value={pmItem.name.toLowerCase() + pmItem.id.toLowerCase()}
+                                        value={pmItem.name.toLowerCase() + " " + pmItem.dni}
                                         disabled={pmItem.isDisabled}
                                         onPointerDown={(e) => e.preventDefault()}
                                         onSelect={() => handleSelectTitular(pmItem.id)}

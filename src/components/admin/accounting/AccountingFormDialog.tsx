@@ -5,12 +5,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { AccountingEntry, TransactionType, AdminMember } from "@/types";
+import type { AccountingEntry, AdminMember } from "@/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Check, ChevronsUpDown } from "lucide-react";
@@ -54,7 +54,7 @@ interface AccountingFormDialogProps {
 }
 
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
-  const { members, isLoading: isLoadingMembers } = useMembers();
+  const { members } = useMembers();
   const [openMemberPopover, setOpenMemberPopover] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
   
@@ -269,7 +269,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                     {filteredMembers.map((member) => (
                                       <CommandItem
                                         key={member.id}
-                                        value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                        value={member.name.toLowerCase() + " " + member.dni}
                                         onPointerDown={(e) => e.preventDefault()}
                                         onSelect={() => handleSelectMember(member.id)}
                                         className="cursor-pointer"

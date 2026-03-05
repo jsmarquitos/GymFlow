@@ -172,7 +172,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                     >
                       <Command shouldFilter={false}>
                         <CommandInput 
-                          placeholder="Buscar miembro por nombre o DNI..." 
+                          placeholder="Buscar por nombre o DNI..." 
                           value={memberSearch}
                           onValueChange={setMemberSearch}
                         />
@@ -184,7 +184,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                               {filteredMembers.map((member) => (
                                 <CommandItem
                                   key={member.id}
-                                  value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                  value={member.name.toLowerCase() + " " + member.dni}
                                   onPointerDown={(e) => e.preventDefault()}
                                   onSelect={() => handleSelectMember(member.id)}
                                   className="cursor-pointer"
