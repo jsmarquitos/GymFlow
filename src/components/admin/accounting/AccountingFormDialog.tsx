@@ -19,7 +19,6 @@ import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
 
@@ -250,33 +249,42 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                             align="start" 
                             onOpenAutoFocus={(e) => e.preventDefault()}
                           >
-                            <Command shouldFilter={false}>
-                              <CommandInput 
-                                placeholder="Buscar por nombre o DNI..." 
-                                value={memberSearch}
-                                onValueChange={setMemberSearch}
-                              />
-                              <CommandList>
-                                <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
-                                <CommandGroup>
-                                  {filteredMembers.map((member) => (
-                                    <CommandItem 
-                                      key={member.id} 
-                                      value={member.id} 
-                                      onSelect={() => { 
-                                        form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
-                                        setOpenMemberPopover(false);
-                                        setMemberSearch("");
-                                      }}
-                                      onPointerDown={(e) => e.preventDefault()}
-                                    >
-                                      <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                      {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
+                            <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
+                              <div className="flex items-center border-b px-3">
+                                <Input
+                                  placeholder="Buscar por nombre o DNI..."
+                                  className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
+                                  value={memberSearch}
+                                  onChange={(e) => setMemberSearch(e.target.value)}
+                                />
+                              </div>
+                              <ScrollArea className="max-h-[300px] overflow-y-auto">
+                                {filteredMembers.length === 0 ? (
+                                  <div className="py-6 text-center text-sm">No se encontró ningún miembro.</div>
+                                ) : (
+                                  <div className="p-1">
+                                    {filteredMembers.map((member) => (
+                                      <div
+                                        key={member.id}
+                                        className={cn(
+                                          "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+                                          member.id === field.value && "bg-accent text-accent-foreground"
+                                        )}
+                                        onPointerDown={(e) => {
+                                          e.preventDefault();
+                                          form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
+                                          setOpenMemberPopover(false);
+                                          setMemberSearch("");
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
+                                        {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </ScrollArea>
+                            </div>
                           </PopoverContent>
                         </Popover>
                         <FormMessage />

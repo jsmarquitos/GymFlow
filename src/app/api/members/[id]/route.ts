@@ -1,17 +1,7 @@
 
-import { NextResponse } from 'next/server';
-
-export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const id = params.id;
-  return NextResponse.json({ message: `Member ${id} data` });
-}
-
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
-  const id = params.id;
-  return NextResponse.json({ message: `Member ${id} updated` });
-}
-
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
-  const id = params.id;
-  return NextResponse.json({ message: `Member ${id} deleted` });
-}
+/**
+ * @fileOverview Este archivo ha sido vaciado para resolver el conflicto de rutas dinámicas.
+ * El parámetro dinámico ahora se gestiona exclusivamente en la carpeta [userId].
+ */
+export const dynamic = 'force-dynamic';
+export async function GET() { return new Response(null, { status: 404 }); }

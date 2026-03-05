@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Check, ChevronsUpDown } from "lucide-react";
@@ -18,9 +18,7 @@ import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Debe seleccionar un miembro."),
@@ -52,7 +50,6 @@ interface PaymentFormDialogProps {
 }
 
 export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit, initialMemberInfo }: PaymentFormDialogProps) {
-  
   const [openMemberPopover, setOpenMemberPopover] = useState(false);
   const [memberSearch, setMemberSearch] = useState("");
 
@@ -165,38 +162,47 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       align="start" 
                       onOpenAutoFocus={(e) => e.preventDefault()}
                     >
-                      <Command shouldFilter={false}>
-                        <CommandInput 
-                          placeholder="Buscar por nombre o DNI..." 
-                          value={memberSearch}
-                          onValueChange={setMemberSearch}
-                        />
-                        <CommandList>
-                          <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
-                          <CommandGroup>
-                            {filteredMembers.map((member) => (
-                              <CommandItem
-                                key={member.id}
-                                value={member.id}
-                                onSelect={() => {
-                                  form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
-                                  setOpenMemberPopover(false);
-                                  setMemberSearch("");
-                                }}
-                                onPointerDown={(e) => e.preventDefault()}
-                              >
-                                <Check
+                      <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
+                        <div className="flex items-center border-b px-3">
+                          <Input
+                            placeholder="Buscar por nombre o DNI..."
+                            className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
+                            value={memberSearch}
+                            onChange={(e) => setMemberSearch(e.target.value)}
+                          />
+                        </div>
+                        <ScrollArea className="max-h-[300px] overflow-y-auto">
+                          {filteredMembers.length === 0 ? (
+                            <div className="py-6 text-center text-sm text-muted-foreground">No se encontró ningún miembro.</div>
+                          ) : (
+                            <div className="p-1">
+                              {filteredMembers.map((member) => (
+                                <div
+                                  key={member.id}
                                   className={cn(
-                                    "mr-2 h-4 w-4",
-                                    member.id === field.value ? "opacity-100" : "opacity-0"
+                                    "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+                                    member.id === field.value && "bg-accent text-accent-foreground"
                                   )}
-                                />
-                                {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
-                              </CommandItem>
-                            ))}
-                          </CommandGroup>
-                        </CommandList>
-                      </Command>
+                                  onPointerDown={(e) => {
+                                    e.preventDefault();
+                                    form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
+                                    setOpenMemberPopover(false);
+                                    setMemberSearch("");
+                                  }}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      member.id === field.value ? "opacity-100" : "opacity-0"
+                                    )}
+                                  />
+                                  {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </ScrollArea>
+                      </div>
                     </PopoverContent>
                   </Popover>
                   <FormMessage />

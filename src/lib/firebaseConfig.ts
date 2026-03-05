@@ -4,6 +4,7 @@ import { getFirestore, serverTimestamp as firestoreServerTimestamp } from 'fireb
 import { getStorage } from 'firebase/storage';
 import { getAuth } from 'firebase/auth';
 
+// Configuration provided by the user
 export const firebaseConfig: FirebaseOptions = {
   apiKey: "AIzaSyCt2dJwjTiJCWSqnS-XYyF5BDcnZkbklhQ",
   authDomain: "gymflow-3iu92.firebaseapp.com",

@@ -14,12 +14,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, parse, isValid } from "date-fns";
-import { es } from "date-fns/locale";
-import { useSubscriptionPlans } from "@/hooks/useSubscriptionPlans";
 import { useGymSettings } from "@/hooks/useGymSettings";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -426,37 +423,45 @@ export function MemberFormDialog({
                             align="start"
                             onOpenAutoFocus={(e) => e.preventDefault()}
                           >
-                            <Command shouldFilter={false}>
-                              <CommandInput 
-                                placeholder="Buscar titular (nombre o DNI)..." 
-                                value={memberSearch}
-                                onValueChange={setMemberSearch}
-                              />
-                              <CommandList>
-                                <CommandEmpty>No se encontró ningún miembro titular elegible.</CommandEmpty>
-                                <CommandGroup>
-                                  {filteredPotentials.map(pmItem => (
-                                    <CommandItem
-                                      key={pmItem.id}
-                                      value={pmItem.id}
-                                      onSelect={() => {
-                                        if (!pmItem.isDisabled) {
-                                          field.onChange(pmItem.id);
-                                          setPrimaryMemberPopoverOpen(false);
-                                          setMemberSearch("");
-                                        }
-                                      }}
-                                      onPointerDown={(e) => e.preventDefault()}
-                                      disabled={pmItem.isDisabled}
-                                      className={cn(pmItem.isDisabled && "opacity-50 cursor-not-allowed")}
-                                    >
-                                      <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                      {pmItem.label}
-                                    </CommandItem>
-                                  ))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
+                            <div className="flex flex-col overflow-hidden bg-popover text-popover-foreground">
+                              <div className="flex items-center border-b px-3">
+                                <Input
+                                  placeholder="Buscar titular (nombre o DNI)..."
+                                  className="h-11 w-full border-none bg-transparent py-3 text-sm focus-visible:ring-0"
+                                  value={memberSearch}
+                                  onChange={(e) => setMemberSearch(e.target.value)}
+                                />
+                              </div>
+                              <ScrollArea className="max-h-[300px] overflow-y-auto">
+                                {filteredPotentials.length === 0 ? (
+                                  <div className="py-6 text-center text-sm">No se encontró ningún titular elegible.</div>
+                                ) : (
+                                  <div className="p-1">
+                                    {filteredPotentials.map(pmItem => (
+                                      <div
+                                        key={pmItem.id}
+                                        className={cn(
+                                          "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none",
+                                          pmItem.isDisabled ? "opacity-50 cursor-not-allowed" : "hover:bg-accent hover:text-accent-foreground",
+                                          pmItem.id === field.value && "bg-accent text-accent-foreground"
+                                        )}
+                                        onPointerDown={(e) => {
+                                          if (!pmItem.isDisabled) {
+                                            e.preventDefault();
+                                            form.setValue("primaryMemberId", pmItem.id, { shouldValidate: true });
+                                            setPrimaryMemberPopoverOpen(false);
+                                            setMemberSearch("");
+                                          }
+                                        }}
+                                      >
+                                        <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
+                                        {pmItem.label}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </ScrollArea>
+                            </div>
                           </PopoverContent>
                         </Popover>
                         <FormMessage />
