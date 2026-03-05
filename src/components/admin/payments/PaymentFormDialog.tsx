@@ -101,6 +101,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   const filteredMembers = useMemo(() => {
     const search = memberSearch.toLowerCase();
+    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))

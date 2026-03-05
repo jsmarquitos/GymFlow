@@ -122,6 +122,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
 
   const filteredMembers = useMemo(() => {
     const search = memberSearch.toLowerCase();
+    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))

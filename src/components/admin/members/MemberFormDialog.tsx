@@ -221,6 +221,7 @@ export function MemberFormDialog({
 
   const filteredPotentials = useMemo(() => {
     const search = memberSearch.toLowerCase();
+    if (!search) return potentialPrimaryMembersList;
     return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
   }, [potentialPrimaryMembersList, memberSearch]);
 
