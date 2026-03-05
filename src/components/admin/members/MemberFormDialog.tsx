@@ -447,6 +447,7 @@ export function MemberFormDialog({
                                         )}
                                         onPointerDown={(e) => {
                                           if (!pmItem.isDisabled) {
+                                            // Prevención de pérdida de foco en React 19 / Next.js 15
                                             e.preventDefault();
                                             form.setValue("primaryMemberId", pmItem.id, { shouldValidate: true });
                                             setPrimaryMemberPopoverOpen(false);

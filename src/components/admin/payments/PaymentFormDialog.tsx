@@ -184,7 +184,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                                     member.id === field.value && "bg-accent text-accent-foreground"
                                   )}
                                   onPointerDown={(e) => {
-                                    // PREVIENE la pérdida de foco en React 19 / NextJS 15
+                                    // Prevención de pérdida de foco en React 19 / Next.js 15
                                     e.preventDefault();
                                     form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                     setOpenMemberPopover(false);
