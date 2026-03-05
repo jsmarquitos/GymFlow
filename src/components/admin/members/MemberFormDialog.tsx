@@ -218,10 +218,16 @@ export function MemberFormDialog({
   }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
 
   const filteredPotentials = useMemo(() => {
-    const search = memberSearch.toLowerCase();
+    const search = memberSearch.toLowerCase().trim();
+    if (!search) return potentialPrimaryMembersList;
     return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
   }, [potentialPrimaryMembersList, memberSearch]);
 
+  const handleSelectTitular = (memberId: string) => {
+    form.setValue("primaryMemberId", memberId, { shouldValidate: true });
+    setPrimaryMemberPopoverOpen(false);
+    setMemberSearch("");
+  };
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
@@ -437,16 +443,10 @@ export function MemberFormDialog({
                                     {filteredPotentials.map(pmItem => (
                                       <CommandItem
                                         key={pmItem.id}
-                                        value={pmItem.id}
+                                        value={pmItem.name.toLowerCase() + pmItem.id.toLowerCase()}
                                         disabled={pmItem.isDisabled}
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onSelect={() => {
-                                          if (!pmItem.isDisabled) {
-                                            form.setValue("primaryMemberId", pmItem.id, { shouldValidate: true });
-                                            setPrimaryMemberPopoverOpen(false);
-                                            setMemberSearch("");
-                                          }
-                                        }}
+                                        onSelect={() => handleSelectTitular(pmItem.id)}
+                                        className={cn("cursor-pointer", pmItem.isDisabled && "opacity-50 cursor-not-allowed")}
                                       >
                                         <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
                                         {pmItem.label}

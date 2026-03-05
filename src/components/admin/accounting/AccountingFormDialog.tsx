@@ -121,13 +121,19 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   }, [transactionType, currentCategory, form]);
 
   const filteredMembers = useMemo(() => {
-    const search = memberSearch.toLowerCase();
+    const search = memberSearch.toLowerCase().trim();
+    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))
     );
   }, [members, memberSearch]);
 
+  const handleSelectMember = (memberId: string) => {
+    form.setValue("memberId", memberId, { shouldValidate: true });
+    setOpenMemberPopover(false);
+    setMemberSearch("");
+  };
 
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
     const submissionData = {
@@ -263,13 +269,9 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                     {filteredMembers.map((member) => (
                                       <CommandItem
                                         key={member.id}
-                                        value={member.id}
-                                        onPointerDown={(e) => e.preventDefault()}
-                                        onSelect={() => {
-                                          form.setValue("memberId", member.id, { shouldValidate: true });
-                                          setOpenMemberPopover(false);
-                                          setMemberSearch("");
-                                        }}
+                                        value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                        onSelect={() => handleSelectMember(member.id)}
+                                        className="cursor-pointer"
                                       >
                                         <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
                                         {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}

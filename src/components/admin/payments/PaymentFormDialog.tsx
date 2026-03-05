@@ -98,12 +98,19 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   }, [paymentItem, isOpen, form, initialDefaultValues, initialMemberInfo]);
 
   const filteredMembers = useMemo(() => {
-    const search = memberSearch.toLowerCase();
+    const search = memberSearch.toLowerCase().trim();
+    if (!search) return members;
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
       (m.dni && m.dni.includes(search))
     );
   }, [members, memberSearch]);
+
+  const handleSelectMember = (memberId: string) => {
+    form.setValue("memberId", memberId, { shouldValidate: true });
+    setOpenMemberPopover(false);
+    setMemberSearch("");
+  };
 
   const handleSubmit: SubmitHandler<PaymentFormValues> = (data) => {
     const submissionData = {
@@ -176,13 +183,9 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                               {filteredMembers.map((member) => (
                                 <CommandItem
                                   key={member.id}
-                                  value={member.id}
-                                  onPointerDown={(e) => e.preventDefault()}
-                                  onSelect={() => {
-                                    form.setValue("memberId", member.id, { shouldValidate: true });
-                                    setOpenMemberPopover(false);
-                                    setMemberSearch("");
-                                  }}
+                                  value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                  onSelect={() => handleSelectMember(member.id)}
+                                  className="cursor-pointer"
                                 >
                                   <Check
                                     className={cn(
@@ -382,4 +385,3 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     </Dialog>
   );
 }
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
