@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, Search, User, CreditCard, DollarSign, Clock } from "lucide-react";
+import { CalendarIcon, Check, Search, User, CreditCard, DollarSign, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -21,7 +20,6 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Debe seleccionar un miembro."),
@@ -174,23 +172,23 @@ export function PaymentFormDialog({
                 name="memberId"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Buscar Miembro (Nombre o DNI)</FormLabel>
+                    <FormLabel>Miembro</FormLabel>
                     <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                       <PopoverTrigger asChild>
                         <FormControl>
-                          <div className="relative group">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                            <Input
-                              placeholder="Escribe para buscar..."
-                              value={memberSearch || (selectedMember?.name ? `${selectedMember.name} (DNI: ${selectedMember.dni})` : "")}
-                              onChange={(e) => {
-                                setMemberSearch(e.target.value);
-                                if (!openMemberPopover) setOpenMemberPopover(true);
-                              }}
-                              onFocus={() => setOpenMemberPopover(true)}
-                              className="pl-9 h-12 text-lg border-2"
-                            />
-                          </div>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            className={cn(
+                              "w-full justify-between h-12 text-lg border-2",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value
+                              ? (members.find((m) => m.id === field.value)?.name || "Miembro seleccionado")
+                              : "Selecciona un miembro"}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
                         </FormControl>
                       </PopoverTrigger>
                       <PopoverContent 
@@ -199,6 +197,11 @@ export function PaymentFormDialog({
                         onOpenAutoFocus={(e) => e.preventDefault()}
                       >
                         <Command shouldFilter={false}>
+                          <CommandInput 
+                            placeholder="Escribe Nombre o DNI..." 
+                            value={memberSearch}
+                            onValueChange={setMemberSearch}
+                          />
                           <CommandList className="max-h-[300px]">
                             {filteredMembers.length === 0 ? (
                               <CommandEmpty className="py-6 text-center text-muted-foreground">
@@ -210,8 +213,11 @@ export function PaymentFormDialog({
                                   <CommandItem
                                     key={m.id}
                                     value={m.id}
-                                    onSelect={() => handleSelectMember(m.id)}
-                                    onPointerDown={(e) => e.preventDefault()}
+                                    onPointerDown={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      handleSelectMember(m.id);
+                                    }}
                                     className="flex items-center justify-between py-3 px-4 cursor-pointer hover:bg-accent"
                                   >
                                     <div className="flex flex-col">

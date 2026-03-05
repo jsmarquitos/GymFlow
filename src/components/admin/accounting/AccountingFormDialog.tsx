@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, Search } from "lucide-react";
+import { CalendarIcon, Check, Search, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
@@ -126,11 +125,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     setMemberSearch("");
   };
 
-  const selectedMember = useMemo(() => {
-    const mId = form.watch("memberId");
-    return members.find(m => m.id === mId);
-  }, [form.watch("memberId"), members]);
-
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
     const submissionData = {
       ...data,
@@ -235,23 +229,32 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                         <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                  placeholder="Escribe Nombre o DNI..."
-                                  value={memberSearch || (selectedMember?.name ? `${selectedMember.name} (DNI: ${selectedMember.dni})` : "")}
-                                  onChange={(e) => {
-                                    setMemberSearch(e.target.value);
-                                    if (!openMemberPopover) setOpenMemberPopover(true);
-                                  }}
-                                  onFocus={() => setOpenMemberPopover(true)}
-                                  className="pl-9 h-11"
-                                />
-                              </div>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between h-11 px-3 text-left font-normal border-2",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? (members.find((m) => m.id === field.value)?.name || "Miembro seleccionado")
+                                  : "Selecciona un miembro"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                          <PopoverContent 
+                            className="w-[--radix-popover-trigger-width] p-0" 
+                            align="start" 
+                            onOpenAutoFocus={(e) => e.preventDefault()}
+                          >
                             <Command shouldFilter={false}>
+                              <CommandInput 
+                                placeholder="Escribe Nombre o DNI..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
                               <CommandList className="max-h-[250px]">
                                 {filteredMembers.length === 0 ? (
                                   <CommandEmpty className="py-4 text-center">Sin resultados.</CommandEmpty>
@@ -261,8 +264,11 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                       <CommandItem
                                         key={m.id}
                                         value={m.id}
-                                        onSelect={() => handleSelectMember(m.id)}
-                                        onPointerDown={(e) => e.preventDefault()}
+                                        onPointerDown={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          handleSelectMember(m.id);
+                                        }}
                                         className="cursor-pointer py-3"
                                       >
                                         <div className="flex flex-col">

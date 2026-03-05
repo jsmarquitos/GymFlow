@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -22,7 +21,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
-const NO_HIERARCHY_VALUE = "__NO_HIERARCHY__";
 
 const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: string | null) => z.object({
   hierarchyId: z.string().nullable().optional(),
@@ -189,20 +187,49 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
                         <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                {field.value ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado") : "Buscar titular..."}
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn(
+                                  "w-full justify-between h-11 px-3 text-left font-normal border-2",
+                                  !field.value && "text-muted-foreground"
+                                )}
+                              >
+                                {field.value
+                                  ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado")
+                                  : "Buscar titular..."}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                          <PopoverContent 
+                            className="w-[--radix-popover-trigger-width] p-0" 
+                            align="start" 
+                            onOpenAutoFocus={(e) => e.preventDefault()}
+                          >
                             <Command shouldFilter={false}>
-                              <CommandInput placeholder="Escribe Nombre o DNI..." value={memberSearch} onValueChange={setMemberSearch} />
-                              <CommandList>
-                                {filteredPotentials.length === 0 ? (<CommandEmpty>Sin resultados.</CommandEmpty>) : (
+                              <CommandInput 
+                                placeholder="Escribe Nombre o DNI..." 
+                                value={memberSearch}
+                                onValueChange={setMemberSearch}
+                              />
+                              <CommandList className="max-h-[250px]">
+                                {filteredPotentials.length === 0 ? (
+                                  <CommandEmpty>Sin resultados.</CommandEmpty>
+                                ) : (
                                   <CommandGroup>
                                     {filteredPotentials.map(pmItem => (
-                                      <CommandItem key={pmItem.id} value={pmItem.id} disabled={pmItem.isDisabled} onSelect={() => handleSelectTitular(pmItem.id)} onPointerDown={(e) => e.preventDefault()} className="cursor-pointer">
+                                      <CommandItem
+                                        key={pmItem.id}
+                                        value={pmItem.id}
+                                        onPointerDown={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          handleSelectTitular(pmItem.id);
+                                        }}
+                                        disabled={pmItem.isDisabled}
+                                        className="cursor-pointer py-3"
+                                      >
                                         <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
                                         {pmItem.label}
                                       </CommandItem>
