@@ -445,6 +445,7 @@ export function MemberFormDialog({
                                         key={pmItem.id}
                                         value={pmItem.name.toLowerCase() + pmItem.id.toLowerCase()}
                                         disabled={pmItem.isDisabled}
+                                        onPointerDown={(e) => e.preventDefault()}
                                         onSelect={() => handleSelectTitular(pmItem.id)}
                                         className={cn("cursor-pointer", pmItem.isDisabled && "opacity-50 cursor-not-allowed")}
                                       >

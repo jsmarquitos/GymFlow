@@ -20,6 +20,7 @@ import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Debe seleccionar un miembro."),
@@ -184,6 +185,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                                 <CommandItem
                                   key={member.id}
                                   value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                  onPointerDown={(e) => e.preventDefault()}
                                   onSelect={() => handleSelectMember(member.id)}
                                   className="cursor-pointer"
                                 >

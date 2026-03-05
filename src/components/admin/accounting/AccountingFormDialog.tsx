@@ -270,6 +270,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                       <CommandItem
                                         key={member.id}
                                         value={member.name.toLowerCase() + member.id.toLowerCase()}
+                                        onPointerDown={(e) => e.preventDefault()}
                                         onSelect={() => handleSelectMember(member.id)}
                                         className="cursor-pointer"
                                       >
