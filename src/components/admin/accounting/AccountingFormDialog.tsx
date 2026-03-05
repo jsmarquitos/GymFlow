@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { AccountingEntry, AdminMember } from "@/types";
+import type { AccountingEntry } from "@/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-
 
 const accountingFormSchema = z.object({
   date: z.date({ required_error: "La fecha es requerida." }),
@@ -109,16 +108,9 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
           notes: null,
         });
       }
+      setMemberSearch("");
     }
   }, [entry, isOpen, form, defaultTransactionDate]);
-
-  useEffect(() => {
-    if (transactionType === "Ingreso" && !INCOME_CATEGORIES.includes(currentCategory as any)) {
-      form.setValue("category", INCOME_CATEGORIES[0]);
-    } else if (transactionType === "Gasto" && !EXPENSE_CATEGORIES.includes(currentCategory as any)) {
-      form.setValue("category", EXPENSE_CATEGORIES[0]);
-    }
-  }, [transactionType, currentCategory, form]);
 
   const filteredMembers = useMemo(() => {
     const search = memberSearch.toLowerCase().trim();
@@ -161,10 +153,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90vh]">
         <DialogHeader>
-          <DialogTitle>{entry ? "Editar Movimiento Contable" : "Añadir Nuevo Movimiento"}</DialogTitle>
-          <DialogDescription>
-            {entry ? "Actualiza los detalles del movimiento." : "Completa la información para registrar un nuevo movimiento."}
-          </DialogDescription>
+          <DialogTitle>{entry ? "Editar Movimiento" : "Añadir Movimiento"}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="py-4">
@@ -176,14 +165,12 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     name="date"
                     render={({ field }) => (
                       <FormItem className="flex flex-col"> 
-                        <FormLabel>Fecha del Movimiento</FormLabel>
+                        <FormLabel>Fecha</FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button
-                                variant={"outline"}
-                                className={cn("w-full pl-3 text-left font-normal",!field.value && "text-muted-foreground")}>
-                                {field.value ? format(field.value, "PPP", { locale: es }) : <span>Elige una fecha</span>}
+                              <Button variant="outline" className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                                {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                               </Button>
                             </FormControl>
@@ -201,9 +188,9 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     name="type"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Tipo de Transacción</FormLabel>
+                        <FormLabel>Tipo</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="Ingreso">Ingreso</SelectItem>
                             <SelectItem value="Gasto">Gasto</SelectItem>
@@ -222,7 +209,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     <FormItem>
                       <FormLabel>Categoría</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl><SelectTrigger><SelectValue placeholder="Selecciona una categoría" /></SelectTrigger></FormControl>
+                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
                           {categoryOptions.map(cat => (
                             <SelectItem key={cat} value={cat}>{cat}</SelectItem>
@@ -240,38 +227,34 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     name="memberId"
                     render={({ field }) => (
                       <FormItem className="flex flex-col"> 
-                        <FormLabel>Miembro (Opcional para cuotas)</FormLabel>
+                        <FormLabel>Miembro</FormLabel>
                         <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" aria-expanded={openMemberPopover} className={cn("w-full justify-between font-normal",!field.value && "text-muted-foreground")}>
-                                {field.value ? (members.find(m => m.id === field.value)?.name || "Miembro seleccionado") : "Selecciona un miembro"}
+                              <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal",!field.value && "text-muted-foreground")}>
+                                {field.value ? (members.find(m => m.id === field.value)?.name || "Miembro seleccionado") : "Selecciona un miembro..."}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent 
-                            className="w-[--radix-popover-trigger-width] p-0" 
-                            align="start" 
-                            onOpenAutoFocus={(e) => e.preventDefault()}
-                          >
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                             <Command shouldFilter={false}>
                               <CommandInput 
-                                placeholder="Buscar por nombre o DNI..." 
+                                placeholder="Escribe Nombre o DNI..." 
                                 value={memberSearch}
                                 onValueChange={setMemberSearch}
                               />
                               <CommandList>
                                 {filteredMembers.length === 0 ? (
-                                  <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
+                                  <CommandEmpty>Sin resultados.</CommandEmpty>
                                 ) : (
                                   <CommandGroup>
                                     {filteredMembers.map((member) => (
                                       <CommandItem
                                         key={member.id}
-                                        value={member.name.toLowerCase() + " " + member.dni}
-                                        onPointerDown={(e) => e.preventDefault()}
+                                        value={member.id}
                                         onSelect={() => handleSelectMember(member.id)}
+                                        onPointerDown={(e) => e.preventDefault()}
                                         className="cursor-pointer"
                                       >
                                         <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
@@ -295,8 +278,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Descripción del Movimiento</FormLabel>
-                      <FormControl><Input placeholder="Ej: Pago cuota de Juan Pérez, Compra de mancuernas" {...field} /></FormControl>
+                      <FormLabel>Descripción</FormLabel>
+                      <FormControl><Input placeholder="Ej: Venta de batido" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -308,7 +291,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Monto ($)</FormLabel>
-                      <FormControl><Input type="number" step="0.01" placeholder="Ej: 500.00" {...field} /></FormControl>
+                      <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -321,8 +304,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       name="supplier"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Proveedor (Opcional)</FormLabel>
-                          <FormControl><Input placeholder="Ej: Proveedor Equipos Fitness S.A." {...field} value={field.value || ''} /></FormControl>
+                          <FormLabel>Proveedor</FormLabel>
+                          <FormControl><Input {...field} value={field.value || ''} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -332,8 +315,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       name="invoiceNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Número de Factura (Opcional)</FormLabel>
-                          <FormControl><Input placeholder="Ej: F-001-00012345" {...field} value={field.value || ''}/></FormControl>
+                          <FormLabel>Factura N°</FormLabel>
+                          <FormControl><Input {...field} value={field.value || ''}/></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -346,8 +329,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   name="notes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Notas Adicionales (Opcional)</FormLabel>
-                      <FormControl><Textarea placeholder="Cualquier detalle relevante..." {...field} value={field.value || ''} rows={3} /></FormControl>
+                      <FormLabel>Notas</FormLabel>
+                      <FormControl><Textarea {...field} value={field.value || ''} rows={3} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -355,8 +338,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
               </div>
             </ScrollArea>
             <DialogFooter className="pt-4 mt-4 border-t">
-               <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
-              <Button type="submit">{entry ? "Guardar Cambios" : "Añadir Movimiento"}</Button>
+              <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
+              <Button type="submit">{entry ? "Guardar" : "Añadir"}</Button>
             </DialogFooter>
           </form>
         </Form>

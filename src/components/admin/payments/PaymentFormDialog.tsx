@@ -10,15 +10,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, ChevronsUpDown, Search, User, CreditCard, DollarSign } from "lucide-react";
+import { CalendarIcon, Check, ChevronsUpDown, User, CreditCard, DollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -104,6 +103,7 @@ export function PaymentFormDialog({
         }
         form.reset(defaultVals);
       }
+      setMemberSearch("");
     }
   }, [paymentItem, isOpen, form, initialDefaultValues, initialMemberInfo]);
 
@@ -163,7 +163,6 @@ export function PaymentFormDialog({
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
             
-            {/* Sección: Miembro */}
             <div className="space-y-4">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                 <User className="h-4 w-4" /> Información del Miembro
@@ -185,7 +184,7 @@ export function PaymentFormDialog({
                               !field.value && "text-muted-foreground"
                             )}
                           >
-                            {selectedMemberName || "Escribe el nombre o DNI del miembro..."}
+                            {selectedMemberName || "Buscar por nombre o DNI..."}
                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                         </FormControl>
@@ -197,7 +196,7 @@ export function PaymentFormDialog({
                       >
                         <Command shouldFilter={false}>
                           <CommandInput 
-                            placeholder="Buscar por nombre o DNI..." 
+                            placeholder="Escribe para buscar..." 
                             value={memberSearch}
                             onValueChange={setMemberSearch}
                             className="h-12"
@@ -211,8 +210,8 @@ export function PaymentFormDialog({
                                   <CommandItem
                                     key={member.id}
                                     value={member.id}
-                                    onPointerDown={(e) => e.preventDefault()}
                                     onSelect={() => handleSelectMember(member.id)}
+                                    onPointerDown={(e) => e.preventDefault()}
                                     className="cursor-pointer py-3"
                                   >
                                     <Check
@@ -241,7 +240,6 @@ export function PaymentFormDialog({
 
             <Separator />
 
-            {/* Sección: Detalles del Pago */}
             <div className="space-y-4">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                 <DollarSign className="h-4 w-4" /> Detalles del Pago
@@ -270,7 +268,7 @@ export function PaymentFormDialog({
                   name="paymentDate"
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Fecha en que se realiza el pago</FormLabel>
+                      <FormLabel>Fecha de Pago</FormLabel>
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
@@ -341,10 +339,9 @@ export function PaymentFormDialog({
 
             <Separator />
 
-            {/* Sección: Período */}
             <div className="space-y-4">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4" /> Período que cubre la cuota
+                <CalendarIcon className="h-4 w-4" /> Período Cubierto
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField
@@ -406,7 +403,7 @@ export function PaymentFormDialog({
                   <FormLabel>Notas Adicionales (Opcional)</FormLabel>
                   <FormControl>
                     <Textarea 
-                      placeholder="Agrega cualquier observación relevante sobre este pago..." 
+                      placeholder="Agrega cualquier observación relevante..." 
                       className="resize-none min-h-[100px]" 
                       {...field} 
                     />
@@ -428,7 +425,7 @@ export function PaymentFormDialog({
             onClick={form.handleSubmit(handleSubmitCallback)} 
             className="h-11 px-8 min-w-[150px]"
           >
-            {paymentItem ? "Guardar Cambios" : "Confirmar y Registrar"}
+            {paymentItem ? "Guardar Cambios" : "Confirmar Pago"}
           </Button>
         </DialogFooter>
       </DialogContent>
