@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -12,13 +13,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, parse, isValid } from "date-fns";
 import { useGymSettings } from "@/hooks/useGymSettings";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Card } from "@/components/ui/card";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 
@@ -68,8 +67,8 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
   const defaultJoinDate = useMemo(() => new Date().toISOString().split('T')[0], []);
   const { members: allMembers, getDependentsOfMember } = useMembers();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
-  const [primaryMemberPopoverOpen, setPrimaryMemberPopoverOpen] = useState(false);
-  const [memberSearch, setMemberSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showResults, setShowResults] = useState(false);
 
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
@@ -115,7 +114,8 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
       } else {
         form.reset({ hierarchyId: null, name: "", dni: "", phone: "", email: "", status: "Activo", subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE, joinDate: defaultJoinDate, primaryMemberId: null, birthDate: null, isStaff: false });
       }
-      setMemberSearch("");
+      setSearchQuery("");
+      setShowResults(false);
     }
   }, [member, isOpen, form, defaultJoinDate]);
 
@@ -132,7 +132,6 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
           id: pm.id,
           name: pm.name,
           dni: pm.dni || "N/A",
-          label: `${pm.name} (DNI: ${pm.dni || "N/A"})`,
           isDisabled: !canAccept,
           searchValue: `${pm.name} ${pm.dni || ""}`.toLowerCase()
         };
@@ -140,16 +139,10 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
   }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
 
   const filteredPotentials = useMemo(() => {
-    const search = memberSearch.toLowerCase().trim();
-    if (!search) return potentialPrimaryMembersList;
-    return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
-  }, [potentialPrimaryMembersList, memberSearch]);
-
-  const handleSelectTitular = (memberId: string) => {
-    form.setValue("primaryMemberId", memberId, { shouldValidate: true });
-    setPrimaryMemberPopoverOpen(false);
-    setMemberSearch("");
-  };
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return [];
+    return potentialPrimaryMembersList.filter(p => p.searchValue.includes(query));
+  }, [potentialPrimaryMembersList, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
@@ -165,6 +158,8 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
     onSubmit(submissionData);
     onOpenChange(false);
   };
+
+  const selectedTitular = potentialPrimaryMembersList.find(pm => pm.id === form.watch("primaryMemberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -182,64 +177,79 @@ export function MemberFormDialog({ isOpen, onOpenChange, member, availablePlans,
                     control={form.control}
                     name="primaryMemberId"
                     render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Titular</FormLabel>
-                        <Popover open={primaryMemberPopoverOpen} onOpenChange={setPrimaryMemberPopoverOpen}>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  "w-full justify-between h-11 px-3 text-left font-normal border-2",
-                                  !field.value && "text-muted-foreground"
+                      <FormItem className="relative">
+                        <FormLabel>Buscar Titular</FormLabel>
+                        <FormControl>
+                          <div className="space-y-2">
+                            {field.value ? (
+                              <div className="flex items-center justify-between p-3 border rounded-md bg-muted/50">
+                                <div>
+                                  <p className="font-bold">{selectedTitular?.name}</p>
+                                  <p className="text-xs text-muted-foreground">DNI: {selectedTitular?.dni}</p>
+                                </div>
+                                <Button 
+                                  type="button" 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  onClick={() => {
+                                    field.onChange(null);
+                                    setSearchQuery("");
+                                  }}
+                                >
+                                  <X className="h-4 w-4 mr-1" /> Cambiar
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  placeholder="Escribe Nombre o DNI del titular..."
+                                  className="pl-9 h-11"
+                                  value={searchQuery}
+                                  onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setShowResults(true);
+                                  }}
+                                  onFocus={() => setShowResults(true)}
+                                />
+                                {showResults && searchQuery.length > 0 && (
+                                  <Card className="absolute z-50 w-full mt-1 shadow-lg border-2 max-h-[200px] overflow-y-auto bg-background">
+                                    <div className="p-1">
+                                      {filteredPotentials.length > 0 ? (
+                                        filteredPotentials.map(pm => (
+                                          <button
+                                            key={pm.id}
+                                            type="button"
+                                            disabled={pm.isDisabled}
+                                            onPointerDown={(e) => {
+                                              if (!pm.isDisabled) {
+                                                e.preventDefault();
+                                                field.onChange(pm.id);
+                                                setShowResults(false);
+                                                setSearchQuery("");
+                                              }
+                                            }}
+                                            className={cn(
+                                              "w-full text-left px-3 py-2 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0",
+                                              pm.isDisabled && "opacity-50 cursor-not-allowed grayscale"
+                                            )}
+                                          >
+                                            <span className="font-semibold text-sm">{pm.name}</span>
+                                            <span className="text-xs text-muted-foreground">DNI: {pm.dni} {pm.isDisabled && "(Sin cupo)"}</span>
+                                          </button>
+                                        ))
+                                      ) : (
+                                        <div className="p-3 text-center text-xs text-muted-foreground">
+                                          Sin resultados.
+                                        </div>
+                                      )}
+                                    </div>
+                                  </Card>
                                 )}
-                              >
-                                {field.value
-                                  ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado")
-                                  : "Buscar titular..."}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent 
-                            className="w-[--radix-popover-trigger-width] p-0" 
-                            align="start" 
-                            onOpenAutoFocus={(e) => e.preventDefault()}
-                          >
-                            <Command shouldFilter={false}>
-                              <CommandInput 
-                                placeholder="Escribe Nombre o DNI..." 
-                                value={memberSearch}
-                                onValueChange={setMemberSearch}
-                              />
-                              <CommandList className="max-h-[250px]">
-                                {filteredPotentials.length === 0 ? (
-                                  <CommandEmpty>Sin resultados.</CommandEmpty>
-                                ) : (
-                                  <CommandGroup>
-                                    {filteredPotentials.map(pmItem => (
-                                      <CommandItem
-                                        key={pmItem.id}
-                                        value={pmItem.id}
-                                        onPointerDown={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          handleSelectTitular(pmItem.id);
-                                        }}
-                                        disabled={pmItem.isDisabled}
-                                        className="cursor-pointer py-3"
-                                      >
-                                        <Check className={cn("mr-2 h-4 w-4", pmItem.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                        {pmItem.label}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
-                                )}
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
+                              </div>
+                            )}
+                          </div>
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}

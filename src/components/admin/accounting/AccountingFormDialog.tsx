@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -12,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, Search, ChevronsUpDown } from "lucide-react";
+import { CalendarIcon, Check, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
@@ -20,7 +21,7 @@ import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Card } from "@/components/ui/card";
 
 const accountingFormSchema = z.object({
   date: z.date({ required_error: "La fecha es requerida." }),
@@ -53,8 +54,8 @@ interface AccountingFormDialogProps {
 
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
   const { members } = useMembers();
-  const [openMemberPopover, setOpenMemberPopover] = useState(false);
-  const [memberSearch, setMemberSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showResults, setShowResults] = useState(false);
   
   const defaultTransactionDate = useMemo(() => {
     const d = new Date();
@@ -106,24 +107,19 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
           notes: null,
         });
       }
-      setMemberSearch("");
+      setSearchQuery("");
+      setShowResults(false);
     }
   }, [entry, isOpen, form, defaultTransactionDate]);
 
   const filteredMembers = useMemo(() => {
-    const search = memberSearch.toLowerCase().trim();
-    if (!search) return members;
+    const query = searchQuery.toLowerCase().trim();
+    if (!query) return [];
     return members.filter(m => 
-      m.name.toLowerCase().includes(search) || 
-      (m.dni && m.dni.includes(search))
+      m.name.toLowerCase().includes(query) || 
+      (m.dni && m.dni.includes(query))
     );
-  }, [members, memberSearch]);
-
-  const handleSelectMember = (memberId: string) => {
-    form.setValue("memberId", memberId, { shouldValidate: true });
-    setOpenMemberPopover(false);
-    setMemberSearch("");
-  };
+  }, [members, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
     const submissionData = {
@@ -146,6 +142,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   };
   
   const categoryOptions = transactionType === "Ingreso" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const selectedMember = members.find(m => m.id === form.watch("memberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -224,66 +221,73 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     control={form.control}
                     name="memberId"
                     render={({ field }) => (
-                      <FormItem className="flex flex-col"> 
+                      <FormItem className="relative">
                         <FormLabel>Buscar Miembro</FormLabel>
-                        <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
-                          <PopoverTrigger asChild>
-                            <FormControl>
-                              <Button
-                                variant="outline"
-                                role="combobox"
-                                className={cn(
-                                  "w-full justify-between h-11 px-3 text-left font-normal border-2",
-                                  !field.value && "text-muted-foreground"
-                                )}
-                              >
-                                {field.value
-                                  ? (members.find((m) => m.id === field.value)?.name || "Miembro seleccionado")
-                                  : "Selecciona un miembro"}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
-                            </FormControl>
-                          </PopoverTrigger>
-                          <PopoverContent 
-                            className="w-[--radix-popover-trigger-width] p-0" 
-                            align="start" 
-                            onOpenAutoFocus={(e) => e.preventDefault()}
-                          >
-                            <Command shouldFilter={false}>
-                              <CommandInput 
-                                placeholder="Escribe Nombre o DNI..." 
-                                value={memberSearch}
-                                onValueChange={setMemberSearch}
-                              />
-                              <CommandList className="max-h-[250px]">
-                                {filteredMembers.length === 0 ? (
-                                  <CommandEmpty className="py-4 text-center">Sin resultados.</CommandEmpty>
-                                ) : (
-                                  <CommandGroup>
-                                    {filteredMembers.map((m) => (
-                                      <CommandItem
-                                        key={m.id}
-                                        value={m.id}
-                                        onPointerDown={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          handleSelectMember(m.id);
-                                        }}
-                                        className="cursor-pointer py-3"
-                                      >
-                                        <div className="flex flex-col">
-                                          <span className="font-medium">{m.name}</span>
-                                          <span className="text-xs text-muted-foreground">DNI: {m.dni || "N/A"}</span>
+                        <FormControl>
+                          <div className="space-y-2">
+                            {field.value ? (
+                              <div className="flex items-center justify-between p-3 border rounded-md bg-muted/50">
+                                <div>
+                                  <p className="font-bold">{selectedMember?.name}</p>
+                                  <p className="text-xs text-muted-foreground">DNI: {selectedMember?.dni}</p>
+                                </div>
+                                <Button 
+                                  type="button" 
+                                  variant="ghost" 
+                                  size="sm" 
+                                  onClick={() => {
+                                    field.onChange(null);
+                                    setSearchQuery("");
+                                  }}
+                                >
+                                  <X className="h-4 w-4 mr-1" /> Cambiar
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  placeholder="Escribe Nombre o DNI..."
+                                  className="pl-9 h-11"
+                                  value={searchQuery}
+                                  onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setShowResults(true);
+                                  }}
+                                  onFocus={() => setShowResults(true)}
+                                />
+                                {showResults && searchQuery.length > 0 && (
+                                  <Card className="absolute z-50 w-full mt-1 shadow-lg border-2 max-h-[200px] overflow-y-auto bg-background">
+                                    <div className="p-1">
+                                      {filteredMembers.length > 0 ? (
+                                        filteredMembers.map(m => (
+                                          <button
+                                            key={m.id}
+                                            type="button"
+                                            onPointerDown={(e) => {
+                                              e.preventDefault();
+                                              field.onChange(m.id);
+                                              setShowResults(false);
+                                              setSearchQuery("");
+                                            }}
+                                            className="w-full text-left px-3 py-2 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0"
+                                          >
+                                            <span className="font-semibold text-sm">{m.name}</span>
+                                            <span className="text-xs text-muted-foreground">DNI: {m.dni || "N/A"}</span>
+                                          </button>
+                                        ))
+                                      ) : (
+                                        <div className="p-3 text-center text-xs text-muted-foreground">
+                                          Sin resultados.
                                         </div>
-                                        {m.id === field.value && <Check className="ml-auto h-4 w-4 text-primary" />}
-                                      </CommandItem>
-                                    ))}
-                                  </CommandGroup>
+                                      )}
+                                    </div>
+                                  </Card>
                                 )}
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
+                              </div>
+                            )}
+                          </div>
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
