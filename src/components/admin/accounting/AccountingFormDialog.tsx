@@ -120,14 +120,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     }
   }, [transactionType, currentCategory, form]);
 
-  useEffect(() => {
-    if (!openMemberPopover) {
-      setMemberSearch("");
-    }
-  }, [openMemberPopover]);
-
   const filteredMembers = useMemo(() => {
-    if (!memberSearch) return members;
     const search = memberSearch.toLowerCase();
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
@@ -251,7 +244,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                             <Command shouldFilter={false}>
                               <CommandInput 
                                 placeholder="Buscar por nombre o DNI..." 
@@ -262,7 +255,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
                                   {filteredMembers.map((member) => (
-                                    <CommandItem key={member.id} onSelect={() => { 
+                                    <CommandItem key={member.id} value={member.id} onSelect={() => { 
                                       form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                       setOpenMemberPopover(false);
                                       setMemberSearch("");

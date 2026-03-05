@@ -182,52 +182,6 @@ export function MemberFormDialog({
     }
   }, [member, isOpen, form, defaultJoinDate]);
 
-  useEffect(() => {
-    if (!primaryMemberPopoverOpen) {
-      setMemberSearch("");
-    }
-  }, [primaryMemberPopoverOpen]);
-
-  const capitalizeWords = (str: string | null | undefined): string => {
-    if (!str) return "";
-    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-  };
-
-  const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
-    const actualHierarchyId = data.hierarchyId === NO_HIERARCHY_VALUE ? null : data.hierarchyId;
-
-    let birthDateForDb: string | null = null;
-    if (data.birthDate) {
-        try {
-            const parsedDate = parse(data.birthDate, 'dd/MM/yyyy', new Date());
-            if (isValid(parsedDate)) birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
-        } catch (e) { console.warn("Error parsing birthDate:", data.birthDate); }
-    }
-
-    const submissionData: Omit<AdminMember, 'id'> = {
-      name: capitalizeWords(data.name),
-      email: (data.email && data.email.trim() !== "") ? data.email.trim() : null,
-      joinDate: data.joinDate || member?.joinDate || defaultJoinDate,
-      birthDate: birthDateForDb,
-      status: data.status,
-      subscriptionPlanId: actualSubscriptionPlanId,
-      dni: data.dni,
-      phone: data.phone || "",
-      hierarchyId: actualHierarchyId,
-      primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
-      isStaff: !!data.isStaff,
-    };
-
-    if (member) {
-      onSubmit({ ...submissionData, id: member.id } as AdminMember);
-    } else {
-      onSubmit(submissionData);
-    }
-    onOpenChange(false);
-    setPrimaryMemberPopoverOpen(false);
-  };
-
   const potentialPrimaryMembersList = useMemo(() => {
     if (isLoadingGymSettings || !settings || !availablePlans || availablePlans.length === 0) return [];
     const maxDependentsAllowed = settings.maxFamilyDependents ?? 2;
@@ -266,11 +220,45 @@ export function MemberFormDialog({
   }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
 
   const filteredPotentials = useMemo(() => {
-    if (!memberSearch) return potentialPrimaryMembersList;
     const search = memberSearch.toLowerCase();
     return potentialPrimaryMembersList.filter(p => p.searchValue.includes(search));
   }, [potentialPrimaryMembersList, memberSearch]);
 
+
+  const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
+    const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
+    const actualHierarchyId = data.hierarchyId === NO_HIERARCHY_VALUE ? null : data.hierarchyId;
+
+    let birthDateForDb: string | null = null;
+    if (data.birthDate) {
+        try {
+            const parsedDate = parse(data.birthDate, 'dd/MM/yyyy', new Date());
+            if (isValid(parsedDate)) birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
+        } catch (e) { console.warn("Error parsing birthDate:", data.birthDate); }
+    }
+
+    const submissionData: Omit<AdminMember, 'id'> = {
+      name: data.name,
+      email: (data.email && data.email.trim() !== "") ? data.email.trim() : null,
+      joinDate: data.joinDate || member?.joinDate || defaultJoinDate,
+      birthDate: birthDateForDb,
+      status: data.status,
+      subscriptionPlanId: actualSubscriptionPlanId,
+      dni: data.dni,
+      phone: data.phone || "",
+      hierarchyId: actualHierarchyId,
+      primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null,
+      isStaff: !!data.isStaff,
+    };
+
+    if (member) {
+      onSubmit({ ...submissionData, id: member.id } as AdminMember);
+    } else {
+      onSubmit(submissionData);
+    }
+    onOpenChange(false);
+    setPrimaryMemberPopoverOpen(false);
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -432,7 +420,7 @@ export function MemberFormDialog({
                               </Button>
                             </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                             <Command shouldFilter={false}>
                               <CommandInput 
                                 placeholder="Buscar titular (nombre o DNI)..." 
@@ -445,6 +433,7 @@ export function MemberFormDialog({
                                   {filteredPotentials.map(pmItem => (
                                     <CommandItem
                                       key={pmItem.id}
+                                      value={pmItem.id}
                                       onSelect={() => {
                                         if (!pmItem.isDisabled) {
                                           field.onChange(pmItem.id);

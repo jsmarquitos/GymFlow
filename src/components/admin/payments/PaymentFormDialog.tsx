@@ -99,14 +99,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     }
   }, [paymentItem, isOpen, form, initialDefaultValues, initialMemberInfo]);
 
-  useEffect(() => {
-    if (!openMemberPopover) {
-      setMemberSearch("");
-    }
-  }, [openMemberPopover]);
-
   const filteredMembers = useMemo(() => {
-    if (!memberSearch) return members;
     const search = memberSearch.toLowerCase();
     return members.filter(m => 
       m.name.toLowerCase().includes(search) || 
@@ -166,7 +159,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                       <Command shouldFilter={false}>
                         <CommandInput 
                           placeholder="Buscar por nombre o DNI..." 
@@ -179,6 +172,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             {filteredMembers.map((member) => (
                               <CommandItem
                                 key={member.id}
+                                value={member.id}
                                 onSelect={() => {
                                   form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                   setOpenMemberPopover(false);
