@@ -144,7 +144,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                           )}
                         >
                           {field.value
-                            ? members.find((m) => m.id === field.value)?.name
+                            ? (members.find((m) => m.id === field.value)?.name || "Miembro seleccionado")
                             : "Selecciona un miembro"}
                           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                         </Button>
@@ -159,9 +159,9 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             {members.map((member) => (
                               <CommandItem
                                 key={member.id}
-                                value={`${member.name} ${member.dni || ''}`}
+                                value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()}
                                 onSelect={() => {
-                                  form.setValue("memberId", member.id, { shouldValidate: true });
+                                  form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                   setOpenMemberPopover(false);
                                 }}
                               >

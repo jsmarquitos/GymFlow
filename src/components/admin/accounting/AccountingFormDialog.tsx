@@ -230,7 +230,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button variant="outline" role="combobox" aria-expanded={openMemberPopover} className={cn("w-full justify-between font-normal",!field.value && "text-muted-foreground")}>
-                                {field.value ? members.find(m => m.id === field.value)?.name : "Selecciona un miembro"}
+                                {field.value ? (members.find(m => m.id === field.value)?.name || "Miembro seleccionado") : "Selecciona un miembro"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
                             </FormControl>
@@ -242,8 +242,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                                 <CommandEmpty>No se encontró ningún miembro.</CommandEmpty>
                                 <CommandGroup>
                                   {members.map((member) => (
-                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''}`} onSelect={() => { 
-                                      form.setValue("memberId", member.id, { shouldValidate: true });
+                                    <CommandItem key={member.id} value={`${member.name} ${member.dni || ''} ${member.id}`.toLowerCase()} onSelect={() => { 
+                                      form.setValue("memberId", member.id, { shouldValidate: true, shouldDirty: true });
                                       setOpenMemberPopover(false);
                                     }}>
                                       <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>

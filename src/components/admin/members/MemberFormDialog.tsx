@@ -216,7 +216,6 @@ export function MemberFormDialog({
         }
     }
 
-    // Explicitly construct the submission data to avoid polluting Firestore with UI-only calculated fields (like lastPaymentDate)
     const submissionData: Omit<AdminMember, 'id'> = {
       name: capitalizeWords(data.name),
       email: (data.email && data.email.trim() !== "") ? data.email.trim() : null,
@@ -277,6 +276,7 @@ export function MemberFormDialog({
           dni: pm.dni || "N/A",
           label: `${pm.name} (DNI: ${pm.dni || "N/A"}) ${itemLabelSuffix}`,
           isDisabled: itemIsDisabled,
+          searchValue: `${pm.name} ${pm.dni || ""} ${pm.id}`.toLowerCase()
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -487,9 +487,7 @@ export function MemberFormDialog({
                                 )}
                               >
                                 {field.value
-                                  ? potentialPrimaryMembersList.find(
-                                      (pm) => pm.id === field.value
-                                    )?.name
+                                  ? (potentialPrimaryMembersList.find((pm) => pm.id === field.value)?.name || "Titular seleccionado")
                                   : "Selecciona un titular"}
                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                               </Button>
@@ -504,7 +502,7 @@ export function MemberFormDialog({
                                   {potentialPrimaryMembersList.map(pmItem => (
                                     <CommandItem
                                       key={pmItem.id}
-                                      value={pmItem.label.toLowerCase()} 
+                                      value={pmItem.searchValue} 
                                       onSelect={() => {
                                         if (!pmItem.isDisabled) {
                                           field.onChange(pmItem.id);
