@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, ChevronsUpDown } from "lucide-react";
+import { CalendarIcon, Check, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, isValid } from "date-fns";
 import { es } from "date-fns/locale";
@@ -79,7 +79,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   });
 
   const transactionType = form.watch("type");
-  const currentCategory = form.watch("category");
 
   useEffect(() => {
     if (isOpen) {
@@ -127,6 +126,11 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
     setMemberSearch("");
   };
 
+  const selectedMember = useMemo(() => {
+    const mId = form.watch("memberId");
+    return members.find(m => m.id === mId);
+  }, [form.watch("memberId"), members]);
+
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
     const submissionData = {
       ...data,
@@ -169,7 +173,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                              <Button variant="outline" className={cn("w-full pl-3 text-left font-normal h-11", !field.value && "text-muted-foreground")}>
                                 {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
                                 <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                               </Button>
@@ -190,7 +194,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       <FormItem>
                         <FormLabel>Tipo</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="Ingreso">Ingreso</SelectItem>
                             <SelectItem value="Gasto">Gasto</SelectItem>
@@ -209,7 +213,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     <FormItem>
                       <FormLabel>Categoría</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                        <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
                           {categoryOptions.map(cat => (
                             <SelectItem key={cat} value={cat}>{cat}</SelectItem>
@@ -227,38 +231,45 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     name="memberId"
                     render={({ field }) => (
                       <FormItem className="flex flex-col"> 
-                        <FormLabel>Miembro</FormLabel>
+                        <FormLabel>Buscar Miembro</FormLabel>
                         <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                           <PopoverTrigger asChild>
                             <FormControl>
-                              <Button variant="outline" role="combobox" className={cn("w-full justify-between font-normal",!field.value && "text-muted-foreground")}>
-                                {field.value ? (members.find(m => m.id === field.value)?.name || "Miembro seleccionado") : "Selecciona un miembro..."}
-                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                              </Button>
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  placeholder="Escribe Nombre o DNI..."
+                                  value={memberSearch || (selectedMember?.name ? `${selectedMember.name} (DNI: ${selectedMember.dni})` : "")}
+                                  onChange={(e) => {
+                                    setMemberSearch(e.target.value);
+                                    if (!openMemberPopover) setOpenMemberPopover(true);
+                                  }}
+                                  onFocus={() => setOpenMemberPopover(true)}
+                                  className="pl-9 h-11"
+                                />
+                              </div>
                             </FormControl>
                           </PopoverTrigger>
                           <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                             <Command shouldFilter={false}>
-                              <CommandInput 
-                                placeholder="Escribe Nombre o DNI..." 
-                                value={memberSearch}
-                                onValueChange={setMemberSearch}
-                              />
-                              <CommandList>
+                              <CommandList className="max-h-[250px]">
                                 {filteredMembers.length === 0 ? (
-                                  <CommandEmpty>Sin resultados.</CommandEmpty>
+                                  <CommandEmpty className="py-4 text-center">Sin resultados.</CommandEmpty>
                                 ) : (
                                   <CommandGroup>
-                                    {filteredMembers.map((member) => (
+                                    {filteredMembers.map((m) => (
                                       <CommandItem
-                                        key={member.id}
-                                        value={member.id}
-                                        onSelect={() => handleSelectMember(member.id)}
+                                        key={m.id}
+                                        value={m.id}
+                                        onSelect={() => handleSelectMember(m.id)}
                                         onPointerDown={(e) => e.preventDefault()}
-                                        className="cursor-pointer"
+                                        className="cursor-pointer py-3"
                                       >
-                                        <Check className={cn("mr-2 h-4 w-4", member.id === field.value ? "opacity-100" : "opacity-0")}/>
-                                        {member.name} {member.dni ? `(DNI: ${member.dni})` : ''}
+                                        <div className="flex flex-col">
+                                          <span className="font-medium">{m.name}</span>
+                                          <span className="text-xs text-muted-foreground">DNI: {m.dni || "N/A"}</span>
+                                        </div>
+                                        {m.id === field.value && <Check className="ml-auto h-4 w-4 text-primary" />}
                                       </CommandItem>
                                     ))}
                                   </CommandGroup>
@@ -279,7 +290,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Descripción</FormLabel>
-                      <FormControl><Input placeholder="Ej: Venta de batido" {...field} /></FormControl>
+                      <FormControl><Input placeholder="Ej: Venta de batido" className="h-11" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -291,7 +302,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Monto ($)</FormLabel>
-                      <FormControl><Input type="number" step="0.01" {...field} /></FormControl>
+                      <FormControl><Input type="number" step="0.01" className="h-11 text-lg font-semibold" {...field} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -305,7 +316,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Proveedor</FormLabel>
-                          <FormControl><Input {...field} value={field.value || ''} /></FormControl>
+                          <FormControl><Input className="h-11" {...field} value={field.value || ''} /></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -316,7 +327,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel>Factura N°</FormLabel>
-                          <FormControl><Input {...field} value={field.value || ''}/></FormControl>
+                          <FormControl><Input className="h-11" {...field} value={field.value || ''}/></FormControl>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -338,8 +349,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
               </div>
             </ScrollArea>
             <DialogFooter className="pt-4 mt-4 border-t">
-              <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
-              <Button type="submit">{entry ? "Guardar" : "Añadir"}</Button>
+              <DialogClose asChild><Button type="button" variant="outline" className="h-11 px-6">Cancelar</Button></DialogClose>
+              <Button type="submit" className="h-11 px-8">Guardar</Button>
             </DialogFooter>
           </form>
         </Form>

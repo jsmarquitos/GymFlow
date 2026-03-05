@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, ChevronsUpDown, User, CreditCard, DollarSign } from "lucide-react";
+import { CalendarIcon, Check, Search, User, CreditCard, DollarSign, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
@@ -21,6 +21,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Debe seleccionar un miembro."),
@@ -138,9 +139,9 @@ export function PaymentFormDialog({
     onOpenChange(false);
   };
 
-  const selectedMemberName = useMemo(() => {
+  const selectedMember = useMemo(() => {
     const mId = form.watch("memberId");
-    return members.find(m => m.id === mId)?.name || null;
+    return members.find(m => m.id === mId);
   }, [form.watch("memberId"), members]);
 
   return (
@@ -167,26 +168,29 @@ export function PaymentFormDialog({
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                 <User className="h-4 w-4" /> Información del Miembro
               </h3>
+              
               <FormField
                 control={form.control}
                 name="memberId"
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
-                    <FormLabel>Seleccionar Miembro</FormLabel>
+                    <FormLabel>Buscar Miembro (Nombre o DNI)</FormLabel>
                     <Popover open={openMemberPopover} onOpenChange={setOpenMemberPopover}>
                       <PopoverTrigger asChild>
                         <FormControl>
-                          <Button
-                            variant="outline"
-                            role="combobox"
-                            className={cn(
-                              "w-full justify-between h-12 text-left font-normal border-2",
-                              !field.value && "text-muted-foreground"
-                            )}
-                          >
-                            {selectedMemberName || "Buscar por nombre o DNI..."}
-                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                          </Button>
+                          <div className="relative group">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+                            <Input
+                              placeholder="Escribe para buscar..."
+                              value={memberSearch || (selectedMember?.name ? `${selectedMember.name} (DNI: ${selectedMember.dni})` : "")}
+                              onChange={(e) => {
+                                setMemberSearch(e.target.value);
+                                if (!openMemberPopover) setOpenMemberPopover(true);
+                              }}
+                              onFocus={() => setOpenMemberPopover(true)}
+                              className="pl-9 h-12 text-lg border-2"
+                            />
+                          </div>
                         </FormControl>
                       </PopoverTrigger>
                       <PopoverContent 
@@ -195,35 +199,28 @@ export function PaymentFormDialog({
                         onOpenAutoFocus={(e) => e.preventDefault()}
                       >
                         <Command shouldFilter={false}>
-                          <CommandInput 
-                            placeholder="Escribe para buscar..." 
-                            value={memberSearch}
-                            onValueChange={setMemberSearch}
-                            className="h-12"
-                          />
                           <CommandList className="max-h-[300px]">
                             {filteredMembers.length === 0 ? (
-                              <CommandEmpty>No se encontraron resultados.</CommandEmpty>
+                              <CommandEmpty className="py-6 text-center text-muted-foreground">
+                                No se encontraron miembros.
+                              </CommandEmpty>
                             ) : (
-                              <CommandGroup>
-                                {filteredMembers.map((member) => (
+                              <CommandGroup heading="Resultados">
+                                {filteredMembers.map((m) => (
                                   <CommandItem
-                                    key={member.id}
-                                    value={member.id}
-                                    onSelect={() => handleSelectMember(member.id)}
+                                    key={m.id}
+                                    value={m.id}
+                                    onSelect={() => handleSelectMember(m.id)}
                                     onPointerDown={(e) => e.preventDefault()}
-                                    className="cursor-pointer py-3"
+                                    className="flex items-center justify-between py-3 px-4 cursor-pointer hover:bg-accent"
                                   >
-                                    <Check
-                                      className={cn(
-                                        "mr-2 h-4 w-4",
-                                        member.id === field.value ? "opacity-100" : "opacity-0"
-                                      )}
-                                    />
                                     <div className="flex flex-col">
-                                      <span className="font-medium">{member.name}</span>
-                                      <span className="text-xs text-muted-foreground">DNI: {member.dni || 'N/A'}</span>
+                                      <span className="font-semibold text-base">{m.name}</span>
+                                      <span className="text-sm text-muted-foreground">DNI: {m.dni || "N/A"}</span>
                                     </div>
+                                    {m.id === field.value && (
+                                      <Check className="h-5 w-5 text-primary" />
+                                    )}
                                   </CommandItem>
                                 ))}
                               </CommandGroup>
@@ -254,8 +251,8 @@ export function PaymentFormDialog({
                       <FormLabel>Monto del Pago ($)</FormLabel>
                       <FormControl>
                         <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                          <Input type="number" step="0.01" className="pl-7 h-11 text-lg font-semibold" placeholder="0.00" {...field} />
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xl font-bold">$</span>
+                          <Input type="number" step="0.01" className="pl-8 h-12 text-2xl font-bold text-primary" placeholder="0.00" {...field} />
                         </div>
                       </FormControl>
                       <FormMessage />
@@ -272,9 +269,9 @@ export function PaymentFormDialog({
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
-                            <Button variant="outline" className={cn("w-full h-11 pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
                               {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
@@ -297,7 +294,7 @@ export function PaymentFormDialog({
                       <FormLabel>Método de Pago</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-12 border-2">
                             <SelectValue placeholder="Selecciona el método" />
                           </SelectTrigger>
                         </FormControl>
@@ -320,7 +317,7 @@ export function PaymentFormDialog({
                       <FormLabel>Estado</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger className="h-11">
+                          <SelectTrigger className="h-12 border-2">
                             <SelectValue placeholder="Estado del pago" />
                           </SelectTrigger>
                         </FormControl>
@@ -353,9 +350,9 @@ export function PaymentFormDialog({
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
-                            <Button variant="outline" className={cn("w-full h-11 pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
                               {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
@@ -376,9 +373,9 @@ export function PaymentFormDialog({
                       <Popover>
                         <PopoverTrigger asChild>
                           <FormControl>
-                            <Button variant="outline" className={cn("w-full h-11 pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
+                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
                               {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
@@ -404,7 +401,7 @@ export function PaymentFormDialog({
                   <FormControl>
                     <Textarea 
                       placeholder="Agrega cualquier observación relevante..." 
-                      className="resize-none min-h-[100px]" 
+                      className="resize-none min-h-[100px] border-2" 
                       {...field} 
                     />
                   </FormControl>
@@ -419,13 +416,13 @@ export function PaymentFormDialog({
 
         <DialogFooter className="p-6 bg-muted/20">
           <DialogClose asChild>
-            <Button type="button" variant="ghost" className="h-11 px-8">Cancelar</Button>
+            <Button type="button" variant="ghost" className="h-12 px-8">Cancelar</Button>
           </DialogClose>
           <Button 
             onClick={form.handleSubmit(handleSubmitCallback)} 
-            className="h-11 px-8 min-w-[150px]"
+            className="h-12 px-8 min-w-[180px] text-lg font-bold"
           >
-            {paymentItem ? "Guardar Cambios" : "Confirmar Pago"}
+            {paymentItem ? "Guardar Cambios" : "Confirmar y Registrar"}
           </Button>
         </DialogFooter>
       </DialogContent>
