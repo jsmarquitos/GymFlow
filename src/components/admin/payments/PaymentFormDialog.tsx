@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -14,8 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarIcon, Search, User, CreditCard, DollarSign, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { CalendarIcon, Search, CreditCard, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
@@ -137,7 +135,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel className="mb-2">Fecha</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="w-full text-left">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>

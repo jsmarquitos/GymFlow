@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -18,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { format, parseISO, parse, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { useGymSettings } from "@/hooks/useGymSettings";
-import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -64,8 +62,7 @@ interface MemberFormDialogProps {
 export function MemberFormDialog({ 
   isOpen, onOpenChange, member, availablePlans, availableHierarchies, onSubmit 
 }: MemberFormDialogProps) {
-  const { members: allMembers, getDependentsOfMember } = useMembers();
-  const { settings } = useGymSettings(); 
+  const { members: allMembers } = useMembers();
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
 
@@ -107,7 +104,6 @@ export function MemberFormDialog({
   }, [allMembers, searchQuery, member]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    // Close modal first to avoid focus/lock issues
     onOpenChange(false);
     
     let birthDateDb: string | null = null;
@@ -126,7 +122,6 @@ export function MemberFormDialog({
     };
     if (member) finalData.id = member.id;
     
-    // Defer submission slightly to let modal cleanup
     setTimeout(() => onSubmit(finalData), 100);
   };
 
@@ -177,7 +172,7 @@ export function MemberFormDialog({
                         <PopoverTrigger asChild>
                           <FormControl><Button variant="outline" className="w-full text-left font-normal">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
                         </PopoverContent>
                       </Popover>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,14 +12,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { CalendarIcon, Check, Search, X, Landmark, TrendingUp, TrendingDown, Tag } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { format, parseISO, isValid } from "date-fns";
+import { CalendarIcon, Landmark } from "lucide-react";
+import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useMembers } from "@/hooks/useMembers";
 import { Separator } from "@/components/ui/separator";
 
 const accountingFormSchema = z.object({
@@ -45,10 +42,6 @@ interface AccountingFormDialogProps {
 }
 
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
-  const { members } = useMembers();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showResults, setShowResults] = useState(false);
-  
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: { date: new Date(), type: "Ingreso", category: INCOME_CATEGORIES[0], amount: 0 },
@@ -71,15 +64,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
       } else {
         form.reset({ date: new Date(), type: "Ingreso", category: INCOME_CATEGORIES[0], amount: 0 });
       }
-      setSearchQuery("");
-      setShowResults(false);
     }
   }, [entry, isOpen, form]);
-
-  const filteredMembers = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return q ? members.filter(m => m.name.toLowerCase().includes(q) || m.dni?.includes(q)) : [];
-  }, [members, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<AccountingFormValues> = (data) => {
     onOpenChange(false);
