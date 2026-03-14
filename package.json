@@ -80,6 +80,7 @@
     "glob": "^10.0.0",
     "npmlog": "^7.0.1",
     "gauge": "^5.0.1",
-    "are-we-there-yet": "^4.0.1"
+    "are-we-there-yet": "^4.0.1",
+    "inflight": "npm:lru-cache@^10.0.0"
   }
 }

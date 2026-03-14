@@ -99,7 +99,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
         </DialogHeader>
         <Separator className="shrink-0" />
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0">
             <ScrollArea className="flex-1 w-full">
               <div className="p-6 space-y-8">
                 <div className="space-y-4">
@@ -156,7 +156,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel className="mb-2">Desde</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline">{field.value ? format(field.value, "dd/MM/yy") : "Elegir"}</Button></PopoverTrigger>
-                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
+                        <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />
@@ -165,7 +165,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel className="mb-2">Hasta</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline">{field.value ? format(field.value, "dd/MM/yy") : "Elegir"}</Button></PopoverTrigger>
-                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
+                        <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />
@@ -176,7 +176,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
               </div>
             </ScrollArea>
             <Separator className="shrink-0" />
-            <DialogFooter className="p-6 shrink-0">
+            <DialogFooter className="p-6 shrink-0 bg-background/95 backdrop-blur-sm">
               <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
               <Button type="submit">Confirmar Pago</Button>
             </DialogFooter>
