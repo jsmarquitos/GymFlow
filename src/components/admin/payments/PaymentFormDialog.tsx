@@ -99,7 +99,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
         </DialogHeader>
         <Separator className="shrink-0" />
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
             <ScrollArea className="flex-1 w-full">
               <div className="p-6 space-y-8">
                 <div className="space-y-4">
@@ -132,7 +132,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   )} />
                   <FormField control={form.control} name="paymentDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel className="mb-2">Fecha</FormLabel>
+                      <FormLabel className="mb-2">Fecha de Pago</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="w-full text-left">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></PopoverTrigger>
                         <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
@@ -153,7 +153,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField control={form.control} name="coveredPeriodStart" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel className="mb-2">Desde</FormLabel>
+                      <FormLabel className="mb-2">Período Desde</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline">{field.value ? format(field.value, "dd/MM/yy") : "Elegir"}</Button></PopoverTrigger>
                         <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
@@ -162,7 +162,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   )} />
                   <FormField control={form.control} name="coveredPeriodEnd" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel className="mb-2">Hasta</FormLabel>
+                      <FormLabel className="mb-2">Período Hasta</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline">{field.value ? format(field.value, "dd/MM/yy") : "Elegir"}</Button></PopoverTrigger>
                         <PopoverContent align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
@@ -178,7 +178,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
             <Separator className="shrink-0" />
             <DialogFooter className="p-6 shrink-0 bg-background/95 backdrop-blur-sm">
               <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-              <Button type="submit">Confirmar Pago</Button>
+              <Button type="submit">Guardar Registro</Button>
             </DialogFooter>
           </form>
         </Form>

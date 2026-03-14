@@ -140,7 +140,7 @@ export function MemberFormDialog({
         <Separator className="shrink-0" />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
             <ScrollArea className="flex-1 w-full">
               <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -252,7 +252,7 @@ export function MemberFormDialog({
             <DialogFooter className="p-6 shrink-0 bg-background/95 backdrop-blur-sm">
               <div className="flex justify-end gap-3 w-full">
                 <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-                <Button type="submit" className="px-10">Guardar</Button>
+                <Button type="submit" className="px-10">Guardar Miembro</Button>
               </div>
             </DialogFooter>
           </form>

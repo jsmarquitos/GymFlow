@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo } from "react";
@@ -98,11 +97,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <Activity className="h-6 w-6 text-primary" />
-            {classItem ? "Editar Clase Programada" : "Programar Nueva Clase"}
+            {classItem ? "Editar Clase" : "Programar Clase"}
           </DialogTitle>
-          <DialogDescription>
-            Configura los horarios, instructores y capacidad de la clase.
-          </DialogDescription>
         </DialogHeader>
         
         <Separator className="shrink-0" />
@@ -117,8 +113,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-base font-semibold">Nombre de la Actividad</FormLabel>
-                        <FormControl><Input placeholder="Ej: Yoga Flow Avanzado" className="h-12 border-2 text-lg" {...field} /></FormControl>
+                        <FormLabel>Nombre de la Actividad</FormLabel>
+                        <FormControl><Input placeholder="Ej: Yoga Flow" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -128,8 +124,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     name="instructor"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-base font-semibold flex items-center gap-2"><User className="h-4 w-4" /> Instructor Responsable</FormLabel>
-                        <FormControl><Input placeholder="Nombre del profesor" className="h-12 border-2 text-lg" {...field} /></FormControl>
+                        <FormLabel>Instructor Responsable</FormLabel>
+                        <FormControl><Input placeholder="Nombre del profesor" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -141,9 +137,9 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     control={form.control}
                     name="time"
                     render={({ field }) => (
-                      <FormItem className="md:col-span-1">
-                        <FormLabel className="text-base font-semibold">Días y Horario</FormLabel>
-                        <FormControl><Input placeholder="Ej: Lun, Mié 18:00" className="h-12 border-2" {...field} /></FormControl>
+                      <FormItem>
+                        <FormLabel>Horario</FormLabel>
+                        <FormControl><Input placeholder="Ej: Lun, Mié 18:00" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -152,9 +148,9 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     control={form.control}
                     name="duration"
                     render={({ field }) => (
-                      <FormItem className="md:col-span-1">
-                        <FormLabel className="text-base font-semibold"><Clock className="h-4 w-4" /> Duración</FormLabel>
-                        <FormControl><Input placeholder="Ej: 60 minutos" className="h-12 border-2" {...field} /></FormControl>
+                      <FormItem>
+                        <FormLabel>Duración</FormLabel>
+                        <FormControl><Input placeholder="Ej: 60 min" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -163,16 +159,14 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     control={form.control}
                     name="totalSlots"
                     render={({ field }) => (
-                      <FormItem className="md:col-span-1">
-                        <FormLabel className="text-base font-semibold flex items-center gap-2"><Users className="h-4 w-4" /> Cupos Totales</FormLabel>
-                        <FormControl><Input type="number" className="h-12 border-2 text-lg font-bold text-primary" {...field} /></FormControl>
+                      <FormItem>
+                        <FormLabel>Cupos Totales</FormLabel>
+                        <FormControl><Input type="number" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
-
-                <Separator />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField
@@ -180,21 +174,17 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     name="iconName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-base font-semibold">Icono Representativo</FormLabel>
+                        <FormLabel>Icono</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value || initialIconName}>
                           <FormControl>
-                            <SelectTrigger className="h-12 border-2">
-                              <SelectValue placeholder="Selecciona un icono" />
-                            </SelectTrigger>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             {iconOptions.map(option => (
-                              <SelectItem key={option.value} value={option.value} className="py-3">{option.label}</SelectItem>
+                              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                        <FormDescription>Se mostrará en la tarjeta de la clase.</FormDescription>
-                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -203,9 +193,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     name="imageUrl"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-base font-semibold flex items-center gap-2"><ImageIcon className="h-4 w-4" /> URL de Imagen de Portada</FormLabel>
-                        <FormControl><Input placeholder="https://ejemplo.com/imagen.jpg" className="h-12 border-2 font-mono" {...field} /></FormControl>
-                        <FormDescription>Enlace a una imagen descriptiva.</FormDescription>
+                        <FormLabel>URL de Imagen</FormLabel>
+                        <FormControl><Input placeholder="https://..." {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -217,8 +206,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-base font-semibold">Descripción Detallada</FormLabel>
-                      <FormControl><Textarea placeholder="Explica en qué consiste la clase, beneficios y requisitos..." className="border-2 min-h-[120px] text-base resize-none" {...field} rows={4} /></FormControl>
+                      <FormLabel>Descripción</FormLabel>
+                      <FormControl><Textarea placeholder="Detalles de la clase..." {...field} rows={4} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -229,12 +218,8 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
             <Separator className="shrink-0" />
 
             <DialogFooter className="p-6 bg-background shrink-0">
-              <div className="flex justify-end gap-4 w-full">
-                <DialogClose asChild><Button type="button" variant="ghost" className="h-12 px-8 text-lg">Cancelar</Button></DialogClose>
-                <Button type="submit" className="h-12 px-12 font-bold text-lg shadow-xl">
-                  {classItem ? "Guardar Cambios" : "Crear Programa de Clase"}
-                </Button>
-              </div>
+              <DialogClose asChild><Button type="button" variant="ghost">Cancelar</Button></DialogClose>
+              <Button type="submit">Guardar Cambios</Button>
             </DialogFooter>
           </form>
         </Form>
