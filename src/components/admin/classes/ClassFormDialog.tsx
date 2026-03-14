@@ -95,7 +95,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-2">
+        <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <Activity className="h-6 w-6 text-primary" />
             {classItem ? "Editar Clase Programada" : "Programar Nueva Clase"}
@@ -105,12 +105,12 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
           </DialogDescription>
         </DialogHeader>
         
-        <Separator />
+        <Separator className="shrink-0" />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 px-6 py-4">
-              <div className="space-y-8">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 w-full">
+              <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField
                     control={form.control}
@@ -226,9 +226,9 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
               </div>
             </ScrollArea>
             
-            <Separator />
+            <Separator className="shrink-0" />
 
-            <DialogFooter className="p-6 bg-background">
+            <DialogFooter className="p-6 bg-background shrink-0">
               <div className="flex justify-end gap-4 w-full">
                 <DialogClose asChild><Button type="button" variant="ghost" className="h-12 px-8 text-lg">Cancelar</Button></DialogClose>
                 <Button type="submit" className="h-12 px-12 font-bold text-lg shadow-xl">

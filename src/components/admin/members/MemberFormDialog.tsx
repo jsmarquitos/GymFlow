@@ -187,8 +187,8 @@ export function MemberFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-2">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <User className="h-6 w-6 text-primary" />
             {member ? "Editar Perfil de Miembro" : "Registrar Nuevo Miembro"}
@@ -196,12 +196,12 @@ export function MemberFormDialog({
           <DialogDescription>Gestiona la información personal y de membresía.</DialogDescription>
         </DialogHeader>
         
-        <Separator />
+        <Separator className="shrink-0" />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 px-6 py-4">
-              <div className="space-y-8">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 w-full">
+              <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="name" render={({ field }) => (
                     <FormItem>
@@ -381,9 +381,9 @@ export function MemberFormDialog({
               </div>
             </ScrollArea>
             
-            <Separator />
+            <Separator className="shrink-0" />
 
-            <DialogFooter className="p-6 bg-background">
+            <DialogFooter className="p-6 bg-background shrink-0">
               <div className="flex justify-end gap-3 w-full">
                 <DialogClose asChild><Button variant="ghost" type="button" className="h-11 px-6">Cancelar</Button></DialogClose>
                 <Button type="submit" className="h-11 px-10 font-bold text-lg shadow-lg">

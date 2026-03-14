@@ -138,8 +138,8 @@ export function PaymentFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
-        <DialogHeader className="p-6 pb-2">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <CreditCard className="h-6 w-6 text-primary" />
             {paymentItem ? "Editar Registro de Pago" : "Registrar Pago de Cuota"}
@@ -149,12 +149,12 @@ export function PaymentFormDialog({
           </DialogDescription>
         </DialogHeader>
         
-        <Separator />
+        <Separator className="shrink-0" />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 px-6 py-4">
-              <div className="space-y-8">
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 w-full">
+              <div className="p-6 space-y-8">
                 <div className="space-y-4">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
                     <User className="h-4 w-4" /> Selección de Miembro
@@ -419,9 +419,9 @@ export function PaymentFormDialog({
               </div>
             </ScrollArea>
             
-            <Separator />
+            <Separator className="shrink-0" />
 
-            <DialogFooter className="p-6 bg-background">
+            <DialogFooter className="p-6 bg-background shrink-0">
               <div className="flex justify-end gap-4 w-full">
                 <DialogClose asChild><Button variant="ghost" type="button" className="h-12 px-8 text-lg">Cancelar</Button></DialogClose>
                 <Button onClick={form.handleSubmit(handleSubmitCallback)} className="h-12 px-12 font-bold text-lg shadow-xl">
