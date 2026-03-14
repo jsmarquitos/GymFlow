@@ -145,292 +145,286 @@ export function PaymentFormDialog({
             {paymentItem ? "Editar Pago" : "Registrar Nuevo Pago"}
           </DialogTitle>
           <DialogDescription>
-            {paymentItem 
-              ? "Actualiza los detalles del pago registrado." 
-              : "Ingresa la información para registrar el pago de una cuota."}
+            Ingresa la información para registrar el pago de una cuota.
           </DialogDescription>
         </DialogHeader>
         
         <Separator />
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
-            
-            <div className="space-y-4">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <User className="h-4 w-4" /> Información del Miembro
-              </h3>
-              
-              <FormField
-                control={form.control}
-                name="memberId"
-                render={({ field }) => (
-                  <FormItem className="relative">
-                    <FormLabel>Buscar Miembro</FormLabel>
-                    <FormControl>
-                      <div className="space-y-2">
-                        {field.value ? (
-                          <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-primary/5 border-primary/30">
-                            <div>
-                              <p className="font-bold text-lg text-primary">{selectedMember?.name}</p>
-                              <p className="text-sm text-muted-foreground">DNI: {selectedMember?.dni}</p>
-                            </div>
-                            <Button 
-                              type="button" 
-                              variant="outline" 
-                              size="sm" 
-                              onPointerDown={(e) => {
-                                e.preventDefault();
-                                field.onChange("");
-                                setSearchQuery("");
-                              }}
-                            >
-                              <X className="h-4 w-4 mr-1" /> Cambiar
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                            <Input
-                              placeholder="Escribe Nombre o DNI para buscar..."
-                              className="pl-10 h-12 text-lg border-2"
-                              value={searchQuery}
-                              onChange={(e) => {
-                                setSearchQuery(e.target.value);
-                                setShowResults(true);
-                              }}
-                              onFocus={() => setShowResults(true)}
-                            />
-                            {showResults && searchQuery.length > 0 && (
-                              <Card className="absolute z-[100] w-full mt-1 shadow-2xl border-2 overflow-hidden bg-background">
-                                <ScrollArea className="max-h-[250px]">
-                                  {filteredMembers.length > 0 ? (
-                                    <div className="p-1">
-                                      {filteredMembers.map(m => (
-                                        <button
-                                          key={m.id}
-                                          type="button"
-                                          onPointerDown={(e) => {
-                                            e.preventDefault();
-                                            field.onChange(m.id);
-                                            setShowResults(false);
-                                            setSearchQuery("");
-                                          }}
-                                          className="w-full text-left px-4 py-3 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0"
-                                        >
-                                          <span className="font-bold text-base">{m.name}</span>
-                                          <span className="text-sm text-muted-foreground">DNI: {m.dni || "N/A"}</span>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <div className="p-6 text-center text-muted-foreground italic">
-                                      No se encontraron miembros con "{searchQuery}"
-                                    </div>
-                                  )}
-                                </ScrollArea>
-                              </Card>
+          <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
+            <ScrollArea className="flex-1 max-h-[60vh] px-6 py-4">
+              <div className="space-y-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                    <User className="h-4 w-4" /> Información del Miembro
+                  </h3>
+                  
+                  <FormField
+                    control={form.control}
+                    name="memberId"
+                    render={({ field }) => (
+                      <FormItem className="relative">
+                        <FormLabel>Buscar Miembro</FormLabel>
+                        <FormControl>
+                          <div className="space-y-2">
+                            {field.value ? (
+                              <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-primary/5 border-primary/30">
+                                <div>
+                                  <p className="font-bold text-lg text-primary">{selectedMember?.name}</p>
+                                  <p className="text-sm text-muted-foreground">DNI: {selectedMember?.dni}</p>
+                                </div>
+                                <Button 
+                                  type="button" 
+                                  variant="outline" 
+                                  size="sm" 
+                                  onPointerDown={(e) => {
+                                    e.preventDefault();
+                                    field.onChange("");
+                                    setSearchQuery("");
+                                  }}
+                                >
+                                  <X className="h-4 w-4 mr-1" /> Cambiar
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                <Input
+                                  placeholder="Escribe Nombre o DNI para buscar..."
+                                  className="pl-10 h-12 text-lg border-2"
+                                  value={searchQuery}
+                                  onChange={(e) => {
+                                    setSearchQuery(e.target.value);
+                                    setShowResults(true);
+                                  }}
+                                  onFocus={() => setShowResults(true)}
+                                />
+                                {showResults && searchQuery.length > 0 && (
+                                  <Card className="absolute z-[100] w-full mt-1 shadow-2xl border-2 overflow-hidden bg-background">
+                                    <ScrollArea className="max-h-[250px]">
+                                      {filteredMembers.length > 0 ? (
+                                        <div className="p-1">
+                                          {filteredMembers.map(m => (
+                                            <button
+                                              key={m.id}
+                                              type="button"
+                                              onPointerDown={(e) => {
+                                                e.preventDefault();
+                                                field.onChange(m.id);
+                                                setShowResults(false);
+                                                setSearchQuery("");
+                                              }}
+                                              className="w-full text-left px-4 py-3 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0"
+                                            >
+                                              <span className="font-bold text-base">{m.name}</span>
+                                              <span className="text-sm text-muted-foreground">DNI: {m.dni || "N/A"}</span>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <div className="p-6 text-center text-muted-foreground italic">
+                                          Sin resultados para "{searchQuery}"
+                                        </div>
+                                      )}
+                                    </ScrollArea>
+                                  </Card>
+                                )}
+                              </div>
                             )}
                           </div>
-                        )}
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
-            <Separator />
+                <Separator />
 
-            <div className="space-y-4">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <DollarSign className="h-4 w-4" /> Detalles del Pago
-              </h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                    <DollarSign className="h-4 w-4" /> Detalles del Pago
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="amount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Monto ($)</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xl font-bold">$</span>
+                              <Input type="number" step="0.01" className="pl-8 h-12 text-2xl font-bold text-primary" {...field} />
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="paymentDate"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Fecha de Pago</FormLabel>
+                          <Popover modal={true}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                  {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
+                                  <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="paymentMethod"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Método de Pago</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="h-12 border-2">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_METHODS.map(method => (
+                                <SelectItem key={method} value={method}>{method}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Estado</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger className="h-12 border-2">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {PAYMENT_STATUSES.map(status => (
+                                <SelectItem key={status} value={status}>{status}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                    <CalendarIcon className="h-4 w-4" /> Período Cubierto
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField
+                      control={form.control}
+                      name="coveredPeriodStart"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Inicio</FormLabel>
+                          <Popover modal={true}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                  {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
+                                  <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="coveredPeriodEnd"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Fin</FormLabel>
+                          <Popover modal={true}>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                  {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
+                                  <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
+                              <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <Separator />
+
                 <FormField
                   control={form.control}
-                  name="amount"
+                  name="notes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Monto del Pago ($)</FormLabel>
+                      <FormLabel>Notas</FormLabel>
                       <FormControl>
-                        <div className="relative">
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xl font-bold">$</span>
-                          <Input type="number" step="0.01" className="pl-8 h-12 text-2xl font-bold text-primary" placeholder="0.00" {...field} />
-                        </div>
+                        <Textarea placeholder="Observaciones..." className="resize-none border-2" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-
-                <FormField
-                  control={form.control}
-                  name="paymentDate"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Fecha de Pago</FormLabel>
-                      <Popover modal={true}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
-                              {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="paymentMethod"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Método de Pago</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="h-12 border-2">
-                            <SelectValue placeholder="Selecciona el método" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {PAYMENT_METHODS.map(method => (
-                            <SelectItem key={method} value={method}>{method}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Estado</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="h-12 border-2">
-                            <SelectValue placeholder="Estado del pago" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {PAYMENT_STATUSES.map(status => (
-                            <SelectItem key={status} value={status}>{status}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </div>
-
+            </ScrollArea>
+            
             <Separator />
 
-            <div className="space-y-4">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4" /> Período Cubierto
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <FormField
-                  control={form.control}
-                  name="coveredPeriodStart"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Inicio del Período</FormLabel>
-                      <Popover modal={true}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
-                              {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="coveredPeriodEnd"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Fin del Período</FormLabel>
-                      <Popover modal={true}>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
-                              {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+            <DialogFooter className="p-6 bg-background">
+              <div className="flex justify-end gap-3 w-full">
+                <DialogClose asChild><Button variant="ghost" type="button">Cancelar</Button></DialogClose>
+                <Button onClick={form.handleSubmit(handleSubmitCallback)} className="font-bold">
+                  {paymentItem ? "Guardar Cambios" : "Confirmar y Registrar"}
+                </Button>
               </div>
-            </div>
-
-            <Separator />
-
-            <FormField
-              control={form.control}
-              name="notes"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Notas Adicionales (Opcional)</FormLabel>
-                  <FormControl>
-                    <Textarea 
-                      placeholder="Agrega cualquier observación relevante..." 
-                      className="resize-none min-h-[100px] border-2" 
-                      {...field} 
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            </DialogFooter>
           </form>
         </Form>
-
-        <Separator />
-
-        <DialogFooter className="p-6 bg-muted/20">
-          <DialogClose asChild>
-            <Button type="button" variant="ghost" className="h-12 px-8">Cancelar</Button>
-          </DialogClose>
-          <Button 
-            onClick={form.handleSubmit(handleSubmitCallback)} 
-            className="h-12 px-8 min-w-[180px] text-lg font-bold"
-          >
-            {paymentItem ? "Guardar Cambios" : "Confirmar y Registrar"}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

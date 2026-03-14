@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -79,7 +80,7 @@ export function MemberFormDialog({
   onSubmit 
 }: MemberFormDialogProps) {
   const { members: allMembers, getDependentsOfMember } = useMembers();
-  const { settings, isLoading: isLoadingGymSettings } = useGymSettings(); 
+  const { settings } = useGymSettings(); 
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
 
@@ -185,7 +186,7 @@ export function MemberFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0">
+      <DialogContent className="sm:max-w-2xl max-h-[95vh] flex flex-col p-0">
         <DialogHeader className="p-6 pb-2">
           <DialogTitle className="text-2xl">{member ? "Editar Miembro" : "Nuevo Miembro"}</DialogTitle>
           <DialogDescription>Completa los datos del perfil.</DialogDescription>
@@ -193,7 +194,7 @@ export function MemberFormDialog({
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 px-6">
+            <ScrollArea className="flex-1 max-h-[60vh] px-6">
               <div className="space-y-6 py-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="name" render={({ field }) => (
@@ -215,7 +216,7 @@ export function MemberFormDialog({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="birthDate" render={({ field }) => (
-                    <FormItem><FormLabel>Fecha Nacimiento</FormLabel><FormControl><Input placeholder="DD/MM/AAAA" {...field} value={field.value || ''} /></FormControl><FormDescription>DD/MM/AAAA</FormDescription><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Fecha Nacimiento</FormLabel><FormControl><Input placeholder="DD/MM/AAAA" {...field} value={field.value || ''} /></FormControl><FormDescription className="text-[10px]">DD/MM/AAAA</FormDescription><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="joinDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
@@ -281,7 +282,7 @@ export function MemberFormDialog({
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                 <Input placeholder="Buscar titular por nombre o DNI..." className="pl-9" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} onFocus={() => setShowResults(true)} />
                                 {showResults && searchQuery.length > 0 && (
-                                  <Card className="absolute z-50 w-full mt-1 shadow-lg max-h-[150px] overflow-y-auto">
+                                  <Card className="absolute z-50 w-full mt-1 shadow-lg max-h-[150px] overflow-y-auto bg-background">
                                     {filteredTitulares.map(p => (
                                       <button key={p.id} type="button" disabled={p.isDisabled} onPointerDown={(e) => { if (!p.isDisabled) { e.preventDefault(); field.onChange(p.id); setShowResults(false); setSearchQuery(""); }}} className={cn("w-full text-left px-3 py-2 text-sm hover:bg-accent border-b last:border-0", p.isDisabled && "opacity-50")}>
                                         {p.name} - DNI: {p.dni} {p.isDisabled && "(Sin cupo)"}
@@ -301,7 +302,7 @@ export function MemberFormDialog({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem><FormLabel>Estado</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Estado</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/20">
@@ -312,7 +313,12 @@ export function MemberFormDialog({
                 </div>
               </div>
             </ScrollArea>
-            <DialogFooter className="p-6 border-t bg-muted/10"><DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose><Button type="submit">Guardar</Button></DialogFooter>
+            <DialogFooter className="p-6 border-t bg-background">
+              <div className="flex justify-end gap-3 w-full">
+                <DialogClose asChild><Button variant="outline" type="button">Cancelar</Button></DialogClose>
+                <Button type="submit">Guardar Cambios</Button>
+              </div>
+            </DialogFooter>
           </form>
         </Form>
       </DialogContent>
