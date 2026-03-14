@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useEffect, useMemo } from "react"; // Added React and useMemo
+import React, { useEffect, useMemo } from "react";
 import { useForm, type SubmitHandler, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,7 +14,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { PlusCircle, Trash2 } from "lucide-react";
-import { Switch } from "@/components/ui/switch"; // Import Switch
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
 
 const planFormSchema = z.object({
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
@@ -71,7 +73,7 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
         form.reset(defaultFormValues);
       }
     }
-  }, [plan, isOpen, form, defaultFormValues]); // form.reset was form
+  }, [plan, isOpen, form, defaultFormValues]);
 
   const handleSubmit: SubmitHandler<PlanFormValues> = (data) => {
     const submissionData = {
@@ -89,143 +91,155 @@ export function SubscriptionPlanFormDialog({ isOpen, onOpenChange, plan, onSubmi
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle>{plan ? "Editar Plan de Suscripción" : "Añadir Nuevo Plan"}</DialogTitle>
           <DialogDescription>
             {plan ? "Actualiza los detalles del plan." : "Completa la información para añadir un nuevo plan."}
           </DialogDescription>
         </DialogHeader>
+        
+        <Separator className="shrink-0" />
+
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 py-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Nombre del Plan</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Ej: Plan Gold" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="price"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Precio ($)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" placeholder="Ej: 49.99" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="duration"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Duración</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecciona duración" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Mensual">Mensual</SelectItem>
-                        <SelectItem value="Trimestral">Trimestral</SelectItem>
-                        <SelectItem value="Anual">Anual</SelectItem>
-                        <SelectItem value="Otro">Otro</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Descripción (Opcional)</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="Breve descripción del plan..." {...field} rows={3}/>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <div>
-              <FormLabel>Características del Plan</FormLabel>
-              {fields.map((item, index) => (
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 w-full">
+              <div className="p-6 space-y-6">
                 <FormField
-                  key={item.id}
                   control={form.control}
-                  name={`features.${index}.value`}
+                  name="name"
                   render={({ field }) => (
-                    <FormItem className="flex items-center gap-2 mt-1">
+                    <FormItem>
+                      <FormLabel>Nombre del Plan</FormLabel>
                       <FormControl>
-                        <Input placeholder={`Característica ${index + 1}`} {...field} />
+                        <Input placeholder="Ej: Plan Gold" {...field} />
                       </FormControl>
-                      {fields.length > 1 && (
-                        <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="text-destructive hover:text-destructive/80">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => append({ value: "" })}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" /> Añadir Característica
-              </Button>
-              <FormMessage>
-                {form.formState.errors.features?.root?.message || form.formState.errors.features?.message}
-              </FormMessage>
-            </div>
-
-            <FormField
-              control={form.control}
-              name="isFamilyPlan"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
-                  <div className="space-y-0.5">
-                    <FormLabel>¿Es Plan Familiar?</FormLabel>
-                    <FormDescription>
-                      Marcar si este plan permite miembros adherentes.
-                    </FormDescription>
-                  </div>
-                  <FormControl>
-                    <Switch
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="price"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Precio ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" step="0.01" placeholder="Ej: 49.99" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="duration"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Duración</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecciona duración" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Mensual">Mensual</SelectItem>
+                            <SelectItem value="Trimestral">Trimestral</SelectItem>
+                            <SelectItem value="Anual">Anual</SelectItem>
+                            <SelectItem value="Otro">Otro</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Descripción (Opcional)</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Breve descripción del plan..." {...field} rows={3}/>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <div className="space-y-3">
+                  <FormLabel>Características del Plan</FormLabel>
+                  {fields.map((item, index) => (
+                    <FormField
+                      key={item.id}
+                      control={form.control}
+                      name={`features.${index}.value`}
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2 mt-1">
+                          <FormControl>
+                            <Input placeholder={`Característica ${index + 1}`} {...field} />
+                          </FormControl>
+                          {fields.length > 1 && (
+                            <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)} className="text-destructive hover:text-destructive/80">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => append({ value: "" })}
+                  >
+                    <PlusCircle className="mr-2 h-4 w-4" /> Añadir Característica
+                  </Button>
+                  <FormMessage>
+                    {form.formState.errors.features?.root?.message || form.formState.errors.features?.message}
+                  </FormMessage>
+                </div>
 
-            <DialogFooter>
-               <DialogClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
-              </DialogClose>
-              <Button type="submit">
-                {plan ? "Guardar Cambios" : "Añadir Plan"}
-              </Button>
+                <FormField
+                  control={form.control}
+                  name="isFamilyPlan"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-accent/5">
+                      <div className="space-y-0.5">
+                        <FormLabel className="text-base font-semibold">¿Es Plan Familiar?</FormLabel>
+                        <FormDescription>
+                          Marcar si este plan permite vincular miembros adherentes.
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          className="scale-110"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </ScrollArea>
+            
+            <Separator className="shrink-0" />
+
+            <DialogFooter className="p-6 bg-background shrink-0">
+              <div className="flex justify-end gap-3 w-full">
+                <DialogClose asChild>
+                  <Button type="button" variant="ghost">Cancelar</Button>
+                </DialogClose>
+                <Button type="submit" className="px-8 font-bold">
+                  {plan ? "Guardar Cambios" : "Crear Plan"}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </Form>

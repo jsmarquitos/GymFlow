@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo } from "react";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { ScrollArea } from "@/components/ui/scroll-area";
-
+import { Separator } from "@/components/ui/separator";
 
 const instructorFormSchema = z.object({
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
@@ -25,7 +26,6 @@ const instructorFormSchema = z.object({
   specialization: z.string().min(3, "La especialización es requerida.").max(150),
   bio: z.string().max(500, "La biografía no puede exceder los 500 caracteres.").optional(),
   joinDate: z.date({ required_error: "La fecha de ingreso es requerida."}),
-  // profilePictureUrl field removed from schema
 });
 
 type InstructorFormValues = z.infer<typeof instructorFormSchema>;
@@ -34,7 +34,7 @@ interface InstructorFormDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   instructor: Instructor | null;
-  onSubmit: (data: Instructor | Omit<Instructor, 'id' | 'profilePictureUrl'>) => void; // Adjusted onSubmit type
+  onSubmit: (data: Instructor | Omit<Instructor, 'id'>) => void;
 }
 
 export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmit }: InstructorFormDialogProps) {
@@ -49,7 +49,6 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
       specialization: "",
       bio: "",
       joinDate: defaultJoinDate,
-      // profilePictureUrl: "", // Removed
     },
   });
 
@@ -62,7 +61,6 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           specialization: instructor.specialization,
           bio: instructor.bio || "",
           joinDate: instructor.joinDate ? parseISO(instructor.joinDate) : defaultJoinDate,
-          // profilePictureUrl: instructor.profilePictureUrl || "", // Removed
         });
       } else {
         form.reset({
@@ -71,11 +69,10 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
           specialization: "",
           bio: "",
           joinDate: defaultJoinDate,
-          // profilePictureUrl: "", // Removed
         });
       }
     }
-  }, [instructor, isOpen, form.reset, defaultJoinDate]);
+  }, [instructor, isOpen, form, defaultJoinDate]);
 
   const capitalizeWords = (str: string | null | undefined): string => {
     if (!str) return "";
@@ -91,37 +88,32 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
       ...data,
       name: capitalizeWords(data.name),
       joinDate: format(data.joinDate, "yyyy-MM-dd"),
-      // profilePictureUrl is no longer part of 'data'
     };
 
-    // Ensure profilePictureUrl is explicitly handled or removed if present in 'instructor'
-    const finalSubmissionData: any = {...submissionData}; 
-    delete finalSubmissionData.profilePictureUrl;
-
-
     if (instructor) {
-      const updatedInstructor = { ...instructor, ...finalSubmissionData };
-      delete updatedInstructor.profilePictureUrl; // Ensure it's removed from existing instructor object
-      onSubmit(updatedInstructor);
+      onSubmit({ ...instructor, ...submissionData });
     } else {
-      onSubmit(finalSubmissionData);
+      onSubmit(submissionData);
     }
     onOpenChange(false);
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle>{instructor ? "Editar Instructor" : "Añadir Nuevo Instructor"}</DialogTitle>
           <DialogDescription>
             {instructor ? "Actualiza los detalles del instructor." : "Completa la información para añadir un nuevo instructor."}
           </DialogDescription>
         </DialogHeader>
+        
+        <Separator className="shrink-0" />
+
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4 py-2">
-            <ScrollArea className="h-[calc(80vh-100px)] pr-4">
-              <div className="space-y-4 p-1">
+          <form onSubmit={form.handleSubmit(handleSubmit)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <ScrollArea className="flex-1 w-full">
+              <div className="p-6 space-y-6">
                 <FormField
                   control={form.control}
                   name="name"
@@ -171,9 +163,9 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                   control={form.control}
                   name="joinDate"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Fecha de Ingreso</FormLabel>
-                       <Popover>
+                    <FormItem className="flex flex-col">
+                      <FormLabel className="mb-2">Fecha de Ingreso</FormLabel>
+                       <Popover modal={true}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button
@@ -188,11 +180,11 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                               ) : (
                                 <span>Elige una fecha</span>
                               )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50 text-primary" />
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                        <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar
                             mode="single"
                             selected={field.value}
@@ -206,16 +198,20 @@ export function InstructorFormDialog({ isOpen, onOpenChange, instructor, onSubmi
                     </FormItem>
                   )}
                 />
-                {/* profilePictureUrl and profilePictureHint fields removed from form */}
               </div>
             </ScrollArea>
-            <DialogFooter className="pt-4 border-t">
-               <DialogClose asChild>
-                <Button type="button" variant="outline">Cancelar</Button>
-              </DialogClose>
-              <Button type="submit">
-                {instructor ? "Guardar Cambios" : "Añadir Instructor"}
-              </Button>
+            
+            <Separator className="shrink-0" />
+
+            <DialogFooter className="p-6 bg-background shrink-0">
+              <div className="flex justify-end gap-3 w-full">
+                <DialogClose asChild>
+                  <Button type="button" variant="ghost">Cancelar</Button>
+                </DialogClose>
+                <Button type="submit" className="px-8">
+                  {instructor ? "Guardar Cambios" : "Añadir Instructor"}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </Form>

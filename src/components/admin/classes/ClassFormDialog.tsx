@@ -153,7 +153,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     name="duration"
                     render={({ field }) => (
                       <FormItem className="md:col-span-1">
-                        <FormLabel className="text-base font-semibold flex items-center gap-2"><Clock className="h-4 w-4" /> Duración</FormLabel>
+                        <FormLabel className="text-base font-semibold"><Clock className="h-4 w-4" /> Duración</FormLabel>
                         <FormControl><Input placeholder="Ej: 60 minutos" className="h-12 border-2" {...field} /></FormControl>
                         <FormMessage />
                       </FormItem>
