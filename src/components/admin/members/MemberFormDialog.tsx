@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -32,35 +31,30 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
     if (!val || val.trim() === '') return true; 
     return /^\d{2}\/\d{2}\/\d{4}$/.test(val);
   }, {
-    message: 'El formato de fecha debe ser DD/MM/AAAA.'
+    message: 'Formato DD/MM/AAAA requerido.'
   }),
-  dni: z.string({ required_error: "El DNI es requerido." })
-        .regex(/^\d+$/, "El DNI solo debe contener números.")
-        .length(8, "El DNI debe tener exactamente 8 dígitos."),
-  phone: z.string().max(30, "El teléfono no puede exceder los 30 caracteres.").optional().or(z.literal('')),
-  email: z.string().email("Formato de email inválido.").optional().or(z.literal('')),
-  status: z.enum(["Activo", "Inactivo", "Suspendido"], {
-    errorMap: () => ({ message: "Debe seleccionar un estado válido." }),
-  }),
+  dni: z.string({ required_error: "DNI requerido." })
+        .regex(/^\d+$/, "Solo números.")
+        .length(8, "8 dígitos requeridos."),
+  phone: z.string().max(30).optional().or(z.literal('')),
+  email: z.string().email("Email inválido.").optional().or(z.literal('')),
+  status: z.enum(["Activo", "Inactivo", "Suspendido"]),
   subscriptionPlanId: z.string().nullable().optional(),
-  joinDate: z.date({ required_error: "La fecha de ingreso es requerida." }),
+  joinDate: z.date({ required_error: "Fecha requerida." }),
   primaryMemberId: z.string().nullable().optional(),
   isStaff: z.boolean().optional(),
 }).superRefine((data, ctx) => {
   const isAdherenteMode = data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE;
   if (isAdherenteMode && !data.primaryMemberId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Si el miembro es adherente, debe seleccionar un titular.", path: ["primaryMemberId"] });
-  }
-  if (!isAdherenteMode && data.primaryMemberId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Solo los miembros configurados como 'Adherente' pueden vincularse a un titular.", path: ["primaryMemberId"] });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Selecciona un titular.", path: ["primaryMemberId"] });
   }
   if (!isAdherenteMode && !data.subscriptionPlanId) {
-     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debe seleccionar un plan específico o configurar al miembro como adherente.", path: ["subscriptionPlanId"] });
+     ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Selecciona un plan.", path: ["subscriptionPlanId"] });
   }
   if (data.dni) {
     const dniExists = allMembers.some((m) => m.dni === data.dni && m.id !== currentMemberId);
     if (dniExists) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Este DNI ya está registrado.", path: ["dni"] });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "DNI duplicado.", path: ["dni"] });
     }
   }
 });
@@ -100,7 +94,7 @@ export function MemberFormDialog({
       phone: "",
       email: "",
       status: "Activo",
-      subscriptionPlanId: SPECIAL_PLAN_ID_IS_ADHERENTE,
+      subscriptionPlanId: availablePlans[0]?.id || null,
       joinDate: new Date(),
       primaryMemberId: null,
       birthDate: null,
@@ -111,12 +105,9 @@ export function MemberFormDialog({
   useEffect(() => {
     if (isOpen) {
       if (member) {
-        let formSubscriptionPlanId: string | null = member.subscriptionPlanId;
-        if (member.primaryMemberId && !member.subscriptionPlanId) {
-          formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
-        } else if (!member.primaryMemberId && !member.subscriptionPlanId) {
-           formSubscriptionPlanId = SPECIAL_PLAN_ID_IS_ADHERENTE;
-        }
+        let formPlan = member.subscriptionPlanId;
+        if (member.primaryMemberId && !member.subscriptionPlanId) formPlan = SPECIAL_PLAN_ID_IS_ADHERENTE;
+        
         form.reset({
           hierarchyId: member.hierarchyId || null,
           name: member.name,
@@ -124,7 +115,7 @@ export function MemberFormDialog({
           phone: member.phone || "",
           email: member.email || "", 
           status: member.status,
-          subscriptionPlanId: formSubscriptionPlanId,
+          subscriptionPlanId: formPlan,
           joinDate: member.joinDate ? parseISO(member.joinDate) : new Date(),
           primaryMemberId: member.primaryMemberId || null,
           birthDate: member.birthDate ? format(parseISO(member.birthDate), 'dd/MM/yyyy') : null,
@@ -150,126 +141,88 @@ export function MemberFormDialog({
     }
   }, [member, isOpen, form, availablePlans]);
 
-  const potentialPrimaryMembersList = useMemo(() => {
-    if (isLoadingGymSettings || !settings || !availablePlans) return [];
-    const maxDependentsAllowed = settings.maxFamilyDependents ?? 2;
+  const potentialTitulares = useMemo(() => {
+    if (!settings || !availablePlans) return [];
+    const maxDependents = settings.maxFamilyDependents ?? 2;
     return allMembers
       .filter(pm => !member || pm.id !== member.id) 
       .map(pm => {
-        const plan = availablePlans.find((p:any) => p.id === pm.subscriptionPlanId);
-        const existingDependents = getDependentsOfMember(pm.id);
-        const canAccept = plan?.isFamilyPlan && (existingDependents.length < maxDependentsAllowed);
-        return {
-          id: pm.id,
-          name: pm.name,
-          dni: pm.dni || "N/A",
-          isDisabled: !canAccept,
-          searchValue: `${pm.name} ${pm.dni || ""}`.toLowerCase()
-        };
+        const plan = availablePlans.find(p => p.id === pm.subscriptionPlanId);
+        const dependents = getDependentsOfMember(pm.id);
+        const canAccept = plan?.isFamilyPlan && (dependents.length < maxDependents);
+        return { id: pm.id, name: pm.name, dni: pm.dni || "N/A", isDisabled: !canAccept };
       });
-  }, [allMembers, member, availablePlans, isLoadingGymSettings, settings, getDependentsOfMember]);
+  }, [allMembers, member, availablePlans, settings, getDependentsOfMember]);
 
-  const filteredPotentials = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-    if (!query) return [];
-    return potentialPrimaryMembersList.filter(p => p.searchValue.includes(query));
-  }, [potentialPrimaryMembersList, searchQuery]);
+  const filteredTitulares = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return [];
+    return potentialTitulares.filter(p => p.name.toLowerCase().includes(q) || p.dni.includes(q));
+  }, [potentialTitulares, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    const actualSubscriptionPlanId = (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE) ? null : data.subscriptionPlanId;
-    let birthDateForDb: string | null = null;
+    const planId = data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? null : data.subscriptionPlanId;
+    let birthDateDb: string | null = null;
     if (data.birthDate) {
         try {
-            const parsedDate = parse(data.birthDate, 'dd/MM/yyyy', new Date());
-            if (isValid(parsedDate)) birthDateForDb = format(parsedDate, 'yyyy-MM-dd');
+            const parsed = parse(data.birthDate, 'dd/MM/yyyy', new Date());
+            if (isValid(parsed)) birthDateDb = format(parsed, 'yyyy-MM-dd');
         } catch (e) {}
     }
-    const submissionData: any = { 
+    const finalData = { 
       ...data, 
-      birthDate: birthDateForDb, 
+      birthDate: birthDateDb, 
       joinDate: format(data.joinDate, "yyyy-MM-dd"),
-      subscriptionPlanId: actualSubscriptionPlanId, 
+      subscriptionPlanId: planId, 
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
-    if (member) submissionData.id = member.id;
-    onSubmit(submissionData);
+    if (member) finalData.id = member.id;
+    onSubmit(finalData);
     onOpenChange(false);
   };
 
-  const selectedTitular = potentialPrimaryMembersList.find(pm => pm.id === form.watch("primaryMemberId"));
+  const selectedTitular = potentialTitulares.find(p => p.id === form.watch("primaryMemberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[95vh] flex flex-col p-0">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col p-0">
         <DialogHeader className="p-6 pb-2">
-          <DialogTitle className="text-2xl flex items-center gap-2">
-            {member ? <User className="h-6 w-6 text-primary" /> : <Briefcase className="h-6 w-6 text-primary" />}
-            {member ? "Editar Miembro" : "Añadir Miembro"}
-          </DialogTitle>
-          <DialogDescription>
-            {member ? "Actualiza la información del perfil del miembro." : "Completa los datos para registrar un nuevo miembro en el sistema."}
-          </DialogDescription>
+          <DialogTitle className="text-2xl">{member ? "Editar Miembro" : "Nuevo Miembro"}</DialogTitle>
+          <DialogDescription>Completa los datos del perfil.</DialogDescription>
         </DialogHeader>
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
             <ScrollArea className="flex-1 px-6">
               <div className="space-y-6 py-4">
-                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="name" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><User className="h-4 w-4" /> Nombre Completo</FormLabel>
-                      <FormControl><Input placeholder="Ej: Juan Pérez" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>Nombre Completo</FormLabel><FormControl><Input placeholder="Ej: Juan Pérez" {...field} /></FormControl><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="dni" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><IdCard className="h-4 w-4" /> DNI</FormLabel>
-                      <FormControl><Input placeholder="Solo números (8 dígitos)" {...field} maxLength={8} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>DNI</FormLabel><FormControl><Input placeholder="8 dígitos" {...field} maxLength={8} /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><Mail className="h-4 w-4" /> Correo Electrónico</FormLabel>
-                      <FormControl><Input type="email" placeholder="ejemplo@correo.com" {...field} value={field.value || ''} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" placeholder="ej@mail.com" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="phone" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><Phone className="h-4 w-4" /> Teléfono</FormLabel>
-                      <FormControl><Input placeholder="Ej: +54 9 11 ..." {...field} value={field.value || ''} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>Teléfono</FormLabel><FormControl><Input placeholder="Ej: 11..." {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="birthDate" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="flex items-center gap-2"><Cake className="h-4 w-4" /> Fecha de Nacimiento</FormLabel>
-                      <FormControl><Input placeholder="DD/MM/AAAA" {...field} value={field.value || ''} /></FormControl>
-                      <FormDescription>Formato DD/MM/AAAA</FormDescription>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>Fecha Nacimiento</FormLabel><FormControl><Input placeholder="DD/MM/AAAA" {...field} value={field.value || ''} /></FormControl><FormDescription>DD/MM/AAAA</FormDescription><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="joinDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel className="flex items-center gap-2 mb-2"><CalendarIcon className="h-4 w-4" /> Fecha de Ingreso</FormLabel>
+                      <FormLabel className="mb-2">Fecha Ingreso</FormLabel>
                       <Popover modal={true}>
                         <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>
-                              {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
+                          <FormControl><Button variant="outline" className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
@@ -283,7 +236,7 @@ export function MemberFormDialog({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField control={form.control} name="subscriptionPlanId" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Plan de Membresía</FormLabel>
+                      <FormLabel>Plan</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}>
                         <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
@@ -296,11 +249,11 @@ export function MemberFormDialog({
                   )} />
                   <FormField control={form.control} name="hierarchyId" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Jerarquía / Rango</FormLabel>
+                      <FormLabel>Jerarquía</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || 'none'}>
-                        <FormControl><SelectTrigger><SelectValue placeholder="Seleccionar jerarquía" /></SelectTrigger></FormControl>
+                        <FormControl><SelectTrigger><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
                         <SelectContent>
-                          <SelectItem value="none">Sin jerarquía específica</SelectItem>
+                          <SelectItem value="none">Ninguna</SelectItem>
                           {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
                         </SelectContent>
                       </Select>
@@ -314,60 +267,26 @@ export function MemberFormDialog({
                     control={form.control}
                     name="primaryMemberId"
                     render={({ field }) => (
-                      <FormItem className="relative">
-                        <FormLabel>Vincular a Miembro Titular</FormLabel>
+                      <FormItem className="relative border-2 border-primary/20 p-4 rounded-lg bg-primary/5">
+                        <FormLabel>Titular Responsable</FormLabel>
                         <FormControl>
                           <div className="space-y-2">
                             {field.value ? (
-                              <div className="flex items-center justify-between p-3 border rounded-md bg-primary/5 border-primary/20">
-                                <div>
-                                  <p className="font-bold">{selectedTitular?.name}</p>
-                                  <p className="text-xs text-muted-foreground">DNI: {selectedTitular?.dni}</p>
-                                </div>
-                                <Button type="button" variant="ghost" size="sm" onClick={() => { field.onChange(null); setSearchQuery(""); }}>
-                                  <X className="h-4 w-4 mr-1" /> Cambiar
-                                </Button>
+                              <div className="flex items-center justify-between font-medium">
+                                <span>{selectedTitular?.name} (DNI: {selectedTitular?.dni})</span>
+                                <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange(null)}><X className="h-4 w-4" /></Button>
                               </div>
                             ) : (
                               <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                  placeholder="Escribe Nombre o DNI del titular..."
-                                  className="pl-9"
-                                  value={searchQuery}
-                                  onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }}
-                                  onFocus={() => setShowResults(true)}
-                                />
+                                <Input placeholder="Buscar titular por nombre o DNI..." className="pl-9" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} onFocus={() => setShowResults(true)} />
                                 {showResults && searchQuery.length > 0 && (
-                                  <Card className="absolute z-50 w-full mt-1 shadow-lg border-2 max-h-[200px] overflow-y-auto bg-background">
-                                    <div className="p-1">
-                                      {filteredPotentials.length > 0 ? (
-                                        filteredPotentials.map(pm => (
-                                          <button
-                                            key={pm.id}
-                                            type="button"
-                                            disabled={pm.isDisabled}
-                                            onPointerDown={(e) => {
-                                              if (!pm.isDisabled) {
-                                                e.preventDefault();
-                                                field.onChange(pm.id);
-                                                setShowResults(false);
-                                                setSearchQuery("");
-                                              }
-                                            }}
-                                            className={cn(
-                                              "w-full text-left px-3 py-2 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0",
-                                              pm.isDisabled && "opacity-50 cursor-not-allowed grayscale"
-                                            )}
-                                          >
-                                            <span className="font-semibold text-sm">{pm.name}</span>
-                                            <span className="text-xs text-muted-foreground">DNI: {pm.dni} {pm.isDisabled && "(Sin cupo disponible)"}</span>
-                                          </button>
-                                        ))
-                                      ) : (
-                                        <div className="p-3 text-center text-xs text-muted-foreground">Sin resultados.</div>
-                                      )}
-                                    </div>
+                                  <Card className="absolute z-50 w-full mt-1 shadow-lg max-h-[150px] overflow-y-auto">
+                                    {filteredTitulares.map(p => (
+                                      <button key={p.id} type="button" disabled={p.isDisabled} onPointerDown={(e) => { if (!p.isDisabled) { e.preventDefault(); field.onChange(p.id); setShowResults(false); setSearchQuery(""); }}} className={cn("w-full text-left px-3 py-2 text-sm hover:bg-accent border-b last:border-0", p.isDisabled && "opacity-50")}>
+                                        {p.name} - DNI: {p.dni} {p.isDisabled && "(Sin cupo)"}
+                                      </button>
+                                    ))}
                                   </Card>
                                 )}
                               </div>
@@ -380,42 +299,20 @@ export function MemberFormDialog({
                   />
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Estado del Miembro</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          <SelectItem value="Activo">Activo</SelectItem>
-                          <SelectItem value="Inactivo">Inactivo</SelectItem>
-                          <SelectItem value="Suspendido">Suspendido</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
+                    <FormItem><FormLabel>Estado</FormLabel><Select onValueChange={field.onChange} defaultValue={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
                   )} />
-                  
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/20">
-                      <div className="space-y-0.5">
-                        <FormLabel className="flex items-center gap-2"><Briefcase className="h-4 w-4 text-primary" /> ¿Es Personal (Staff)?</FormLabel>
-                        <FormDescription className="text-[10px]">Habilita el marcado laboral en el kiosko.</FormDescription>
-                      </div>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
+                      <div className="space-y-0.5"><FormLabel>¿Personal (Staff)?</FormLabel><FormDescription className="text-[10px]">Habilitar marcado laboral.</FormDescription></div>
+                      <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                     </FormItem>
                   )} />
                 </div>
-
               </div>
             </ScrollArea>
-            
-            <DialogFooter className="p-6 border-t bg-muted/10">
-              <DialogClose asChild><Button variant="outline" type="button">Cancelar</Button></DialogClose>
-              <Button type="submit">Guardar Cambios</Button>
-            </DialogFooter>
+            <DialogFooter className="p-6 border-t bg-muted/10"><DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose><Button type="submit">Guardar</Button></DialogFooter>
           </form>
         </Form>
       </DialogContent>
