@@ -35,7 +35,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let unsubscribe = () => {};
 
-    const loadAccountingEntries = () => {
+    const loadAccountingEntries = async () => {
       if (!db) { 
         console.error("Firestore no está inicializado (AccountingContext)."); 
         setEntries([]); 
@@ -44,10 +44,11 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       }
       
       const accountingCollectionRef = collection(db, ACCOUNTING_COLLECTION);
-      const q = query(accountingCollectionRef, orderBy('date', 'desc'));
-      
-      unsubscribe = onSnapshot(q, async (querySnapshot) => {
-        if (querySnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0 && !hasSeeded.current) {
+
+      try {
+        const initialCheckQuery = query(accountingCollectionRef, limit(1));
+        const initialSnapshot = await getDocs(initialCheckQuery);
+        if (initialSnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0 && !hasSeeded.current) {
           hasSeeded.current = true;
           console.log('[AccountingContext] Firestore collection empty, seeding mocks...');
           const batch = writeBatch(db);
@@ -57,18 +58,24 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
             batch.set(docRef, { ...entry, id: entryId });
           });
           await batch.commit();
-          // Listener will fire again with seeded data.
-        } else {
-          const fetchedEntries = querySnapshot.docs.map(doc => ({ 
-            id: doc.id, 
-            ...doc.data() 
-          } as AccountingEntry));
-          setEntries(fetchedEntries);
-          setIsLoading(false);
         }
+      } catch (e) {
+        console.error("Error during accounting seed:", e);
+      }
+
+      // Limit to last 1000 entries for better performance
+      const q = query(accountingCollectionRef, orderBy('date', 'desc'), limit(1000));
+      
+      unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const fetchedEntries = querySnapshot.docs.map(doc => ({ 
+          id: doc.id, 
+          ...doc.data() 
+        } as AccountingEntry));
+        setEntries(fetchedEntries);
+        setIsLoading(false);
       }, (error) => {
         console.error("Error al obtener movimientos contables de Firestore (AccountingContext):", error);
-        setEntries(MOCK_ACCOUNTING_ENTRIES); 
+        setEntries([]); 
         setIsLoading(false);
       });
     };
@@ -90,16 +97,11 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
 
   const addAccountingEntry = useCallback(async (newEntryData: Omit<AccountingEntry, 'id'>) => {
     if (!db) { 
-      console.error("Firestore no inicializado (AccountingContext)."); 
-      toast({
-        title: "Error de Base de Datos",
-        description: "No se pudo conectar con Firestore para añadir el movimiento contable.",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "No hay conexión con la base de datos.", variant: "destructive" });
       return; 
     }
     try {
-      const entryToSave: Omit<AccountingEntry, 'id'> = {
+      const entryToSave = {
         date: newEntryData.date,
         type: newEntryData.type,
         category: newEntryData.category,
@@ -114,73 +116,28 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       };
       await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
     } catch (error) {
-      console.error("[AccountingContext] Error al añadir movimiento contable a Firestore:", error);
-      toast({ 
-        title: "Error Contable",
-        description: "No se pudo registrar el movimiento en la contabilidad. Revisa la consola para más detalles.",
-        variant: "destructive",
-      });
+      console.error("[AccountingContext] Error:", error);
     }
   }, []); 
 
   const updateAccountingEntry = useCallback(async (updatedEntryData: AccountingEntry) => {
-    if (!db) { 
-      console.error("Firestore no inicializado (AccountingContext)."); 
-      toast({
-        title: "Error de Base de Datos",
-        description: "No se pudo conectar con Firestore para actualizar el movimiento contable.",
-        variant: "destructive",
-      });
-      return;
-    }
+    if (!db) return;
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
       const { id, ...dataToUpdate } = updatedEntryData; 
-      
-      const updatePayload = {
-        date: dataToUpdate.date,
-        type: dataToUpdate.type,
-        category: dataToUpdate.category,
-        description: dataToUpdate.description,
-        amount: dataToUpdate.amount,
-        memberId: dataToUpdate.memberId ?? null,
-        memberName: dataToUpdate.memberName ?? null,
-        relatedPaymentId: dataToUpdate.relatedPaymentId ?? null,
-        supplier: dataToUpdate.supplier ?? null,
-        invoiceNumber: dataToUpdate.invoiceNumber ?? null,
-        notes: dataToUpdate.notes ?? null,
-      };
-      await updateDoc(entryDocRef, updatePayload);
+      await updateDoc(entryDocRef, dataToUpdate);
     } catch (error) {
-      console.error("Error al actualizar movimiento contable en Firestore (AccountingContext):", error);
-      toast({
-        title: "Error al Actualizar",
-        description: "No se pudo actualizar el movimiento contable.",
-        variant: "destructive",
-      });
+      console.error("Error:", error);
     }
   }, []);
 
   const deleteAccountingEntry = useCallback(async (entryId: string) => {
-    if (!db) { 
-      console.error("Firestore no inicializado (AccountingContext)."); 
-      toast({
-        title: "Error de Base de Datos",
-        description: "No se pudo conectar con Firestore para eliminar el movimiento contable.",
-        variant: "destructive",
-      });
-      return;
-    }
+    if (!db) return;
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
       await deleteDoc(entryDocRef);
     } catch (error) {
-      console.error("Error al eliminar movimiento contable de Firestore (AccountingContext):", error);
-      toast({
-        title: "Error al Eliminar",
-        description: "No se pudo eliminar el movimiento contable.",
-        variant: "destructive",
-      });
+      console.error("Error:", error);
     }
   }, []);
 
@@ -190,14 +147,10 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        const entryDocRef = querySnapshot.docs[0].ref;
-        await deleteDoc(entryDocRef);
-      } else {
-        console.warn(`[AccountingContext] No accounting entry found for paymentId ${paymentId} to delete.`);
+        await deleteDoc(querySnapshot.docs[0].ref);
       }
     } catch (error) {
-      console.error(`Error deleting accounting entry for paymentId ${paymentId}:`, error);
-      toast({ title: "Error Contable", description: "No se pudo eliminar el asiento contable asociado al pago.", variant: "destructive" });
+      console.error("Error:", error);
     }
   }, []);
 
@@ -207,14 +160,10 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        const entryDocRef = querySnapshot.docs[0].ref;
-        await updateDoc(entryDocRef, updatedData);
-      } else {
-        console.warn(`[AccountingContext] No accounting entry found for paymentId ${paymentId} to update.`);
+        await updateDoc(querySnapshot.docs[0].ref, updatedData);
       }
     } catch (error) {
-      console.error(`Error updating accounting entry for paymentId ${paymentId}:`, error);
-      toast({ title: "Error Contable", description: "No se pudo actualizar el asiento contable asociado al pago.", variant: "destructive" });
+      console.error("Error:", error);
     }
   }, []);
 

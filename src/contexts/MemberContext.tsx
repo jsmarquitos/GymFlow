@@ -5,7 +5,7 @@ import type { AdminMember } from "@/types";
 import { MOCK_ADMIN_MEMBERS } from '@/lib/constants';
 import { createContext, useState, useEffect, type ReactNode, useCallback } from 'react';
 import { db } from '@/lib/firebaseConfig';
-import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs, where, limit } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, doc, updateDoc, deleteDoc, writeBatch, getDocs, where, limit, orderBy } from 'firebase/firestore';
 import { useAuth } from "@/hooks/useAuth"; 
 import { v4 as uuidv4 } from 'uuid';
 
@@ -45,7 +45,10 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const membersCollectionRef = collection(db, MEMBERS_COLLECTION);
       
       try {
-        const initialSnapshot = await getDocs(membersCollectionRef);
+        // Optimized empty check: only fetch 1 doc
+        const initialCheckQuery = query(membersCollectionRef, limit(1));
+        const initialSnapshot = await getDocs(initialCheckQuery);
+        
         if (initialSnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) {
           console.log('[MemberContext] Firestore collection empty, seeding mock members...');
           const batch = writeBatch(db);
@@ -60,7 +63,8 @@ export function MemberProvider({ children }: { children: ReactNode }) {
         console.error("Error during initial member check/seed:", e);
       }
 
-      const q = query(membersCollectionRef);
+      // Use a limit for UI performance, sorted by name
+      const q = query(membersCollectionRef, orderBy('name', 'asc'), limit(2000));
       unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedMembers = querySnapshot.docs.map(doc => ({
           id: doc.id,
@@ -69,7 +73,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           phone: doc.data().phone || null,
           birthDate: doc.data().birthDate || null,
         } as AdminMember));
-        setMembers(fetchedMembers.sort((a, b) => a.name.localeCompare(b.name)));
+        setMembers(fetchedMembers);
         setIsLoading(false); 
       }, (error) => {
         console.error("Error al obtener miembros de Firestore (MemberContext):", error);
@@ -93,7 +97,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>): Promise<AdminMember | undefined> => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return undefined; }
     try {
-      // Create a clean object with only persistable fields to avoid undefined values in Firestore
       const memberToAdd = { 
         name: newMemberData.name,
         email: newMemberData.email || null,
@@ -118,8 +121,6 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const updateMember = useCallback(async (updatedMemberData: AdminMember) => {
     if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
     try {
-      // Define precisely which fields to send to Firestore to avoid 'undefined' values
-      // and to prevent persisting UI-calculated fields like 'lastPaymentDate'.
       const memberToUpdate = { 
         name: updatedMemberData.name,
         email: updatedMemberData.email || null,
@@ -147,27 +148,18 @@ export function MemberProvider({ children }: { children: ReactNode }) {
     }
     try {
       const batch = writeBatch(db);
-
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
       batch.delete(memberDocRef);
-      console.log(`[MemberContext] Member ${memberId} queued for deletion.`);
 
       const usersCollectionRef = collection(db, USERS_COLLECTION);
       const q = query(usersCollectionRef, where("memberId", "==", memberId), limit(1));
-      
       const querySnapshot = await getDocs(q);
 
       if (!querySnapshot.empty) {
-        const userDoc = querySnapshot.docs[0];
-        batch.delete(userDoc.ref);
-        console.log(`[MemberContext] User document ${userDoc.id} (linked to member ${memberId}) queued for deletion.`);
-      } else {
-        console.log(`[MemberContext] No user document found linked to member ${memberId}. No user doc to delete.`);
+        batch.delete(querySnapshot.docs[0].ref);
       }
 
       await batch.commit();
-      console.log(`[MemberContext] Deletion batch for member ${memberId} committed successfully.`);
-      
     } catch (error) {
       console.error("Error al eliminar miembro y/o usuario de Firestore (MemberContext):", error);
     }
