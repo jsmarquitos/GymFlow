@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -32,10 +31,6 @@ import { useAccounting } from "@/hooks/useAccounting";
 import { useRouter, useSearchParams } from "next/navigation";
 
 
-interface PaymentsClientProps {
-  // Props removed as data comes from context
-}
-
 const formatCsvCell = (value: any): string => {
   if (value === null || value === undefined) {
     return '';
@@ -48,12 +43,11 @@ const formatCsvCell = (value: any): string => {
   return strValue;
 };
 
-export function PaymentsClient({}: PaymentsClientProps) {
+export function PaymentsClient() {
   const { payments, addPayment, updatePayment, deletePayment: deletePaymentFromContext, isLoading: isLoadingPayments } = usePayments();
   const { members, isLoading: isLoadingMembers, getMemberById } = useMembers();
   const { addAccountingEntry, deleteAccountingEntryByPaymentId, updateAccountingEntryByPaymentId } = useAccounting();
   const { toast } = useToast();
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -67,7 +61,6 @@ export function PaymentsClient({}: PaymentsClientProps) {
   const [exportStartDate, setExportStartDate] = useState<Date | undefined>();
   const [exportEndDate, setExportEndDate] = useState<Date | undefined>();
   
-  // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
   const [initialMemberInfo, setInitialMemberInfo] = useState<{ id: string; name: string } | null>(null);
@@ -78,8 +71,6 @@ export function PaymentsClient({}: PaymentsClientProps) {
     if (newMemberId && newMemberName) {
       setInitialMemberInfo({ id: newMemberId, name: decodeURIComponent(newMemberName) });
       setIsFormOpen(true);
-      // The router.replace call is removed to prevent a race condition.
-      // The URL parameters will persist until the user navigates away, which is acceptable.
     }
   }, [searchParams]);
 
@@ -137,7 +128,7 @@ export function PaymentsClient({}: PaymentsClientProps) {
     if (deletingPaymentId) {
       const paymentToDelete = payments.find(p => p.id === deletingPaymentId);
       await deletePaymentFromContext(deletingPaymentId);
-      await deleteAccountingEntryByPaymentId(deletingPaymentId); // Also delete accounting entry
+      await deleteAccountingEntryByPaymentId(deletingPaymentId); 
       setDeletingPaymentId(null);
       if (paymentToDelete) {
         toast({ title: "Pago Eliminado", description: `El pago de ${paymentToDelete.memberName} y su asiento contable han sido eliminados.`, variant: "destructive" });
@@ -178,7 +169,6 @@ export function PaymentsClient({}: PaymentsClientProps) {
     });
   }, [enrichedPayments, filterMemberName, filterPaymentMethod, filterStatus]);
   
-  // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
   }, [filterMemberName, filterPaymentMethod, filterStatus]);
@@ -272,21 +262,21 @@ export function PaymentsClient({}: PaymentsClientProps) {
         <h3 className="text-lg font-medium text-foreground">Exportar Registros de Pago</h3>
         <div className="flex flex-col xl:flex-row gap-4 items-center flex-wrap">
           <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
-            <Popover>
+            <Popover modal={false}>
               <PopoverTrigger asChild>
                 <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportStartDate && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{exportStartDate ? format(exportStartDate, "PPP", { locale: es }) : <span>Fecha desde</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportStartDate} onSelect={setExportStartDate} initialFocus /></PopoverContent>
+              <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={exportStartDate} onSelect={setExportStartDate} initialFocus /></PopoverContent>
             </Popover>
-            <Popover>
+            <Popover modal={false}>
               <PopoverTrigger asChild>
                 <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px] xl:min-w-[240px]", !exportEndDate && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{exportEndDate ? format(exportEndDate, "PPP", { locale: es }) : <span>Fecha hasta</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={exportEndDate} onSelect={setExportEndDate} disabled={(date) => exportStartDate && date < exportStartDate} initialFocus /></PopoverContent>
+              <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={exportEndDate} onSelect={setExportEndDate} disabled={(date) => exportStartDate && date < exportStartDate} initialFocus /></PopoverContent>
             </Popover>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
@@ -356,5 +346,3 @@ export function PaymentsClient({}: PaymentsClientProps) {
     </div>
   );
 }
-
-    

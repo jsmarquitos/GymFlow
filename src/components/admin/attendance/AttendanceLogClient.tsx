@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -70,18 +69,13 @@ export function AttendanceLogClient() {
     let logsQuery;
 
     if (searchTerm.trim() === "") {
-      // Fetch latest logs for initial view when search is empty
       logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT));
     } else {
-      // If there's a search term, query based on DNI first, without limit.
-      // This is the key change to search the entire history.
       const isDni = /^\d+$/.test(searchTerm.trim());
       if (isDni) {
          logsQuery = query(logsCollectionRef, where("dniSearched", "==", searchTerm.trim()), orderBy("timestamp", "desc"));
       } else {
-        // Fallback for non-DNI search (will be less efficient and may require indexes for names)
-        // For now, we revert to loading the latest and filtering on client for names.
-        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT * 5)); // Load more for text search
+        logsQuery = query(logsCollectionRef, orderBy("timestamp", "desc"), firestoreLimit(LOGS_FETCH_LIMIT * 5)); 
       }
     }
 
@@ -104,7 +98,7 @@ export function AttendanceLogClient() {
     );
 
     return () => unsubscribe();
-  }, [toast, searchTerm]); // Re-run the effect when searchTerm changes
+  }, [toast, searchTerm]); 
 
   const handleDeleteAllLogs = async () => {
     if (!db) {
@@ -125,8 +119,6 @@ export function AttendanceLogClient() {
             return;
         }
 
-        // Firestore write batches are limited to 500 operations.
-        // We need to process the deletion in chunks.
         let deletedCount = 0;
         for (let i = 0; i < querySnapshot.docs.length; i += 500) {
             const batch = writeBatch(db);
@@ -144,7 +136,7 @@ export function AttendanceLogClient() {
         console.error("Error al eliminar todos los registros:", error);
         toast({
             title: "Error al Eliminar",
-            description: `Ocurrió un error: ${error.message || 'Error desconocido'}. Es posible que se requieran permisos adicionales.`,
+            description: `Ocurrió un error: ${error.message || 'Error desconocido'}.`,
             variant: "destructive",
         });
     } finally {
@@ -154,20 +146,16 @@ export function AttendanceLogClient() {
   };
 
   const filteredLogs = useMemo(() => {
-    // If search term is a DNI, the query already filtered. We just apply date filters.
-    // If search term is text, we need to filter by text AND date.
     return logs.filter(log => {
-      // Text search filter (only applies if the query didn't handle it)
       let searchTermMatch = true;
       const isDni = /^\d+$/.test(searchTerm.trim());
-      if (searchTerm.trim() && !isDni) { // Apply text filter only for non-DNI searches
+      if (searchTerm.trim() && !isDni) { 
         const lowercasedSearchTerm = searchTerm.toLowerCase();
         searchTermMatch = 
           (log.memberName && log.memberName.toLowerCase().includes(lowercasedSearchTerm)) ||
           log.messageShown.toLowerCase().includes(lowercasedSearchTerm);
       }
       
-      // Date range filter
       let dateMatch = true;
       try {
         const logDate = parseISO(log.timestamp);
@@ -262,9 +250,8 @@ export function AttendanceLogClient() {
       head: [tableColumns],
       body: tableRows,
       theme: 'grid',
-      headStyles: { fillColor: [35, 39, 42] }, // Dark header
+      headStyles: { fillColor: [35, 39, 42] }, 
       didDrawPage: function (data) {
-        // Footer
         const str = "Página " + (doc.internal as any).getNumberOfPages();
         doc.setFontSize(10);
         doc.text(str, data.settings.margin.left, doc.internal.pageSize.height - 10);
@@ -292,21 +279,21 @@ export function AttendanceLogClient() {
                 className="pl-10 w-full sm:min-w-[250px]"
               />
             </div>
-            <Popover>
+            <Popover modal={false}>
               <PopoverTrigger asChild>
                 <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateStart && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{filterDateStart ? format(filterDateStart, "dd/MM/yy") : <span>Filtrar Desde</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
+              <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={filterDateStart} onSelect={setFilterDateStart} initialFocus /></PopoverContent>
             </Popover>
-            <Popover>
+            <Popover modal={false}>
               <PopoverTrigger asChild>
                 <Button variant={"outline"} className={cn("w-full sm:w-auto justify-start text-left font-normal min-w-[200px]", !filterDateEnd && "text-muted-foreground")}>
                   <CalendarIcon className="mr-2 h-4 w-4" />{filterDateEnd ? format(filterDateEnd, "dd/MM/yy") : <span>Filtrar Hasta</span>}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
+              <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={filterDateEnd} onSelect={setFilterDateEnd} disabled={(date) => filterDateStart && date < filterDateStart} initialFocus /></PopoverContent>
             </Popover>
              <div className="flex flex-col sm:flex-row gap-2 flex-wrap w-full xl:w-auto">
               <Button onClick={handleExportCSV} variant="outline" size="sm" className="w-full sm:w-auto">
