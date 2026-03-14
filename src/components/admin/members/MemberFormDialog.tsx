@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { Separator } from "@/components/ui/separator";
 
 const SPECIAL_PLAN_ID_IS_ADHERENTE = "__IS_ADHERENTE__";
 
@@ -186,44 +187,70 @@ export function MemberFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[95vh] flex flex-col p-0">
+      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2">
-          <DialogTitle className="text-2xl">{member ? "Editar Miembro" : "Nuevo Miembro"}</DialogTitle>
-          <DialogDescription>Completa los datos del perfil.</DialogDescription>
+          <DialogTitle className="text-2xl flex items-center gap-2">
+            <User className="h-6 w-6 text-primary" />
+            {member ? "Editar Perfil de Miembro" : "Registrar Nuevo Miembro"}
+          </DialogTitle>
+          <DialogDescription>Gestiona la información personal y de membresía.</DialogDescription>
         </DialogHeader>
         
+        <Separator />
+
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 max-h-[60vh] px-6">
-              <div className="space-y-6 py-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <ScrollArea className="flex-1 px-6 py-4">
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="name" render={({ field }) => (
-                    <FormItem><FormLabel>Nombre Completo</FormLabel><FormControl><Input placeholder="Ej: Juan Pérez" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><User className="h-4 w-4" /> Nombre Completo</FormLabel>
+                      <FormControl><Input placeholder="Ej: Juan Pérez" className="h-11" {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                   <FormField control={form.control} name="dni" render={({ field }) => (
-                    <FormItem><FormLabel>DNI</FormLabel><FormControl><Input placeholder="8 dígitos" {...field} maxLength={8} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><IdCard className="h-4 w-4" /> DNI (8 dígitos)</FormLabel>
+                      <FormControl><Input placeholder="Solo números" className="h-11 font-mono" {...field} maxLength={8} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="email" render={({ field }) => (
-                    <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" placeholder="ej@mail.com" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><Mail className="h-4 w-4" /> Correo Electrónico</FormLabel>
+                      <FormControl><Input type="email" placeholder="usuario@mail.com" className="h-11" {...field} value={field.value || ''} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                   <FormField control={form.control} name="phone" render={({ field }) => (
-                    <FormItem><FormLabel>Teléfono</FormLabel><FormControl><Input placeholder="Ej: 11..." {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><Phone className="h-4 w-4" /> Teléfono / WhatsApp</FormLabel>
+                      <FormControl><Input placeholder="Ej: 11 1234 5678" className="h-11 font-mono" {...field} value={field.value || ''} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="birthDate" render={({ field }) => (
-                    <FormItem><FormLabel>Fecha Nacimiento</FormLabel><FormControl><Input placeholder="DD/MM/AAAA" {...field} value={field.value || ''} /></FormControl><FormDescription className="text-[10px]">DD/MM/AAAA</FormDescription><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><Cake className="h-4 w-4" /> Fecha de Nacimiento</FormLabel>
+                      <FormControl><Input placeholder="DD/MM/AAAA" className="h-11 font-mono" {...field} value={field.value || ''} /></FormControl>
+                      <FormDescription className="text-xs">Requerido para el saludo de cumpleaños en el acceso.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                   <FormField control={form.control} name="joinDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel className="mb-2">Fecha Ingreso</FormLabel>
+                      <FormLabel className="mb-2 flex items-center gap-2"><CalendarIcon className="h-4 w-4" /> Fecha de Ingreso</FormLabel>
                       <Popover modal={true}>
                         <PopoverTrigger asChild>
-                          <FormControl><Button variant="outline" className={cn("w-full pl-3 text-left font-normal", !field.value && "text-muted-foreground")}>{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></FormControl>
+                          <FormControl><Button variant="outline" className={cn("w-full h-11 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}<CalendarIcon className="ml-auto h-5 w-5 opacity-50" /></Button></FormControl>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date() || date < new Date("2000-01-01")} initialFocus />
@@ -234,89 +261,134 @@ export function MemberFormDialog({
                   )} />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField control={form.control} name="subscriptionPlanId" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Plan</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}>
-                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Es Adherente (Familiar)</SelectItem>
-                          {availablePlans.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="hierarchyId" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Jerarquía</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || 'none'}>
-                        <FormControl><SelectTrigger><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
-                        <SelectContent>
-                          <SelectItem value="none">Ninguna</SelectItem>
-                          {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
+                <Separator />
 
-                {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
-                  <FormField
-                    control={form.control}
-                    name="primaryMemberId"
-                    render={({ field }) => (
-                      <FormItem className="relative border-2 border-primary/20 p-4 rounded-lg bg-primary/5">
-                        <FormLabel>Titular Responsable</FormLabel>
-                        <FormControl>
-                          <div className="space-y-2">
-                            {field.value ? (
-                              <div className="flex items-center justify-between font-medium">
-                                <span>{selectedTitular?.name} (DNI: {selectedTitular?.dni})</span>
-                                <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange(null)}><X className="h-4 w-4" /></Button>
-                              </div>
-                            ) : (
-                              <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                <Input placeholder="Buscar titular por nombre o DNI..." className="pl-9" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} onFocus={() => setShowResults(true)} />
-                                {showResults && searchQuery.length > 0 && (
-                                  <Card className="absolute z-50 w-full mt-1 shadow-lg max-h-[150px] overflow-y-auto bg-background">
-                                    {filteredTitulares.map(p => (
-                                      <button key={p.id} type="button" disabled={p.isDisabled} onPointerDown={(e) => { if (!p.isDisabled) { e.preventDefault(); field.onChange(p.id); setShowResults(false); setSearchQuery(""); }}} className={cn("w-full text-left px-3 py-2 text-sm hover:bg-accent border-b last:border-0", p.isDisabled && "opacity-50")}>
-                                        {p.name} - DNI: {p.dni} {p.isDisabled && "(Sin cupo)"}
-                                      </button>
-                                    ))}
-                                  </Card>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </FormControl>
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                    <Briefcase className="h-4 w-4" /> Membresía y Roles
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <FormField control={form.control} name="subscriptionPlanId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Plan de Suscripción</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}>
+                          <FormControl><SelectTrigger className="h-11 border-2"><SelectValue /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Familiar (Adherente)</SelectItem>
+                            {availablePlans.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
-                    )}
-                  />
-                )}
+                    )} />
+                    <FormField control={form.control} name="hierarchyId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Nivel de Jerarquía</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || 'none'}>
+                          <FormControl><SelectTrigger className="h-11 border-2"><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Ninguna</SelectItem>
+                            {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">
+                  {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
+                    <FormField
+                      control={form.control}
+                      name="primaryMemberId"
+                      render={({ field }) => (
+                        <FormItem className="relative border-2 border-primary/20 p-5 rounded-xl bg-primary/5">
+                          <FormLabel className="text-primary font-bold">Vincular a Titular Responsable</FormLabel>
+                          <FormControl>
+                            <div className="space-y-3">
+                              {field.value ? (
+                                <div className="flex items-center justify-between p-3 border rounded-lg bg-background shadow-sm">
+                                  <div className="flex items-center gap-3">
+                                    <div className="bg-primary/10 p-2 rounded-full"><User className="h-5 w-5 text-primary" /></div>
+                                    <div>
+                                      <p className="font-bold text-base">{selectedTitular?.name}</p>
+                                      <p className="text-xs text-muted-foreground font-mono">DNI: {selectedTitular?.dni}</p>
+                                    </div>
+                                  </div>
+                                  <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange(null)} className="text-destructive"><X className="h-4 w-4 mr-1" /> Quitar</Button>
+                                </div>
+                              ) : (
+                                <div className="relative">
+                                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                  <Input placeholder="Buscar titular por nombre o DNI..." className="pl-10 h-12 text-lg border-2 bg-background" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} onFocus={() => setShowResults(true)} />
+                                  {showResults && searchQuery.length > 0 && (
+                                    <Card className="absolute z-[100] w-full mt-1 shadow-2xl border-2 overflow-hidden bg-background">
+                                      <ScrollArea className="max-h-[200px]">
+                                        {filteredTitulares.length > 0 ? (
+                                          <div className="p-1">
+                                            {filteredTitulares.map(p => (
+                                              <button key={p.id} type="button" disabled={p.isDisabled} onPointerDown={(e) => { if (!p.isDisabled) { e.preventDefault(); field.onChange(p.id); setShowResults(false); setSearchQuery(""); }}} className={cn("w-full text-left px-4 py-3 text-sm hover:bg-accent border-b last:border-0 transition-colors flex justify-between items-center", p.isDisabled && "opacity-50 grayscale bg-muted/20")}>
+                                                <div>
+                                                  <span className="font-bold block">{p.name}</span>
+                                                  <span className="text-xs text-muted-foreground font-mono">DNI: {p.dni}</span>
+                                                </div>
+                                                {p.isDisabled && <span className="text-[10px] bg-destructive/10 text-destructive px-2 py-0.5 rounded-full font-bold">Sin cupo</span>}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        ) : (
+                                          <div className="p-6 text-center text-muted-foreground italic">No se encontraron titulares disponibles</div>
+                                        )}
+                                      </ScrollArea>
+                                    </Card>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem><FormLabel>Estado</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
+                    <FormItem>
+                      <FormLabel>Estado del Miembro</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger className="h-11 border-2"><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          <SelectItem value="Activo">Activo</SelectItem>
+                          <SelectItem value="Inactivo">Inactivo</SelectItem>
+                          <SelectItem value="Suspendido">Suspendido</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
                   )} />
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-muted/20">
-                      <div className="space-y-0.5"><FormLabel>¿Personal (Staff)?</FormLabel><FormDescription className="text-[10px]">Habilitar marcado laboral.</FormDescription></div>
-                      <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                    <FormItem className="flex flex-row items-center justify-between rounded-xl border-2 p-4 shadow-sm bg-accent/5">
+                      <div className="space-y-0.5">
+                        <FormLabel className="text-base font-bold">¿Es Personal (Staff)?</FormLabel>
+                        <FormDescription className="text-xs">Habilita el marcado laboral de entrada/salida.</FormDescription>
+                      </div>
+                      <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} className="scale-125" /></FormControl>
                     </FormItem>
                   )} />
                 </div>
               </div>
             </ScrollArea>
-            <DialogFooter className="p-6 border-t bg-background">
+            
+            <Separator />
+
+            <DialogFooter className="p-6 bg-background">
               <div className="flex justify-end gap-3 w-full">
-                <DialogClose asChild><Button variant="outline" type="button">Cancelar</Button></DialogClose>
-                <Button type="submit">Guardar Cambios</Button>
+                <DialogClose asChild><Button variant="ghost" type="button" className="h-11 px-6">Cancelar</Button></DialogClose>
+                <Button type="submit" className="h-11 px-10 font-bold text-lg shadow-lg">
+                  {member ? "Guardar Cambios" : "Crear Miembro"}
+                </Button>
               </div>
             </DialogFooter>
           </form>

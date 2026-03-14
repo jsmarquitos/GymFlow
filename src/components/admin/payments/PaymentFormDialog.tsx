@@ -138,14 +138,14 @@ export function PaymentFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <CreditCard className="h-6 w-6 text-primary" />
-            {paymentItem ? "Editar Pago" : "Registrar Nuevo Pago"}
+            {paymentItem ? "Editar Registro de Pago" : "Registrar Pago de Cuota"}
           </DialogTitle>
           <DialogDescription>
-            Ingresa la información para registrar el pago de una cuota.
+            Ingresa los detalles financieros y el período de cobertura del pago.
           </DialogDescription>
         </DialogHeader>
         
@@ -153,11 +153,11 @@ export function PaymentFormDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 overflow-hidden flex flex-col">
-            <ScrollArea className="flex-1 max-h-[60vh] px-6 py-4">
-              <div className="space-y-6">
+            <ScrollArea className="flex-1 px-6 py-4">
+              <div className="space-y-8">
                 <div className="space-y-4">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                    <User className="h-4 w-4" /> Información del Miembro
+                    <User className="h-4 w-4" /> Selección de Miembro
                   </h3>
                   
                   <FormField
@@ -165,14 +165,16 @@ export function PaymentFormDialog({
                     name="memberId"
                     render={({ field }) => (
                       <FormItem className="relative">
-                        <FormLabel>Buscar Miembro</FormLabel>
                         <FormControl>
-                          <div className="space-y-2">
+                          <div className="space-y-3">
                             {field.value ? (
-                              <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-primary/5 border-primary/30">
-                                <div>
-                                  <p className="font-bold text-lg text-primary">{selectedMember?.name}</p>
-                                  <p className="text-sm text-muted-foreground">DNI: {selectedMember?.dni}</p>
+                              <div className="flex items-center justify-between p-4 border-2 rounded-xl bg-primary/5 border-primary/30 shadow-sm">
+                                <div className="flex items-center gap-4">
+                                  <div className="bg-primary/10 p-2 rounded-full"><User className="h-6 w-6 text-primary" /></div>
+                                  <div>
+                                    <p className="font-bold text-xl text-primary leading-tight">{selectedMember?.name}</p>
+                                    <p className="text-sm text-muted-foreground font-mono">DNI: {selectedMember?.dni}</p>
+                                  </div>
                                 </div>
                                 <Button 
                                   type="button" 
@@ -183,16 +185,17 @@ export function PaymentFormDialog({
                                     field.onChange("");
                                     setSearchQuery("");
                                   }}
+                                  className="h-10 px-4"
                                 >
-                                  <X className="h-4 w-4 mr-1" /> Cambiar
+                                  <X className="h-4 w-4 mr-2" /> Cambiar Miembro
                                 </Button>
                               </div>
                             ) : (
                               <div className="relative">
-                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-6 w-6 text-muted-foreground" />
                                 <Input
-                                  placeholder="Escribe Nombre o DNI para buscar..."
-                                  className="pl-10 h-12 text-lg border-2"
+                                  placeholder="Escribe Nombre o DNI para buscar miembro..."
+                                  className="pl-11 h-14 text-xl border-2 shadow-inner bg-background"
                                   value={searchQuery}
                                   onChange={(e) => {
                                     setSearchQuery(e.target.value);
@@ -202,7 +205,7 @@ export function PaymentFormDialog({
                                 />
                                 {showResults && searchQuery.length > 0 && (
                                   <Card className="absolute z-[100] w-full mt-1 shadow-2xl border-2 overflow-hidden bg-background">
-                                    <ScrollArea className="max-h-[250px]">
+                                    <ScrollArea className="max-h-[300px]">
                                       {filteredMembers.length > 0 ? (
                                         <div className="p-1">
                                           {filteredMembers.map(m => (
@@ -215,16 +218,16 @@ export function PaymentFormDialog({
                                                 setShowResults(false);
                                                 setSearchQuery("");
                                               }}
-                                              className="w-full text-left px-4 py-3 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0"
+                                              className="w-full text-left px-5 py-4 hover:bg-accent rounded-sm flex flex-col transition-colors border-b last:border-0"
                                             >
-                                              <span className="font-bold text-base">{m.name}</span>
-                                              <span className="text-sm text-muted-foreground">DNI: {m.dni || "N/A"}</span>
+                                              <span className="font-bold text-lg leading-tight">{m.name}</span>
+                                              <span className="text-sm text-muted-foreground font-mono">DNI: {m.dni || "N/A"}</span>
                                             </button>
                                           ))}
                                         </div>
                                       ) : (
-                                        <div className="p-6 text-center text-muted-foreground italic">
-                                          Sin resultados para "{searchQuery}"
+                                        <div className="p-8 text-center text-muted-foreground italic">
+                                          No se encontraron miembros con "{searchQuery}"
                                         </div>
                                       )}
                                     </ScrollArea>
@@ -242,22 +245,22 @@ export function PaymentFormDialog({
 
                 <Separator />
 
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                    <DollarSign className="h-4 w-4" /> Detalles del Pago
+                    <DollarSign className="h-4 w-4" /> Datos de la Transacción
                   </h3>
                   
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <FormField
                       control={form.control}
                       name="amount"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Monto ($)</FormLabel>
+                          <FormLabel className="text-base font-semibold">Monto del Pago ($)</FormLabel>
                           <FormControl>
                             <div className="relative">
-                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xl font-bold">$</span>
-                              <Input type="number" step="0.01" className="pl-8 h-12 text-2xl font-bold text-primary" {...field} />
+                              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-2xl font-bold">$</span>
+                              <Input type="number" step="0.01" className="pl-10 h-14 text-3xl font-extrabold text-primary border-2" {...field} />
                             </div>
                           </FormControl>
                           <FormMessage />
@@ -270,13 +273,13 @@ export function PaymentFormDialog({
                       name="paymentDate"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Fecha de Pago</FormLabel>
+                          <FormLabel className="text-base font-semibold mb-2">Fecha de Cobro</FormLabel>
                           <Popover modal={true}>
                             <PopoverTrigger asChild>
                               <FormControl>
-                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                <Button variant="outline" className={cn("w-full h-14 pl-4 text-left text-lg font-medium border-2", !field.value && "text-muted-foreground")}>
                                   {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
-                                  <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
+                                  <CalendarIcon className="ml-auto h-6 w-6 opacity-50 text-primary" />
                                 </Button>
                               </FormControl>
                             </PopoverTrigger>
@@ -290,22 +293,22 @@ export function PaymentFormDialog({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <FormField
                       control={form.control}
                       name="paymentMethod"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Método de Pago</FormLabel>
+                          <FormLabel className="text-base font-semibold">Método de Pago</FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
-                              <SelectTrigger className="h-12 border-2">
+                              <SelectTrigger className="h-14 text-lg border-2">
                                 <SelectValue />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
                               {PAYMENT_METHODS.map(method => (
-                                <SelectItem key={method} value={method}>{method}</SelectItem>
+                                <SelectItem key={method} value={method} className="text-lg py-3">{method}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -319,16 +322,19 @@ export function PaymentFormDialog({
                       name="status"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Estado</FormLabel>
+                          <FormLabel className="text-base font-semibold">Estado de Operación</FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
-                              <SelectTrigger className="h-12 border-2">
+                              <SelectTrigger className={cn("h-14 text-lg border-2 font-bold", 
+                                field.value === 'Pagado' ? "text-green-600 border-green-200" : 
+                                field.value === 'Pendiente' ? "text-orange-600 border-orange-200" : ""
+                              )}>
                                 <SelectValue />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
                               {PAYMENT_STATUSES.map(status => (
-                                <SelectItem key={status} value={status}>{status}</SelectItem>
+                                <SelectItem key={status} value={status} className="text-lg py-3">{status}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -341,21 +347,21 @@ export function PaymentFormDialog({
 
                 <Separator />
 
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                    <CalendarIcon className="h-4 w-4" /> Período Cubierto
+                    <CalendarIcon className="h-4 w-4" /> Cobertura de la Cuota
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <FormField
                       control={form.control}
                       name="coveredPeriodStart"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Inicio</FormLabel>
+                          <FormLabel className="font-semibold mb-2">Inicio del Período</FormLabel>
                           <Popover modal={true}>
                             <PopoverTrigger asChild>
                               <FormControl>
-                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                <Button variant="outline" className={cn("w-full h-12 pl-4 text-left font-medium border-2", !field.value && "text-muted-foreground")}>
                                   {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
                                   <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
                                 </Button>
@@ -374,11 +380,11 @@ export function PaymentFormDialog({
                       name="coveredPeriodEnd"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Fin</FormLabel>
+                          <FormLabel className="font-semibold mb-2">Fin del Período</FormLabel>
                           <Popover modal={true}>
                             <PopoverTrigger asChild>
                               <FormControl>
-                                <Button variant="outline" className={cn("w-full h-12 pl-3 text-left font-normal border-2", !field.value && "text-muted-foreground")}>
+                                <Button variant="outline" className={cn("w-full h-12 pl-4 text-left font-medium border-2", !field.value && "text-muted-foreground")}>
                                   {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
                                   <CalendarIcon className="ml-auto h-5 w-5 opacity-50" />
                                 </Button>
@@ -402,9 +408,9 @@ export function PaymentFormDialog({
                   name="notes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Notas</FormLabel>
+                      <FormLabel className="font-semibold">Notas Adicionales (Opcional)</FormLabel>
                       <FormControl>
-                        <Textarea placeholder="Observaciones..." className="resize-none border-2" {...field} />
+                        <Textarea placeholder="Observaciones sobre el pago, N° de ticket, etc..." className="resize-none border-2 min-h-[100px] text-base" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -416,10 +422,10 @@ export function PaymentFormDialog({
             <Separator />
 
             <DialogFooter className="p-6 bg-background">
-              <div className="flex justify-end gap-3 w-full">
-                <DialogClose asChild><Button variant="ghost" type="button">Cancelar</Button></DialogClose>
-                <Button onClick={form.handleSubmit(handleSubmitCallback)} className="font-bold">
-                  {paymentItem ? "Guardar Cambios" : "Confirmar y Registrar"}
+              <div className="flex justify-end gap-4 w-full">
+                <DialogClose asChild><Button variant="ghost" type="button" className="h-12 px-8 text-lg">Cancelar</Button></DialogClose>
+                <Button onClick={form.handleSubmit(handleSubmitCallback)} className="h-12 px-12 font-bold text-lg shadow-xl">
+                  {paymentItem ? "Actualizar Registro" : "Confirmar y Registrar Pago"}
                 </Button>
               </div>
             </DialogFooter>
