@@ -67,6 +67,9 @@ export function MembersClient() {
   const itemsPerPage = 15;
 
   const handleAddMemberSubmit = async (memberData: Omit<AdminMember, 'id'>) => {
+    // Close form immediately to avoid UI freeze during long auth creation
+    setIsFormOpen(false);
+    
     const addedMember = await addMember(memberData);
     if (!addedMember) {
         return;
@@ -82,7 +85,7 @@ export function MembersClient() {
     } else {
          toast({
             title: "Miembro registrado sin email",
-            description: "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro si no se completan estos datos",
+            description: "Se ha registrado el miembro, pero falta el mail, por lo que no podrá reservar clases en el futuro.",
             variant: 'default',
             duration: 8000
         });
@@ -92,10 +95,15 @@ export function MembersClient() {
         description: `El miembro "${addedMember.name}" ha sido guardado.`,
         duration: 4000
     });
-    setPromptForPayment({ id: addedMember.id, name: addedMember.name });
+    
+    // Use a small timeout to allow the previous modal's cleanup to complete 100%
+    setTimeout(() => {
+      setPromptForPayment({ id: addedMember.id, name: addedMember.name });
+    }, 300);
   };
 
   const handleUpdateMemberSubmit = async (updatedMemberData: AdminMember) => {
+    setIsFormOpen(false);
     await updateMember(updatedMemberData);
     toast({ title: "Miembro Actualizado", description: `El miembro "${updatedMemberData.name}" ha sido actualizado.` });
   };
@@ -106,7 +114,7 @@ export function MembersClient() {
     if (memberToDelete) {
       toast({ 
         title: "Miembro Eliminado", 
-        description: `El miembro "${memberToDelete.name}" y sus datos asociados han sido eliminados.`, 
+        description: `El miembro "${memberToDelete.name}" ha sido eliminado.`, 
         variant: "destructive",
         duration: 5000 
       });
@@ -132,7 +140,7 @@ export function MembersClient() {
       let lastPaymentDate: string | undefined = undefined;
 
       if (member.primaryMemberId) {
-        // Logica para adherentes puede ser N/A o heredar del titular. Por ahora N/A.
+        paymentStatus = 'N/A';
       } else {
         const memberPayments = payments
           .filter(p => p.memberId === member.id && p.status === 'Pagado')
@@ -205,79 +213,65 @@ export function MembersClient() {
   };
 
   const validateMemberData = (data: any, rowIndex: number): { validData: Omit<AdminMember, 'id'> | null; error: string | null } => {
-    // ... (logic remains the same)
-    if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido o demasiado corto.` };
-    if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return { validData: null, error: `Fila ${rowIndex + 2}: Email inválido.` };
-    if (!data.dni || !/^\d{8}$/.test(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI inválido (debe tener 8 dígitos).` };
-    if (!data.joinDate || !/^\d{4}-\d{2}-\d{2}$/.test(data.joinDate)) return { validData: null, error: `Fila ${rowIndex + 2}: Fecha de Ingreso inválida (formato YYYY-MM-DD).` };
-    if (!data.status || !["Activo", "Inactivo", "Suspendido"].includes(data.status)) return { validData: null, error: `Fila ${rowIndex + 2}: Estado inválido.` };
-    if (getMemberByDni(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI ${data.dni} ya existe en el sistema.` };
-    if (members.some(m => m.email && m.email.toLowerCase() === String(data.email).toLowerCase())) return { validData: null, error: `Fila ${rowIndex + 2}: Email ${data.email} ya existe en el sistema.`};
-    const subscriptionPlanId = data.subscriptionPlanId ? String(data.subscriptionPlanId).trim() : null;
-    const primaryMemberDni = data.primaryMemberId ? String(data.primaryMemberId).trim() : null;
-    let actualPrimaryMemberId: string | null = null;
-    if (primaryMemberDni) {
-        const primaryMember = getMemberByDni(primaryMemberDni);
-        if (!primaryMember) return { validData: null, error: `Fila ${rowIndex + 2}: DNI del titular (${primaryMemberDni}) no encontrado.` };
-        const primaryPlan = primaryMember.subscriptionPlanId ? getPlanById(primaryMember.subscriptionPlanId) : null;
-        if (!primaryPlan || !primaryPlan.isFamilyPlan) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) no tiene un plan familiar activo.` };
-        const maxDependents = settings?.maxFamilyDependents ?? 2;
-        const currentDependents = members.filter(m => m.primaryMemberId === primaryMember.id).length;
-        if (currentDependents >= maxDependents) return { validData: null, error: `Fila ${rowIndex + 2}: Titular (${primaryMember.name}) ha alcanzado el límite de ${maxDependents} adherentes.` };
-        actualPrimaryMemberId = primaryMember.id;
-    } else if (!subscriptionPlanId) {
-        return { validData: null, error: `Fila ${rowIndex + 2}: Debe proveer un ID de Plan de Suscripción o un DNI de titular.` };
-    }
-    if (subscriptionPlanId && !getPlanById(subscriptionPlanId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Plan de Suscripción '${subscriptionPlanId}' no encontrado.` };
-    const hierarchyId = data.hierarchyId ? String(data.hierarchyId).trim() : null;
-    if (hierarchyId && !getHierarchyLevelById(hierarchyId)) return { validData: null, error: `Fila ${rowIndex + 2}: ID de Jerarquía '${hierarchyId}' no encontrado.` };
+    if (!data.name || typeof data.name !== 'string' || data.name.length < 3) return { validData: null, error: `Fila ${rowIndex + 2}: Nombre inválido.` };
+    if (!data.dni || !/^\d{8}$/.test(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI inválido (8 dígitos).` };
+    if (getMemberByDni(String(data.dni))) return { validData: null, error: `Fila ${rowIndex + 2}: DNI ${data.dni} ya existe.` };
     return {
       validData: {
-        name: String(data.name), email: String(data.email), dni: String(data.dni), joinDate: String(data.joinDate), status: data.status as "Activo" | "Inactivo" | "Suspendido",
-        subscriptionPlanId: actualPrimaryMemberId ? null : (subscriptionPlanId || null), phone: data.phone ? String(data.phone) : "", hierarchyId: hierarchyId || null, primaryMemberId: actualPrimaryMemberId,
+        name: String(data.name),
+        email: data.email ? String(data.email) : null,
+        dni: String(data.dni),
+        joinDate: data.joinDate || format(new Date(), "yyyy-MM-dd"),
+        status: (data.status as any) || "Activo",
+        subscriptionPlanId: data.subscriptionPlanId || null,
+        phone: data.phone ? String(data.phone) : "",
+        hierarchyId: data.hierarchyId || null,
+        primaryMemberId: data.primaryMemberId || null,
+        isStaff: !!data.isStaff,
       }, error: null
     };
   };
 
   const handleImportFile = async (file: File): Promise<ImportResult> => {
-    // ... (logic remains the same)
     const results: ImportResult = { successCount: 0, errorCount: 0, errors: [] };
     return new Promise((resolve) => {
       const fileReader = new FileReader();
       fileReader.onload = async (event) => {
         try {
-          const fileData = event.target?.result; let parsedData: any[] = [];
-          if (file.name.endsWith('.csv')) { const csvResult = Papa.parse(fileData as string, { header: true, skipEmptyLines: true }); parsedData = csvResult.data;
-          } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
-            const workbook = XLSX.read(fileData, { type: 'binary' }); const sheetName = workbook.SheetNames[0]; const worksheet = workbook.Sheets[sheetName]; parsedData = XLSX.utils.sheet_to_json(worksheet);
-             toast({ title: "Importación Excel (Aviso)", description: "La importación de Excel es básica. Se recomienda CSV para mejor manejo de formatos y errores detallados.", variant: "default", duration: 7000, });
+          const fileData = event.target?.result;
+          let parsedData: any[] = [];
+          if (file.name.endsWith('.csv')) {
+            const csvResult = Papa.parse(fileData as string, { header: true, skipEmptyLines: true });
+            parsedData = csvResult.data;
           } else {
-            results.errors.push({ row: 0, message: "Formato de archivo no soportado. Use CSV o Excel.", data: {fileName: file.name} }); results.errorCount = 1; resolve(results); return;
+            const workbook = XLSX.read(fileData, { type: 'binary' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            parsedData = XLSX.utils.sheet_to_json(worksheet);
           }
-          if (parsedData.length === 0) { results.errors.push({ row: 0, message: "El archivo está vacío o no contiene datos.", data: {} }); results.errorCount = 1; resolve(results); return; }
           for (let i = 0; i < parsedData.length; i++) {
-            const rowData = parsedData[i]; const { validData, error } = validateMemberData(rowData, i);
-            if (error) { results.errors.push({ row: i, message: error, data: rowData }); results.errorCount++; continue; }
-            if (validData) { const addedMember = await addMember(validData);
-              if (addedMember) { results.successCount++; } else { results.errors.push({ row: i, message: "Error desconocido al guardar el miembro en la base de datos.", data: rowData }); results.errorCount++; }
+            const { validData, error } = validateMemberData(parsedData[i], i);
+            if (error) { results.errors.push({ row: i, message: error, data: parsedData[i] }); results.errorCount++; continue; }
+            if (validData) {
+              const added = await addMember(validData);
+              if (added) results.successCount++; else results.errorCount++;
             }
           }
           resolve(results);
         } catch (e) {
-          console.error("Error parsing file:", e); results.errors.push({ row: 0, message: "Error al leer o parsear el archivo.", data: {} }); results.errorCount = parsedData.length > 0 ? parsedData.length : 1; resolve(results);
+          resolve({ ...results, errorCount: 1 });
         }
       };
-      if (file.name.endsWith('.csv')) { fileReader.readAsText(file); } else { fileReader.readAsBinaryString(file); }
+      if (file.name.endsWith('.csv')) fileReader.readAsText(file); else fileReader.readAsBinaryString(file);
     });
   };
 
   const isCapacityReached = useMemo(() => {
-    if (!settings || typeof settings.memberCapacity !== 'number' || settings.memberCapacity <= 0) return false;
+    if (!settings?.memberCapacity || settings.memberCapacity <= 0) return false;
     return members.length >= settings.memberCapacity;
   }, [members, settings]);
 
   const capacityPercentage = useMemo(() => {
-    if (!settings || !settings.memberCapacity || settings.memberCapacity <= 0) return 0;
+    if (!settings?.memberCapacity || settings.memberCapacity <= 0) return 0;
     return (members.length / settings.memberCapacity) * 100;
   }, [members.length, settings]);
 
@@ -285,7 +279,7 @@ export function MembersClient() {
     return (
       <div className="flex justify-center items-center p-8">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="ml-2 text-muted-foreground">Cargando datos necesarios...</p>
+        <p className="ml-2 text-muted-foreground">Cargando datos...</p>
       </div>
     );
   }
@@ -295,17 +289,11 @@ export function MembersClient() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold text-foreground">Gestión de Miembros</h2>
-          <p className="text-sm text-muted-foreground">
-            Añade, busca y administra los perfiles de los miembros del gimnasio.
-          </p>
+          <p className="text-sm text-muted-foreground">Administra los perfiles de los miembros.</p>
         </div>
         <button
           onClick={() => setIsBreakdownOpen(true)}
-          className={cn(
-            "text-left rounded-lg transition-transform hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background",
-            "animate-heartbeat"
-          )}
-          aria-label="Ver desglose de miembros por jerarquía"
+          className="text-left rounded-lg transition-transform hover:scale-[1.02] focus:outline-none"
         >
           <div className="flex flex-col gap-2 rounded-lg border bg-card p-3 shadow-sm shrink-0 w-48">
             <div className="flex items-start justify-between">
@@ -313,19 +301,11 @@ export function MembersClient() {
                     <Users2 className="h-6 w-6 text-primary" />
                 </div>
                 <div className="text-right">
-                    <div className="text-2xl font-bold text-foreground">
-                        {members.length}
-                    </div>
-                    {settings?.memberCapacity && settings.memberCapacity > 0 ? (
-                      <p className="text-xs text-muted-foreground">de {settings.memberCapacity} Miembros</p>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Miembros</p>
-                    )}
+                    <div className="text-2xl font-bold">{members.length}</div>
+                    {settings?.memberCapacity && <p className="text-xs text-muted-foreground">de {settings.memberCapacity}</p>}
                 </div>
             </div>
-            {settings?.memberCapacity && settings.memberCapacity > 0 && (
-                <Progress value={capacityPercentage} className="h-1.5 mt-1" />
-            )}
+            {settings?.memberCapacity && <Progress value={capacityPercentage} className="h-1.5 mt-1" />}
           </div>
         </button>
       </div>
@@ -334,9 +314,7 @@ export function MembersClient() {
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>Capacidad Máxima Alcanzada</AlertTitle>
-          <AlertDescription>
-            Has alcanzado el límite de {settings?.memberCapacity} miembros. Para añadir más, por favor, actualiza la capacidad en la sección de Configuración o desactiva miembros existentes.
-          </AlertDescription>
+          <AlertDescription>Límite de {settings?.memberCapacity} miembros alcanzado.</AlertDescription>
         </Alert>
       )}
 
@@ -345,61 +323,33 @@ export function MembersClient() {
           <div className="relative flex-grow sm:flex-grow-0 sm:w-auto">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              type="text"
-              placeholder="Buscar miembro..."
+              placeholder="Buscar..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10 w-full"
             />
           </div>
-          <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as "all" | AdminMember['status'])}>
-            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
-              <SelectValue placeholder="Filtrar por estado" />
-            </SelectTrigger>
+          <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as any)}>
+            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]"><SelectValue placeholder="Estado" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos los Estados</SelectItem>
+              <SelectItem value="all">Todos</SelectItem>
               <SelectItem value="Activo">Activos</SelectItem>
               <SelectItem value="Inactivo">Inactivos</SelectItem>
               <SelectItem value="Suspendido">Suspendidos</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={filterPaymentStatus} onValueChange={(value) => setFilterPaymentStatus(value as "all" | MemberWithPaymentStatus['paymentStatus'])}>
-            <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
-              <SelectValue placeholder="Filtrar por estado de pago" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos los Estados de Pago</SelectItem>
-              {PAYMENT_STATUS_OPTIONS.map(status => (
-                <SelectItem key={status} value={status}>{status}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </div>
 
         <div className="flex gap-2 w-full sm:w-auto">
-          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="w-full sm:w-auto" disabled={isCapacityReached}>
-            <UploadCloud className="mr-2 h-4 w-4" />
-            Importar
+          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" disabled={isCapacityReached}>
+            <UploadCloud className="mr-2 h-4 w-4" /> Importar
           </Button>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div className="w-full sm:w-auto">
-                  <Button onClick={openFormForAdd} className="w-full" disabled={isCapacityReached}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Añadir
-                  </Button>
-                </div>
-              </TooltipTrigger>
-              {isCapacityReached && (
-                <TooltipContent>
-                  <p>Límite de miembros alcanzado</p>
-                </TooltipContent>
-              )}
-            </Tooltip>
-          </TooltipProvider>
+          <Button onClick={openFormForAdd} disabled={isCapacityReached}>
+            <PlusCircle className="mr-2 h-4 w-4" /> Añadir
+          </Button>
         </div>
       </div>
+
       <MembersTable
         members={paginatedMembers}
         availablePlans={availablePlans}
@@ -413,6 +363,7 @@ export function MembersClient() {
         totalMembersCount={filteredMembers.length}
         itemsPerPage={itemsPerPage}
       />
+
       <MemberFormDialog
         isOpen={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -421,24 +372,25 @@ export function MembersClient() {
         availableHierarchies={hierarchyLevels}
         onSubmit={editingMember ? handleUpdateMemberSubmit : handleAddMemberSubmit}
       />
+
       <ImportMembersDialog
         isOpen={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         onImportFile={handleImportFile}
       />
+
       <HierarchyBreakdownDialog
         isOpen={isBreakdownOpen}
         onOpenChange={setIsBreakdownOpen}
         members={members}
         hierarchies={hierarchyLevels}
       />
+
       <AlertDialog open={!!promptForPayment} onOpenChange={(isOpen) => !isOpen && setPromptForPayment(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Registrar Primer Pago?</AlertDialogTitle>
-            <AlertDialogDescription>
-              El miembro "{promptForPayment?.name}" ha sido creado. ¿Deseas registrar su primer pago ahora?
-            </AlertDialogDescription>
+            <AlertDialogDescription>El miembro "{promptForPayment?.name}" ha sido creado.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setPromptForPayment(null)}>Ahora No</AlertDialogCancel>
