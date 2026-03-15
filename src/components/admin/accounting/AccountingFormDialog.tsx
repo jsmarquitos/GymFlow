@@ -99,7 +99,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                       <FormLabel>Fecha</FormLabel>
                       <Popover modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="w-full text-left">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></PopoverTrigger>
-                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
+                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />
