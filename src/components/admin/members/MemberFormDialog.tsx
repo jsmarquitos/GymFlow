@@ -119,14 +119,15 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
     if (member) finalData.id = member.id;
-    setTimeout(() => onSubmit(finalData), 100);
+    // Delay submission slightly to allow Dialog to close and restore body pointer events
+    setTimeout(() => onSubmit(finalData), 150);
   };
 
   const selectedTitular = allMembers.find(p => p.id === form.watch("primaryMemberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl">
+      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <User className="h-6 w-6 text-primary" />
@@ -191,7 +192,7 @@ export function MemberFormDialog({
                   <FormField control={form.control} name="subscriptionPlanId" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Plan de Membresía</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE}>
+                      <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>
                           <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Adherente (Familiar)</SelectItem>
@@ -203,7 +204,7 @@ export function MemberFormDialog({
                   <FormField control={form.control} name="hierarchyId" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Jerarquía del Miembro</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || 'none'}>
+                      <Select onValueChange={field.onChange} value={field.value || 'none'} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
                         <SelectContent>
                           <SelectItem value="none">Ninguna</SelectItem>
@@ -242,7 +243,7 @@ export function MemberFormDialog({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem><FormLabel>Estado de la Cuenta</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select></FormItem>
+                    <FormItem><FormLabel>Estado de la Cuenta</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select></FormItem>
                   )} />
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-accent/5">

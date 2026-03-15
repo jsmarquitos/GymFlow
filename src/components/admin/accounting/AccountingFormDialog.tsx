@@ -74,14 +74,14 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
       date: format(data.date, "yyyy-MM-dd"),
     };
     if (entry) submissionData.id = entry.id;
-    setTimeout(() => onSubmit(submissionData), 100);
+    setTimeout(() => onSubmit(submissionData), 150);
   };
   
   const categoryOptions = form.watch("type") === "Ingreso" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><Landmark className="h-6 w-6 text-primary" /> {entry ? "Editar Movimiento" : "Nuevo Movimiento"}</DialogTitle>
           <DialogDescription>
@@ -104,11 +104,11 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="type" render={({ field }) => (
-                    <FormItem><FormLabel>Tipo</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Ingreso">Ingreso (+)</SelectItem><SelectItem value="Gasto">Gasto (-)</SelectItem></SelectContent></Select></FormItem>
+                    <FormItem><FormLabel>Tipo</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Ingreso">Ingreso (+)</SelectItem><SelectItem value="Gasto">Gasto (-)</SelectItem></SelectContent></Select></FormItem>
                   )} />
                 </div>
                 <FormField control={form.control} name="category" render={({ field }) => (
-                  <FormItem><FormLabel>Categoría</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent>{categoryOptions.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent></Select></FormItem>
+                  <FormItem><FormLabel>Categoría</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent>{categoryOptions.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent></Select></FormItem>
                 )} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField control={form.control} name="description" render={({ field }) => (
@@ -119,7 +119,10 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   )} />
                 </div>
                 <FormField control={form.control} name="notes" render={({ field }) => (
-                  <FormItem><FormLabel>Notas</FormLabel><FormControl><Textarea {...field} value={field.value || ''} /></FormControl></FormItem>
+                  <FormItem>
+                    <FormLabel>Notas</FormLabel>
+                    <FormControl><Textarea {...field} value={field.value || ''} /></FormControl>
+                  </FormItem>
                 )} />
               </div>
             </ScrollArea>

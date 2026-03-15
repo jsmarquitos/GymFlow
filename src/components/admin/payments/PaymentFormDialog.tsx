@@ -101,14 +101,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
-    setTimeout(() => onSubmit(submissionData), 100);
+    // Delay submission slightly to allow Dialog to close properly and restore body pointer events
+    setTimeout(() => onSubmit(submissionData), 150);
   };
 
   const selectedMember = members.find(m => m.id === form.watch("memberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl">
+      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <CreditCard className="h-6 w-6 text-primary" /> 
@@ -179,7 +180,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   <FormField control={form.control} name="paymentMethod" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Método</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value} modal={false}>
                         <FormControl><SelectTrigger className="h-12"><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
                       </Select>
@@ -188,7 +189,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   <FormField control={form.control} name="status" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Estado</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value} modal={false}>
                         <FormControl><SelectTrigger className="h-12"><SelectValue /></SelectTrigger></FormControl>
                         <SelectContent>{PAYMENT_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                       </Select>
