@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
-import { Check, Search, X, CalendarIcon, Briefcase, User, Phone, Mail, IdCard, Cake } from "lucide-react";
+import { Search, X, CalendarIcon, Briefcase, User, Cake } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, parse, isValid } from "date-fns";
 import { es } from "date-fns/locale";
@@ -105,7 +104,6 @@ export function MemberFormDialog({
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     onOpenChange(false);
-    
     let birthDateDb: string | null = null;
     if (data.birthDate) {
         try {
@@ -121,7 +119,6 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
     if (member) finalData.id = member.id;
-    
     setTimeout(() => onSubmit(finalData), 100);
   };
 
@@ -136,7 +133,7 @@ export function MemberFormDialog({
             {member ? "Editar Miembro" : "Nuevo Miembro"}
           </DialogTitle>
           <DialogDescription>
-            Gestiona la información personal, plan y estado del miembro del gimnasio.
+            Completa la información del miembro. Todos los campos obligatorios están marcados.
           </DialogDescription>
         </DialogHeader>
         

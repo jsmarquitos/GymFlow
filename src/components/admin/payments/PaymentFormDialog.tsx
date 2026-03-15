@@ -1,11 +1,10 @@
-
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { PaymentRecord, AdminMember, PaymentMethod, PaymentStatus } from "@/types";
+import type { PaymentRecord, AdminMember } from "@/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription, DialogClose } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,7 +115,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
             {paymentItem ? "Editar Pago" : "Registrar Pago"}
           </DialogTitle>
           <DialogDescription>
-            Registra el pago de cuotas y vincula el período de cobertura correspondiente para el miembro.
+            Ingresa los detalles del pago recibido. Asegúrate de verificar el período de cobertura.
           </DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
