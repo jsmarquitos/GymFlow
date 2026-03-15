@@ -84,6 +84,9 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
       <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><Landmark className="h-6 w-6 text-primary" /> {entry ? "Editar Movimiento" : "Nuevo Movimiento"}</DialogTitle>
+          <DialogDescription>
+            Completa los datos del movimiento contable para mantener el registro de ingresos y egresos al día.
+          </DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
         <Form {...form}>

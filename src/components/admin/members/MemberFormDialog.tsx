@@ -135,6 +135,9 @@ export function MemberFormDialog({
             <User className="h-6 w-6 text-primary" />
             {member ? "Editar Miembro" : "Nuevo Miembro"}
           </DialogTitle>
+          <DialogDescription>
+            Gestiona la información personal, plan y estado del miembro del gimnasio.
+          </DialogDescription>
         </DialogHeader>
         
         <Separator className="shrink-0" />

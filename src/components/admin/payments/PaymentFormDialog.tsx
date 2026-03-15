@@ -96,6 +96,9 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><CreditCard className="h-6 w-6 text-primary" /> {paymentItem ? "Editar Pago" : "Registrar Pago"}</DialogTitle>
+          <DialogDescription>
+            Registra el pago de cuotas y vincula el período de cobertura correspondiente para el miembro.
+          </DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
         <Form {...form}>

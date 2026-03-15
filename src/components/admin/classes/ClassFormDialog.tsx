@@ -99,6 +99,9 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
             <Activity className="h-6 w-6 text-primary" />
             {classItem ? "Editar Clase" : "Programar Clase"}
           </DialogTitle>
+          <DialogDescription>
+            Configura los detalles de la actividad, instructor y cupos disponibles para la programación del gimnasio.
+          </DialogDescription>
         </DialogHeader>
         
         <Separator className="shrink-0" />

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, VIP_PLAN_ID } from "@/lib/constants"; 
 import { useMembers } from "@/hooks/useMembers";
 import type { MemberWithPaymentStatus } from './MembersClient';
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 interface MembersTableProps {
   members: MemberWithPaymentStatus[];
@@ -168,77 +169,80 @@ export function MembersTable({
   const endIndex = Math.min(startIndex + itemsPerPage - 1, totalMembersCount);
 
   return (
-    <div className="rounded-md border shadow-sm">
-      <Table>
-        <TableCaption>Mostrando {startIndex} a {endIndex} de {totalMembersCount} miembros.</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Miembro</TableHead>
-            <TableHead className="hidden md:table-cell">Plan Actual</TableHead>
-            <TableHead className="hidden sm:table-cell">Estado Miembro</TableHead>
-            <TableHead className="hidden lg:table-cell">Estado de Pago</TableHead>
-            <TableHead className="hidden xl:table-cell">Relación Familiar</TableHead>
-            <TableHead className="text-right">Acciones</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((member) => {
-            const isPrimaryMemberWithFamilyPlan = !!(availablePlans.find(p => p.id === member.subscriptionPlanId)?.isFamilyPlan);
-            return (
-              <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
-                <TableCell>
-                  <div className="font-medium flex items-center">
-                    {member.name}
-                    {member.subscriptionPlanId === VIP_PLAN_ID && (
-                      <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
-                    )}
-                    {member.isStaff && (
-                      <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200 text-[10px] h-5 py-0 px-1.5 flex items-center">
-                        <Briefcase className="mr-1 h-3 w-3" /> Staff
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    DNI: {member.dni || "-"}
-                  </div>
-                  <div className="sm:hidden mt-2">
-                    {getStatusBadge(member.status)}
-                  </div>
-                   <div className="lg:hidden mt-1">
-                    {getPaymentStatusComponent(member)}
-                  </div>
-                  <div className="md:hidden mt-1">
-                    {getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
-                <TableCell className="hidden sm:table-cell">{getStatusBadge(member.status)}</TableCell>
-                <TableCell className="hidden lg:table-cell">{getPaymentStatusComponent(member)}</TableCell>
-                <TableCell className="hidden xl:table-cell">{getRelationshipInfo(member)}</TableCell>
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="h-8 w-8 p-0">
-                        <span className="sr-only">Abrir menú</span>
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => onEdit(member)}>
-                        <Edit className="mr-2 h-4 w-4" /> Editar
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onDelete(member.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
-                        <Trash2 className="mr-2 h-4 w-4" /> Eliminar
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-      <div className="flex items-center justify-between p-4 border-t">
+    <div className="rounded-md border shadow-sm flex flex-col">
+      <ScrollArea className="w-full">
+        <Table>
+          <TableCaption>Mostrando {startIndex} a {endIndex} de {totalMembersCount} miembros.</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="min-w-[200px]">Miembro</TableHead>
+              <TableHead className="hidden md:table-cell min-w-[150px]">Plan Actual</TableHead>
+              <TableHead className="hidden sm:table-cell min-w-[120px]">Estado Miembro</TableHead>
+              <TableHead className="hidden lg:table-cell min-w-[150px]">Estado de Pago</TableHead>
+              <TableHead className="hidden xl:table-cell min-w-[150px]">Relación Familiar</TableHead>
+              <TableHead className="text-right min-w-[100px]">Acciones</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map((member) => {
+              const isPrimaryMemberWithFamilyPlan = !!(availablePlans.find(p => p.id === member.subscriptionPlanId)?.isFamilyPlan);
+              return (
+                <TableRow key={member.id} className={cn(member.primaryMemberId && "bg-muted/30 hover:bg-muted/50")}>
+                  <TableCell>
+                    <div className="font-medium flex items-center">
+                      {member.name}
+                      {member.subscriptionPlanId === VIP_PLAN_ID && (
+                        <Star className="ml-2 h-4 w-4 text-yellow-500 fill-yellow-400" title="Miembro V.I.P." />
+                      )}
+                      {member.isStaff && (
+                        <Badge variant="outline" className="ml-2 bg-blue-50 text-blue-700 border-blue-200 text-[10px] h-5 py-0 px-1.5 flex items-center">
+                          <Briefcase className="mr-1 h-3 w-3" /> Staff
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      DNI: {member.dni || "-"}
+                    </div>
+                    <div className="sm:hidden mt-2">
+                      {getStatusBadge(member.status)}
+                    </div>
+                     <div className="lg:hidden mt-1">
+                      {getPaymentStatusComponent(member)}
+                    </div>
+                    <div className="md:hidden mt-1">
+                      {getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{getPlanBadge(member.subscriptionPlanId, isPrimaryMemberWithFamilyPlan)}</TableCell>
+                  <TableCell className="hidden sm:table-cell">{getStatusBadge(member.status)}</TableCell>
+                  <TableCell className="hidden lg:table-cell">{getPaymentStatusComponent(member)}</TableCell>
+                  <TableCell className="hidden xl:table-cell">{getRelationshipInfo(member)}</TableCell>
+                  <TableCell className="text-right">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                          <span className="sr-only">Abrir menú</span>
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => onEdit(member)}>
+                          <Edit className="mr-2 h-4 w-4" /> Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onDelete(member.id)} className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                          <Trash2 className="mr-2 h-4 w-4" /> Eliminar
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
+      <div className="flex items-center justify-between p-4 border-t bg-background">
         <div className="text-sm font-semibold text-muted-foreground">
           Total de Miembros: {totalMembersCount}
         </div>
