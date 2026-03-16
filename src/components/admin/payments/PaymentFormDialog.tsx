@@ -47,7 +47,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
   
-  // Estados para controlar el cierre de los calendarios
   const [isPaymentDateOpen, setIsPaymentDateOpen] = useState(false);
   const [isStartDateOpen, setIsStartDateOpen] = useState(false);
   const [isEndDateOpen, setIsEndDateOpen] = useState(false);
@@ -56,7 +55,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     if (!isOpen) {
       const timer = setTimeout(() => {
         if (document.body.style.pointerEvents === 'none') {
-          console.log("[PaymentFormDialog] Restaurando puntero del ratón por seguridad.");
           document.body.style.pointerEvents = 'auto';
         }
       }, 300);
@@ -182,7 +180,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <Popover open={isPaymentDateOpen} onOpenChange={setIsPaymentDateOpen} modal={false}>
                         <PopoverTrigger asChild>
                           <Button variant="outline" className="w-full h-11 text-left justify-between">
-                            {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
+                            {field.value ? format(field.value, "dd/MM/yyyy") : "Elegir fecha"}
                             <CalendarIcon className="h-4 w-4 opacity-50" />
                           </Button>
                         </PopoverTrigger>

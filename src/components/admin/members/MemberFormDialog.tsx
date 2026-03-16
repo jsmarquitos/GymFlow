@@ -191,7 +191,7 @@ export function MemberFormDialog({
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className="w-full h-11 text-left font-normal justify-between">
-                              {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}
+                              {field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}
                               <CalendarIcon className="h-4 w-4 opacity-50" />
                             </Button>
                           </FormControl>

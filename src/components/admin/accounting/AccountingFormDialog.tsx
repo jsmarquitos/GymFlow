@@ -45,6 +45,17 @@ interface AccountingFormDialogProps {
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
   const [isDateOpen, setIsDateOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) {
+      const timer = setTimeout(() => {
+        if (document.body.style.pointerEvents === 'none') {
+          document.body.style.pointerEvents = 'auto';
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen]);
+
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: { date: new Date(), type: "Ingreso", category: INCOME_CATEGORIES[0], amount: 0 },
@@ -84,7 +95,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl border-2">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><Landmark className="h-6 w-6 text-primary" /> {entry ? "Editar Movimiento" : "Nuevo Movimiento"}</DialogTitle>
           <DialogDescription>
@@ -101,8 +112,8 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     <FormItem className="flex flex-col"> 
                       <FormLabel>Fecha</FormLabel>
                       <Popover open={isDateOpen} onOpenChange={setIsDateOpen} modal={false}>
-                        <PopoverTrigger asChild><Button variant="outline" className="w-full text-left">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></PopoverTrigger>
-                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+                        <PopoverTrigger asChild><Button variant="outline" className="w-full h-11 text-left justify-between">{field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}<CalendarIcon className="h-4 w-4 opacity-50" /></Button></PopoverTrigger>
+                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()} className="z-[1000] pointer-events-auto">
                           <Calendar 
                             mode="single" 
                             selected={field.value} 
@@ -117,33 +128,34 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="type" render={({ field }) => (
-                    <FormItem><FormLabel>Tipo</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Ingreso">Ingreso (+)</SelectItem><SelectItem value="Gasto">Gasto (-)</SelectItem></SelectContent></Select></FormItem>
+                    <FormItem><FormLabel>Tipo</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1000]"><SelectItem value="Ingreso">Ingreso (+)</SelectItem><SelectItem value="Gasto">Gasto (-)</SelectItem></SelectContent></Select></FormItem>
                   )} />
                 </div>
                 <FormField control={form.control} name="category" render={({ field }) => (
-                  <FormItem><FormLabel>Categoría</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent>{categoryOptions.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent></Select></FormItem>
+                  <FormItem><FormLabel>Categoría</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1000]">{categoryOptions.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}</SelectContent></Select></FormItem>
                 )} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField control={form.control} name="description" render={({ field }) => (
-                    <FormItem><FormLabel>Descripción</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                    <FormItem><FormLabel>Descripción</FormLabel><FormControl><Input {...field} className="h-11" /></FormControl></FormItem>
                   )} />
                   <FormField control={form.control} name="amount" render={({ field }) => (
-                    <FormItem><FormLabel>Monto ($)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl></FormItem>
+                    <FormItem><FormLabel>Monto ($)</FormLabel><FormControl><Input type="number" step="0.01" {...field} className="h-11" /></FormControl></FormItem>
                   )} />
                 </div>
                 <FormField control={form.control} name="notes" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Notas</FormLabel>
-                    <FormControl><Textarea {...field} value={field.value || ''} /></FormControl>
+                    <FormControl><Textarea {...field} value={field.value || ''} rows={3} /></FormControl>
                   </FormItem>
                 )} />
+                <ScrollBar orientation="vertical" />
+                <ScrollBar orientation="horizontal" />
               </div>
-              <ScrollBar orientation="vertical" />
             </ScrollArea>
             <Separator className="shrink-0" />
-            <DialogFooter className="p-6 shrink-0">
-              <DialogClose asChild><Button variant="ghost">Cancelar</Button></DialogClose>
-              <Button type="submit">Guardar Movimiento</Button>
+            <DialogFooter className="p-6 shrink-0 bg-background">
+              <DialogClose asChild><Button variant="ghost" className="px-6 h-11">Cancelar</Button></DialogClose>
+              <Button type="submit" className="px-10 h-11 font-bold">Guardar Movimiento</Button>
             </DialogFooter>
           </form>
         </Form>
