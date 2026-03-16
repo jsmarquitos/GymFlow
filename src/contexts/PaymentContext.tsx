@@ -93,7 +93,6 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     try {
-      // Explicitly map fields to avoid 'undefined' values which Firestore rejects
       const paymentToSave = {
         memberId: newPaymentData.memberId,
         memberName: newPaymentData.memberName,
@@ -103,12 +102,12 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         coveredPeriodStart: newPaymentData.coveredPeriodStart,
         coveredPeriodEnd: newPaymentData.coveredPeriodEnd,
         status: newPaymentData.status,
-        notes: newPaymentData.notes ?? null, // Sanitize undefined to null
+        notes: newPaymentData.notes ?? null, 
         createdAt: serverTimestamp(),
       };
       
       const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentToSave);
-      return { id: docRef.id, ...newPaymentData, createdAt: new Date() }; 
+      return { id: docRef.id, ...newPaymentData, createdAt: new Date() } as PaymentRecord; 
     } catch (error: any) {
       console.error("Error al añadir pago a Firestore (PaymentContext):", error);
       toast({ title: "Error al Registrar", description: `Ocurrió un error: ${error.message || 'Error desconocido'}`, variant: "destructive" });
@@ -125,8 +124,15 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     try {
       const { id, createdAt, ...data } = updatedPaymentData;
       const paymentToUpdate = {
-        ...data,
-        notes: data.notes ?? null, // Sanitize undefined to null
+        memberId: data.memberId,
+        memberName: data.memberName,
+        paymentDate: data.paymentDate,
+        amount: data.amount,
+        paymentMethod: data.paymentMethod,
+        coveredPeriodStart: data.coveredPeriodStart,
+        coveredPeriodEnd: data.coveredPeriodEnd,
+        status: data.status,
+        notes: data.notes ?? null,
       };
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, id);
       await updateDoc(paymentDocRef, paymentToUpdate);

@@ -68,17 +68,17 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   const paymentDate = form.watch("paymentDate");
 
-  // Auto-calculate periods when payment date changes
   useEffect(() => {
-    if (paymentDate && !paymentItem) {
+    if (paymentDate && !paymentItem && isOpen) {
+      console.log("[PaymentForm] Auto-calculating period for date:", paymentDate);
       form.setValue("coveredPeriodStart", paymentDate);
       form.setValue("coveredPeriodEnd", addMonths(paymentDate, 1));
     }
-  }, [paymentDate, form, paymentItem]);
+  }, [paymentDate, form, paymentItem, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
-      console.log("[PaymentForm] Dialog Opened. Resetting state.");
+      console.log("[PaymentForm] Dialog Opened.");
       if (paymentItem) {
         form.reset({
           memberId: paymentItem.memberId,
@@ -114,7 +114,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       setSearchQuery("");
       setShowResults(false);
     } else {
-      // Cleanup pointer events on close to prevent UI freeze
       setTimeout(() => {
         document.body.style.pointerEvents = 'auto';
       }, 300);
@@ -131,7 +130,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   }, [members, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<PaymentFormValues> = (data) => {
-    console.log("[PaymentForm] Submitting valid form data:", data);
     onOpenChange(false);
     
     const submissionData = {
@@ -143,7 +141,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     
     if (paymentItem) submissionData.id = paymentItem.id;
     
-    // Delay to allow Dialog animations and prevent focus lock issues in React 19
     setTimeout(() => {
       onSubmit(submissionData);
     }, 150);

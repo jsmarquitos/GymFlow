@@ -115,17 +115,20 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       };
       await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
     } catch (error) {
-      console.error("[AccountingContext] Error:", error);
+      console.error("[AccountingContext] Error adding accounting entry:", error);
     }
   }, []); 
 
   const updateAccountingEntry = useCallback(async (updatedEntryData: AccountingEntry) => {
     if (!db) return;
     try {
-      const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
       const { id, ...data } = updatedEntryData; 
       const dataToUpdate = {
-        ...data,
+        date: data.date,
+        type: data.type,
+        category: data.category,
+        description: data.description,
+        amount: data.amount,
         memberId: data.memberId ?? null,
         memberName: data.memberName ?? null,
         relatedPaymentId: data.relatedPaymentId ?? null,
@@ -133,6 +136,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         invoiceNumber: data.invoiceNumber ?? null,
         notes: data.notes ?? null,
       };
+      const entryDocRef = doc(db, ACCOUNTING_COLLECTION, id);
       await updateDoc(entryDocRef, dataToUpdate);
     } catch (error) {
       console.error("Error al actualizar asiento contable:", error);
@@ -168,7 +172,6 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        // Sanitize incoming partial data too
         const sanitizedData: any = { ...updatedData };
         Object.keys(sanitizedData).forEach(key => {
           if (sanitizedData[key] === undefined) sanitizedData[key] = null;
