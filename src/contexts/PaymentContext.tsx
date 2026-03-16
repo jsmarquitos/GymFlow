@@ -59,7 +59,6 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         console.error("Error during initial payment check/seed:", e);
       }
 
-      // Order by paymentDate and limit to last 1000 records for performance
       const q = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'), limit(1000));
       unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedPayments = querySnapshot.docs.map(doc => ({
@@ -89,30 +88,48 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
   const addPayment = useCallback(async (newPaymentData: Omit<PaymentRecord, 'id'>): Promise<PaymentRecord | undefined> => {
     if (!db) {
-      console.error("Firestore no inicializado (PaymentContext).");
+      console.error("Firestore no está inicializado (PaymentContext).");
       toast({ title: "Error de Base de Datos", description: "No se pudo registrar el pago.", variant: "destructive" });
       return undefined;
     }
     try {
-      const paymentWithTimestamp = { ...newPaymentData, createdAt: serverTimestamp() };
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentWithTimestamp);
+      // Explicitly map fields to avoid 'undefined' values which Firestore rejects
+      const paymentToSave = {
+        memberId: newPaymentData.memberId,
+        memberName: newPaymentData.memberName,
+        paymentDate: newPaymentData.paymentDate,
+        amount: newPaymentData.amount,
+        paymentMethod: newPaymentData.paymentMethod,
+        coveredPeriodStart: newPaymentData.coveredPeriodStart,
+        coveredPeriodEnd: newPaymentData.coveredPeriodEnd,
+        status: newPaymentData.status,
+        notes: newPaymentData.notes ?? null, // Sanitize undefined to null
+        createdAt: serverTimestamp(),
+      };
+      
+      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentToSave);
       return { id: docRef.id, ...newPaymentData, createdAt: new Date() }; 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error al añadir pago a Firestore (PaymentContext):", error);
-      toast({ title: "Error al Registrar", description: "No se pudo registrar el pago.", variant: "destructive" });
+      toast({ title: "Error al Registrar", description: `Ocurrió un error: ${error.message || 'Error desconocido'}`, variant: "destructive" });
       return undefined;
     }
   }, []);
 
   const updatePayment = useCallback(async (updatedPaymentData: PaymentRecord) => {
     if (!db) {
-      console.error("Firestore no inicializado (PaymentContext).");
+      console.error("Firestore no está inicializado (PaymentContext).");
       toast({ title: "Error de Base de Datos", description: "No se pudo actualizar el pago.", variant: "destructive" });
       return;
     }
     try {
-      const paymentDocRef = doc(db, PAYMENTS_COLLECTION, updatedPaymentData.id);
-      await updateDoc(paymentDocRef, updatedPaymentData);
+      const { id, createdAt, ...data } = updatedPaymentData;
+      const paymentToUpdate = {
+        ...data,
+        notes: data.notes ?? null, // Sanitize undefined to null
+      };
+      const paymentDocRef = doc(db, PAYMENTS_COLLECTION, id);
+      await updateDoc(paymentDocRef, paymentToUpdate);
     } catch (error) {
       console.error("Error al actualizar pago en Firestore (PaymentContext):", error);
       toast({ title: "Error de Actualización", description: "No se pudo actualizar el pago.", variant: "destructive" });
@@ -121,7 +138,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
   const deletePayment = useCallback(async (paymentId: string) => {
     if (!db) {
-      console.error("Firestore no inicializado (PaymentContext).");
+      console.error("Firestore no está inicializado (PaymentContext).");
       toast({ title: "Error de Base de Datos", description: "No se pudo eliminar el pago.", variant: "destructive" });
       return;
     }

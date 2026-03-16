@@ -63,7 +63,6 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         console.error("Error during accounting seed:", e);
       }
 
-      // Limit to last 1000 entries for better performance
       const q = query(accountingCollectionRef, orderBy('date', 'desc'), limit(1000));
       
       unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -124,10 +123,19 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     if (!db) return;
     try {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, updatedEntryData.id);
-      const { id, ...dataToUpdate } = updatedEntryData; 
+      const { id, ...data } = updatedEntryData; 
+      const dataToUpdate = {
+        ...data,
+        memberId: data.memberId ?? null,
+        memberName: data.memberName ?? null,
+        relatedPaymentId: data.relatedPaymentId ?? null,
+        supplier: data.supplier ?? null,
+        invoiceNumber: data.invoiceNumber ?? null,
+        notes: data.notes ?? null,
+      };
       await updateDoc(entryDocRef, dataToUpdate);
     } catch (error) {
-      console.error("Error:", error);
+      console.error("Error al actualizar asiento contable:", error);
     }
   }, []);
 
@@ -137,7 +145,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
       await deleteDoc(entryDocRef);
     } catch (error) {
-      console.error("Error:", error);
+      console.error("Error al eliminar asiento contable:", error);
     }
   }, []);
 
@@ -150,7 +158,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         await deleteDoc(querySnapshot.docs[0].ref);
       }
     } catch (error) {
-      console.error("Error:", error);
+      console.error("Error al eliminar asiento contable por pago:", error);
     }
   }, []);
 
@@ -160,10 +168,15 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        await updateDoc(querySnapshot.docs[0].ref, updatedData);
+        // Sanitize incoming partial data too
+        const sanitizedData: any = { ...updatedData };
+        Object.keys(sanitizedData).forEach(key => {
+          if (sanitizedData[key] === undefined) sanitizedData[key] = null;
+        });
+        await updateDoc(querySnapshot.docs[0].ref, sanitizedData);
       }
     } catch (error) {
-      console.error("Error:", error);
+      console.error("Error al actualizar asiento contable por pago:", error);
     }
   }, []);
 

@@ -75,12 +75,12 @@
   },
   "overrides": {
     "react-day-picker": {
-      "react": "$react",
-      "react-dom": "$react-dom"
+      "react": "19.2.1",
+      "react-dom": "19.2.1"
     },
     "next-themes": {
-      "react": "$react",
-      "react-dom": "$react-dom"
+      "react": "19.2.1",
+      "react-dom": "19.2.1"
     },
     "rimraf": "^5.0.0",
     "glob": "^10.0.0",
