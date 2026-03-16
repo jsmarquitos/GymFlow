@@ -30,8 +30,8 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   birthDate: z.string().optional().nullable().refine((val) => {
     if (!val || val.trim() === '') return true; 
     return /^\d{2}\/\d{2}\/\d{4}$/.test(val);
-  }, { message: 'DD/MM/AAAA requerido.' }),
-  dni: z.string({ required_error: "DNI requerido." }).regex(/^\d+$/, "Solo números.").length(8, "8 dígitos."),
+  }, { message: 'Formato DD/MM/AAAA requerido.' }),
+  dni: z.string({ required_error: "DNI requerido." }).regex(/^\d+$/, "Solo números.").length(8, "8 dígitos exactos."),
   phone: z.string().max(30).optional().or(z.literal('')),
   email: z.string().email("Email inválido.").optional().or(z.literal('')),
   status: z.enum(["Activo", "Inactivo", "Suspendido"]),
@@ -41,10 +41,10 @@ const createMemberFormSchema = (allMembers: AdminMember[], currentMemberId?: str
   isStaff: z.boolean().optional(),
 }).superRefine((data, ctx) => {
   if (data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE && !data.primaryMemberId) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Selecciona un titular.", path: ["primaryMemberId"] });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Debes vincular a un titular.", path: ["primaryMemberId"] });
   }
   if (data.dni && allMembers.some(m => m.dni === data.dni && m.id !== currentMemberId)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "DNI duplicado.", path: ["dni"] });
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Este DNI ya está registrado.", path: ["dni"] });
   }
 });
 
@@ -67,17 +67,6 @@ export function MemberFormDialog({
   const [showResults, setShowResults] = useState(false);
   const [isJoinDateOpen, setIsJoinDateOpen] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) {
-      const timer = setTimeout(() => {
-        if (document.body.style.pointerEvents === 'none') {
-          document.body.style.pointerEvents = 'auto';
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen]);
-
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
   const form = useForm<MemberFormValues>({
@@ -87,6 +76,7 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (isOpen) {
+      console.log("[MemberForm] Opening dialog.");
       if (member) {
         form.reset({
           hierarchyId: member.hierarchyId || null,
@@ -102,21 +92,39 @@ export function MemberFormDialog({
           isStaff: member.isStaff || false,
         });
       } else {
-        form.reset({ status: "Activo", joinDate: new Date(), isStaff: false, subscriptionPlanId: availablePlans[0]?.id || null });
+        form.reset({ 
+          status: "Activo", 
+          joinDate: new Date(), 
+          isStaff: false, 
+          subscriptionPlanId: availablePlans[0]?.id || null,
+          name: "",
+          dni: "",
+          email: "",
+          phone: "",
+          birthDate: "",
+          primaryMemberId: null
+        });
       }
       setSearchQuery("");
       setShowResults(false);
+    } else {
+      // Force cleanup pointer events on close
+      setTimeout(() => {
+        document.body.style.pointerEvents = 'auto';
+      }, 300);
     }
   }, [member, isOpen, form, availablePlans]);
 
   const filteredTitulares = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return [];
-    return allMembers.filter(m => (m.name.toLowerCase().includes(q) || m.dni?.includes(q)) && m.id !== member?.id);
+    return allMembers.filter(m => (m.name.toLowerCase().includes(q) || m.dni?.includes(q)) && m.id !== member?.id).slice(0, 10);
   }, [allMembers, searchQuery, member]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
+    console.log("[MemberForm] Form valid, submitting:", data);
     onOpenChange(false);
+    
     let birthDateDb: string | null = null;
     if (data.birthDate) {
         try {
@@ -124,6 +132,7 @@ export function MemberFormDialog({
             if (isValid(parsed)) birthDateDb = format(parsed, 'yyyy-MM-dd');
         } catch (e) {}
     }
+    
     const finalData = { 
       ...data, 
       birthDate: birthDateDb, 
@@ -144,10 +153,10 @@ export function MemberFormDialog({
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <User className="h-6 w-6 text-primary" />
-            {member ? "Editar Miembro" : "Nuevo Miembro"}
+            {member ? "Editar Miembro" : "Registrar Nuevo Miembro"}
           </DialogTitle>
           <DialogDescription>
-            Completa los datos del miembro. Usa el selector de calendario para las fechas.
+            Completa los datos del perfil. El DNI será su acceso en el kiosko.
           </DialogDescription>
         </DialogHeader>
         
@@ -189,14 +198,12 @@ export function MemberFormDialog({
                       <FormLabel className="mb-2">Fecha de Ingreso</FormLabel>
                       <Popover open={isJoinDateOpen} onOpenChange={setIsJoinDateOpen} modal={false}>
                         <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button variant="outline" className="w-full h-11 text-left font-normal justify-between">
-                              {field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}
-                              <CalendarIcon className="h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
+                          <Button variant="outline" className="w-full h-11 text-left font-normal justify-between">
+                            {field.value ? format(field.value, "dd/MM/yyyy") : "Seleccionar fecha"}
+                            <CalendarIcon className="h-4 w-4 opacity-50" />
+                          </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" className="w-auto p-0 z-[1002] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
                           <Calendar 
                             mode="single" 
                             selected={field.value} 
@@ -222,11 +229,12 @@ export function MemberFormDialog({
                       <FormLabel>Plan de Membresía</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[1000]">
+                        <SelectContent className="z-[1002]">
                           <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Adherente (Familiar)</SelectItem>
                           {availablePlans.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
                         </SelectContent>
                       </Select>
+                      <FormMessage />
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="hierarchyId" render={({ field }) => (
@@ -234,48 +242,55 @@ export function MemberFormDialog({
                       <FormLabel>Jerarquía</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || 'none'} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[1000]">
+                        <SelectContent className="z-[1002]">
                           <SelectItem value="none">Ninguna</SelectItem>
                           {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
                         </SelectContent>
                       </Select>
+                      <FormMessage />
                     </FormItem>
                   )} />
                 </div>
 
                 {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
-                  <div className="p-4 border-2 border-dashed rounded-lg bg-accent/5 space-y-2">
-                    <FormLabel>Vincular a Miembro Titular</FormLabel>
+                  <div className="p-4 border-2 border-dashed rounded-lg bg-accent/5 space-y-4">
+                    <FormLabel className="text-primary font-bold">Vincular a Miembro Titular</FormLabel>
                     {selectedTitular ? (
-                      <div className="flex items-center justify-between p-3 border rounded-md bg-background shadow-sm">
-                        <span className="text-sm font-bold">{selectedTitular.name} ({selectedTitular.dni})</span>
-                        <Button variant="ghost" size="sm" onClick={() => form.setValue('primaryMemberId', null)} className="text-destructive"><X className="h-4 w-4" /></Button>
+                      <div className="flex items-center justify-between p-3 border-2 border-primary rounded-md bg-background shadow-sm">
+                        <div>
+                          <p className="font-bold">{selectedTitular.name}</p>
+                          <p className="text-xs text-muted-foreground">DNI: {selectedTitular.dni}</p>
+                        </div>
+                        <Button variant="ghost" size="icon" onClick={() => form.setValue('primaryMemberId', null)} className="text-destructive"><X className="h-5 w-5" /></Button>
                       </div>
                     ) : (
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Buscar titular por nombre o DNI..." className="pl-10 h-11" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} />
+                        <Input placeholder="Escribe nombre o DNI del titular..." className="pl-10 h-11" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} />
                         {showResults && searchQuery.length > 0 && (
-                          <div className="absolute z-[120] w-full mt-1 border rounded bg-background shadow-2xl max-h-48 overflow-y-auto">
+                          <div className="absolute z-[1003] w-full mt-1 border rounded bg-background shadow-2xl max-h-48 overflow-y-auto">
                             {filteredTitulares.map(p => (
-                              <button key={p.id} type="button" className="w-full text-left px-4 py-3 hover:bg-accent text-sm border-b last:border-0" onPointerDown={(e) => { e.preventDefault(); form.setValue('primaryMemberId', p.id); setShowResults(false); }}>{p.name} - {p.dni}</button>
+                              <button key={p.id} type="button" className="w-full text-left px-4 py-3 hover:bg-primary/10 text-sm border-b last:border-0" onPointerDown={(e) => { e.preventDefault(); form.setValue('primaryMemberId', p.id); setShowResults(false); }}>
+                                <span className="font-semibold">{p.name}</span> - {p.dni}
+                              </button>
                             ))}
                           </div>
                         )}
                       </div>
                     )}
+                    <FormMessage />
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1000]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select></FormItem>
+                    <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1002]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
                   )} />
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-accent/5">
                       <div className="space-y-0.5">
                         <FormLabel className="flex items-center text-base"><Briefcase className="mr-2 h-4 w-4 text-primary" /> Personal (Staff)</FormLabel>
-                        <FormDescription>Habilita el registro de asistencia laboral.</FormDescription>
+                        <FormDescription>Habilita el marcado de entrada/salida.</FormDescription>
                       </div>
                       <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} className="scale-110" /></FormControl>
                     </FormItem>
@@ -288,11 +303,9 @@ export function MemberFormDialog({
             
             <Separator className="shrink-0" />
             
-            <DialogFooter className="p-6 shrink-0 bg-background">
-              <div className="flex justify-end gap-3 w-full">
-                <DialogClose asChild><Button variant="ghost" className="px-6 h-11">Cancelar</Button></DialogClose>
-                <Button type="submit" className="px-10 h-11 font-bold">Guardar Miembro</Button>
-              </div>
+            <DialogFooter className="p-6 shrink-0 bg-background flex flex-col sm:flex-row gap-3">
+              <DialogClose asChild><Button variant="ghost" className="px-6 h-11">Cancelar</Button></DialogClose>
+              <Button type="submit" className="px-10 h-11 font-bold text-lg">Guardar Miembro</Button>
             </DialogFooter>
           </form>
         </Form>
