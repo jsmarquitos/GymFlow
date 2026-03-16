@@ -76,7 +76,6 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (isOpen) {
-      console.log("[MemberForm] Opening dialog.");
       if (member) {
         form.reset({
           hierarchyId: member.hierarchyId || null,
@@ -108,7 +107,6 @@ export function MemberFormDialog({
       setSearchQuery("");
       setShowResults(false);
     } else {
-      // Force cleanup pointer events on close
       setTimeout(() => {
         document.body.style.pointerEvents = 'auto';
       }, 300);
@@ -122,7 +120,6 @@ export function MemberFormDialog({
   }, [allMembers, searchQuery, member]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    console.log("[MemberForm] Form valid, submitting:", data);
     onOpenChange(false);
     
     let birthDateDb: string | null = null;

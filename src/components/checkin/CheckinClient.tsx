@@ -161,7 +161,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       const member = { id: memberDoc.id, ...memberDoc.data() } as AdminMember;
       const firstName = member.name.trim().split(" ")[0];
 
-      // PRIORIDAD: Staff - Respuesta instantánea
       if (member.isStaff) {
         const info: MemberDisplayInfo = {
           name: member.name,
@@ -175,7 +174,6 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         setIsStaffMode(true);
         onCheckinStatusChange('info');
         setIsSubmitting(false);
-        // Log en segundo plano
         logCheckinEvent({ memberId: member.id, memberName: member.name, dniSearched: data.dni, statusShown: 'info', messageShown: info.message });
         return;
       }
@@ -197,16 +195,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         return;
       }
 
-      // Consultas paralelas para miembros normales
-      const [planDoc, paySnap] = await Promise.all([
-        member.subscriptionPlanId ? getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : Promise.resolve(null),
-        getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), limit(10)))
-      ]);
+      const isVip = member.subscriptionPlanId === VIP_PLAN_ID;
+      const isBonificado = member.subscriptionPlanId === BONIFICADO_PLAN_ID;
 
-      const plan = planDoc?.exists() ? planDoc.data() as SubscriptionPlan : null;
-      const planName = plan?.name || 'Sin Plan';
-
-      if (member.subscriptionPlanId === BONIFICADO_PLAN_ID) {
+      if (isBonificado) {
         const todayDay = getDay(new Date());
         if (![1, 3, 5].includes(todayDay)) {
           const msg = "Plan Bonificado: Acceso permitido solo Lunes, Miércoles y Viernes.";
@@ -219,6 +211,10 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         }
       }
 
+      const paySnap = await getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), limit(10)));
+      const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : null;
+      const planName = planDoc?.exists() ? (planDoc.data() as SubscriptionPlan).name : 'Sin Plan';
+
       const payments = paySnap.docs
         .map(d => d.data() as PaymentRecord)
         .filter(p => p.status === 'Pagado')
@@ -228,7 +224,8 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       const paidUntilDate = latestPayment ? new Date(`${latestPayment.coveredPeriodEnd}T00:00:00`) : null;
       const today = new Date(); today.setHours(0,0,0,0);
 
-      if (member.status === 'Activo' && ((paidUntilDate && paidUntilDate >= today) || member.subscriptionPlanId === VIP_PLAN_ID)) {
+      // Los planes VIP y Bonificado NO requieren validación de fecha de pago
+      if (member.status === 'Activo' && ((paidUntilDate && paidUntilDate >= today) || isVip || isBonificado)) {
         const msg = isBirthday ? `¡Feliz cumpleaños, ${firstName}! Disfrutá tu día.` : `¡Bienvenido/a, ${firstName}!`;
         const result: MemberDisplayInfo = { 
           name: member.name, 
@@ -237,7 +234,8 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
           message: msg, 
           messageType: "success", 
           isBirthday, 
-          isVip: member.subscriptionPlanId === VIP_PLAN_ID,
+          isVip,
+          isBonificado,
           paidUntil: latestPayment ? formatDate(latestPayment.coveredPeriodEnd) : undefined
         };
         setMemberDisplayInfo(result);
@@ -263,11 +261,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
 
   const handleStaffClocking = (type: 'entrada' | 'salida') => {
     if (!memberDisplayInfo?.memberId || !db) return;
-    
-    // UI Instantánea
     toast({ title: "Procesando...", description: "Registrando tu asistencia laboral." });
-    
-    // Registro en segundo plano
     addDoc(collection(db, 'staffAttendance'), {
       staffId: memberDisplayInfo.memberId,
       staffName: memberDisplayInfo.name,
@@ -280,8 +274,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
       console.error("Error logging staff attendance:", e);
       toast({ variant: "destructive", title: "Error", description: "No se pudo registrar la asistencia en el servidor." });
     });
-
-    handleClear(); // Limpiar UI inmediatamente
+    handleClear(); 
   };
 
   const handleStaffMemberAccess = () => {
