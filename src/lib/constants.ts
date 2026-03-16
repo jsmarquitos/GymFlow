@@ -1,3 +1,4 @@
+
 import type { SubscriptionPlan, AdminMember, ClassSchedule, PaymentRecord, PaymentMethod, PaymentStatus, GymSettings, Instructor, HierarchyLevel, AccountingEntry, IncomeCategory, ExpenseCategory } from "@/types";
 import { format, subMonths, addMonths } from "date-fns";
 import { es } from "date-fns/locale";
@@ -25,7 +26,7 @@ export const MOCK_HIERARCHY_LEVELS: HierarchyLevel[] = [
   { id: 'h_civil', name: 'Civil', description: 'Ajeno a la Armada', order: 19 },
   { id: 'h_familiar', name: 'Familiar', description: 'Usar cuando el miembro es familiar de un titular', order: 20 },
   { id: 'h_competitor', name: 'Competidor', description: 'Atleta preparándose para competiciones.', order: 21 },
-  { id: 'h_advanced', name: 'Avanzado', description: 'Experiencia consolidada, técnica depurada y objetivos específicos.', order: 22 },
+  { id: 'h_advanced', name: 'Avanzado', description: 'Experience consolidada, técnica depurada y objetivos específicos.', order: 22 },
   { id: 'h_intermediate', name: 'Intermedio', description: 'Conocimiento de ejercicios y rutinas, buscando progresar.', order: 23 },
   { id: 'h_beginner', name: 'Principiante', description: 'Iniciando en el gimnasio, aprendiendo lo básico.', order: 24 },
   { id: 'h_general', name: 'General', description: 'Nivel general para miembros.', order: 25 },
@@ -101,6 +102,19 @@ const oneMonthFromNow = addMonths(today, 1);
 
 
 export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
+  {
+    id: "member_angel_001",
+    name: "Angel David Cardozo",
+    email: "angel.cardozo@example.com",
+    joinDate: "2024-03-01",
+    birthDate: "1992-05-10",
+    status: "Activo",
+    subscriptionPlanId: "plan_basic_mensual",
+    dni: "35123456",
+    phone: "11-1234-5678",
+    hierarchyId: "h_intermediate",
+    primaryMemberId: null,
+  },
   {
     id: "member_001", 
     name: "Carlos Santana (Titular)",
@@ -189,19 +203,6 @@ export const MOCK_ADMIN_MEMBERS: AdminMember[] = [
     subscriptionPlanId: "plan_basic_mensual",
     dni: "20202020",
     phone: "345-678-9012",
-    hierarchyId: "h_beginner",
-    primaryMemberId: null,
-  },
-  {
-    id: "member_007",
-    name: "Clara SinPago (Sin Pagos Registrados)",
-    email: "clara.s@example.com",
-    joinDate: "2024-03-15",
-    birthDate: "2003-01-05",
-    status: "Activo",
-    subscriptionPlanId: "plan_basic_mensual",
-    dni: "30303030",
-    phone: "456-789-0123",
     hierarchyId: "h_beginner",
     primaryMemberId: null,
   },

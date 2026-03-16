@@ -67,14 +67,25 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
     },
   });
 
-  const paymentDate = form.watch("paymentDate");
-  const watchedMemberId = form.watch("memberId");
+  useEffect(() => {
+    if (!isOpen) {
+      console.log("[PaymentFormDialog] Closing, cleaning pointer events...");
+      const timer = setTimeout(() => {
+        document.body.style.pointerEvents = 'auto';
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      console.log("[PaymentFormDialog] Opened for payment:", paymentItem?.id || "New");
+    }
+  }, [isOpen, paymentItem]);
 
+  const watchedMemberId = form.watch("memberId");
   const selectedMember = useMemo(() => {
     if (!watchedMemberId) return null;
     return members.find(m => m.id === watchedMemberId);
   }, [members, watchedMemberId]);
 
+  const paymentDate = form.watch("paymentDate");
   useEffect(() => {
     if (paymentDate && !paymentItem && isOpen) {
       form.setValue("coveredPeriodStart", paymentDate);
@@ -118,10 +129,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       }
       setSearchQuery("");
       setShowResults(false);
-    } else {
-      setTimeout(() => {
-        document.body.style.pointerEvents = 'auto';
-      }, 300);
     }
   }, [isOpen, paymentItem, initialMemberInfo, form]);
 
@@ -135,6 +142,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   }, [members, searchQuery]);
 
   const handleSubmitCallback: SubmitHandler<PaymentFormValues> = (data) => {
+    console.log("[PaymentFormDialog] Submitting payment data...");
     onOpenChange(false);
     const submissionData = {
       ...data,
@@ -143,7 +151,11 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
-    setTimeout(() => onSubmit(submissionData), 150);
+    
+    setTimeout(() => {
+      document.body.style.pointerEvents = 'auto';
+      onSubmit(submissionData);
+    }, 150);
   };
 
   return (

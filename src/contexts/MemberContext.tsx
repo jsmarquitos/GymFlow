@@ -35,7 +35,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
     const initializeAndListen = async () => {
       if (!db) {
-        console.error("Firestore no está inicializado (MemberContext).");
+        console.error("[MemberContext] Firestore no inicializado.");
         setMembers([]);
         setIsLoading(false);
         return;
@@ -45,12 +45,11 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const membersCollectionRef = collection(db, MEMBERS_COLLECTION);
       
       try {
-        // Optimized empty check: only fetch 1 doc
         const initialCheckQuery = query(membersCollectionRef, limit(1));
         const initialSnapshot = await getDocs(initialCheckQuery);
         
         if (initialSnapshot.empty && MOCK_ADMIN_MEMBERS.length > 0) {
-          console.log('[MemberContext] Firestore collection empty, seeding mock members...');
+          console.log('[MemberContext] Firestore collection empty, seeding mock members (including Angel David Cardozo)...');
           const batch = writeBatch(db);
           MOCK_ADMIN_MEMBERS.forEach(member => {
             const memberId = member.id || uuidv4();
@@ -60,10 +59,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           await batch.commit();
         }
       } catch (e) {
-        console.error("Error during initial member check/seed:", e);
+        console.error("[MemberContext] Error during initial seeding:", e);
       }
 
-      // Use a limit for UI performance, sorted by name
       const q = query(membersCollectionRef, orderBy('name', 'asc'), limit(2000));
       unsubscribe = onSnapshot(q, (querySnapshot) => {
         const fetchedMembers = querySnapshot.docs.map(doc => ({
@@ -73,29 +71,25 @@ export function MemberProvider({ children }: { children: ReactNode }) {
           phone: doc.data().phone || null,
           birthDate: doc.data().birthDate || null,
         } as AdminMember));
+        console.log(`[MemberContext] Loaded ${fetchedMembers.length} members.`);
         setMembers(fetchedMembers);
         setIsLoading(false); 
       }, (error) => {
-        console.error("Error al obtener miembros de Firestore (MemberContext):", error);
+        console.error("[MemberContext] Error fetching members:", error);
         setMembers([]);
         setIsLoading(false);
       });
     };
 
     if (!authIsLoading) {
-      if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) {
-        initializeAndListen();
-      } else {
-        setMembers([]);
-        setIsLoading(false);
-      }
+      initializeAndListen();
     }
 
     return () => unsubscribe();
   }, [user, authIsLoading]);
 
   const addMember = useCallback(async (newMemberData: Omit<AdminMember, 'id'>): Promise<AdminMember | undefined> => {
-    if (!db) { console.error("Firestore no inicializado (MemberContext)."); return undefined; }
+    if (!db) return undefined;
     try {
       const memberToAdd = { 
         name: newMemberData.name,
@@ -113,13 +107,13 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const docRef = await addDoc(collection(db, MEMBERS_COLLECTION), memberToAdd);
       return { ...memberToAdd, id: docRef.id } as AdminMember; 
     } catch (error) {
-      console.error("Error al añadir miembro a Firestore (MemberContext):", error);
+      console.error("[MemberContext] Error adding member:", error);
       return undefined;
     }
   }, []);
 
   const updateMember = useCallback(async (updatedMemberData: AdminMember) => {
-    if (!db) { console.error("Firestore no inicializado (MemberContext)."); return; }
+    if (!db) return;
     try {
       const memberToUpdate = { 
         name: updatedMemberData.name,
@@ -137,15 +131,12 @@ export function MemberProvider({ children }: { children: ReactNode }) {
       const memberDocRef = doc(db, MEMBERS_COLLECTION, updatedMemberData.id);
       await updateDoc(memberDocRef, memberToUpdate);
     } catch (error) {
-      console.error("Error al actualizar miembro en Firestore (MemberContext):", error);
+      console.error("[MemberContext] Error updating member:", error);
     }
   }, []);
 
   const deleteMember = useCallback(async (memberId: string) => {
-    if (!db) {
-      console.error("Firestore no inicializado (MemberContext).");
-      return;
-    }
+    if (!db) return;
     try {
       const batch = writeBatch(db);
       const memberDocRef = doc(db, MEMBERS_COLLECTION, memberId);
@@ -161,7 +152,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
 
       await batch.commit();
     } catch (error) {
-      console.error("Error al eliminar miembro y/o usuario de Firestore (MemberContext):", error);
+      console.error("[MemberContext] Error deleting member/user:", error);
     }
   }, []);
 

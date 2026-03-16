@@ -67,6 +67,18 @@ export function MemberFormDialog({
   const [showResults, setShowResults] = useState(false);
   const [isJoinDateOpen, setIsJoinDateOpen] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) {
+      console.log("[MemberFormDialog] Closing, cleaning pointer events...");
+      const timer = setTimeout(() => {
+        document.body.style.pointerEvents = 'auto';
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      console.log("[MemberFormDialog] Opened for member:", member?.name || "New");
+    }
+  }, [isOpen, member]);
+
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
   const form = useForm<MemberFormValues>({
@@ -106,10 +118,6 @@ export function MemberFormDialog({
       }
       setSearchQuery("");
       setShowResults(false);
-    } else {
-      setTimeout(() => {
-        document.body.style.pointerEvents = 'auto';
-      }, 300);
     }
   }, [member, isOpen, form, availablePlans]);
 
@@ -120,6 +128,7 @@ export function MemberFormDialog({
   }, [allMembers, searchQuery, member]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
+    console.log("[MemberFormDialog] Submitting member data...");
     onOpenChange(false);
     
     let birthDateDb: string | null = null;
@@ -139,7 +148,10 @@ export function MemberFormDialog({
     };
     if (member) finalData.id = member.id;
     
-    setTimeout(() => onSubmit(finalData), 150);
+    setTimeout(() => {
+      document.body.style.pointerEvents = 'auto';
+      onSubmit(finalData);
+    }, 150);
   };
 
   const selectedTitular = allMembers.find(p => p.id === form.watch("primaryMemberId"));
