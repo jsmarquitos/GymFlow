@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -42,6 +43,8 @@ interface AccountingFormDialogProps {
 }
 
 export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: AccountingFormDialogProps) {
+  const [isDateOpen, setIsDateOpen] = useState(false);
+
   const form = useForm<AccountingFormValues>({
     resolver: zodResolver(accountingFormSchema),
     defaultValues: { date: new Date(), type: "Ingreso", category: INCOME_CATEGORIES[0], amount: 0 },
@@ -97,9 +100,19 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   <FormField control={form.control} name="date" render={({ field }) => (
                     <FormItem className="flex flex-col"> 
                       <FormLabel>Fecha</FormLabel>
-                      <Popover modal={false}>
+                      <Popover open={isDateOpen} onOpenChange={setIsDateOpen} modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="w-full text-left">{field.value ? format(field.value, "PPP", { locale: es }) : "Elegir"}<CalendarIcon className="ml-auto h-4 w-4 opacity-50" /></Button></PopoverTrigger>
-                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
+                        <PopoverContent onOpenAutoFocus={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+                          <Calendar 
+                            mode="single" 
+                            selected={field.value} 
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsDateOpen(false);
+                            }} 
+                            initialFocus 
+                          />
+                        </PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />

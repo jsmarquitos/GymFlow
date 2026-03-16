@@ -65,13 +65,12 @@ export function MemberFormDialog({
   const { members: allMembers } = useMembers();
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
+  const [isJoinDateOpen, setIsJoinDateOpen] = useState(false);
 
-  // Limpieza forzada del bloqueo de puntero al cerrar el diálogo
   useEffect(() => {
     if (!isOpen) {
       const timer = setTimeout(() => {
         if (document.body.style.pointerEvents === 'none') {
-          console.log("[MemberFormDialog] Restaurando puntero del ratón.");
           document.body.style.pointerEvents = 'auto';
         }
       }, 300);
@@ -188,7 +187,7 @@ export function MemberFormDialog({
                   <FormField control={form.control} name="joinDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel className="mb-2">Fecha de Ingreso</FormLabel>
-                      <Popover modal={false}>
+                      <Popover open={isJoinDateOpen} onOpenChange={setIsJoinDateOpen} modal={false}>
                         <PopoverTrigger asChild>
                           <FormControl>
                             <Button variant="outline" className="w-full h-11 text-left font-normal justify-between">
@@ -198,7 +197,16 @@ export function MemberFormDialog({
                           </FormControl>
                         </PopoverTrigger>
                         <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
+                          <Calendar 
+                            mode="single" 
+                            selected={field.value} 
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsJoinDateOpen(false);
+                            }} 
+                            disabled={(date) => date > new Date()} 
+                            initialFocus 
+                          />
                         </PopoverContent>
                       </Popover>
                       <FormMessage />

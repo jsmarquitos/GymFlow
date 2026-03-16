@@ -46,13 +46,17 @@ interface PaymentFormDialogProps {
 export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, onSubmit, initialMemberInfo }: PaymentFormDialogProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
+  
+  // Estados para controlar el cierre de los calendarios
+  const [isPaymentDateOpen, setIsPaymentDateOpen] = useState(false);
+  const [isStartDateOpen, setIsStartDateOpen] = useState(false);
+  const [isEndDateOpen, setIsEndDateOpen] = useState(false);
 
-  // Limpieza forzada del bloqueo de puntero al cerrar el diálogo
   useEffect(() => {
     if (!isOpen) {
       const timer = setTimeout(() => {
         if (document.body.style.pointerEvents === 'none') {
-          console.log("[PaymentFormDialog] Restaurando puntero del ratón.");
+          console.log("[PaymentFormDialog] Restaurando puntero del ratón por seguridad.");
           document.body.style.pointerEvents = 'auto';
         }
       }, 300);
@@ -115,7 +119,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
-    // Retraso controlado para permitir que Radix limpie el estado del Dialog
     setTimeout(() => onSubmit(submissionData), 150);
   };
 
@@ -176,7 +179,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   <FormField control={form.control} name="paymentDate" render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel className="mb-2">Fecha de Pago</FormLabel>
-                      <Popover modal={false}>
+                      <Popover open={isPaymentDateOpen} onOpenChange={setIsPaymentDateOpen} modal={false}>
                         <PopoverTrigger asChild>
                           <Button variant="outline" className="w-full h-11 text-left justify-between">
                             {field.value ? format(field.value, "PPP", { locale: es }) : "Elegir fecha"}
@@ -184,7 +187,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                          <Calendar 
+                            mode="single" 
+                            selected={field.value} 
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsPaymentDateOpen(false);
+                            }} 
+                            initialFocus 
+                          />
                         </PopoverContent>
                       </Popover>
                     </FormItem>
@@ -216,7 +227,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   <FormField control={form.control} name="coveredPeriodStart" render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel className="mb-2">Periodo Desde</FormLabel>
-                      <Popover modal={false}>
+                      <Popover open={isStartDateOpen} onOpenChange={setIsStartDateOpen} modal={false}>
                         <PopoverTrigger asChild>
                           <Button variant="outline" className="h-11 text-left justify-between">
                             {field.value ? format(field.value, "dd/MM/yyyy") : "Elegir inicio"}
@@ -224,7 +235,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                          <Calendar 
+                            mode="single" 
+                            selected={field.value} 
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsStartDateOpen(false);
+                            }} 
+                            initialFocus 
+                          />
                         </PopoverContent>
                       </Popover>
                     </FormItem>
@@ -232,7 +251,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   <FormField control={form.control} name="coveredPeriodEnd" render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel className="mb-2">Periodo Hasta</FormLabel>
-                      <Popover modal={false}>
+                      <Popover open={isEndDateOpen} onOpenChange={setIsEndDateOpen} modal={false}>
                         <PopoverTrigger asChild>
                           <Button variant="outline" className="h-11 text-left justify-between">
                             {field.value ? format(field.value, "dd/MM/yyyy") : "Elegir fin"}
@@ -240,7 +259,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
-                          <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
+                          <Calendar 
+                            mode="single" 
+                            selected={field.value} 
+                            onSelect={(date) => {
+                              field.onChange(date);
+                              setIsEndDateOpen(false);
+                            }} 
+                            initialFocus 
+                          />
                         </PopoverContent>
                       </Popover>
                       <FormMessage />

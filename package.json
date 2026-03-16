@@ -77,6 +77,10 @@
       "react": "$react",
       "react-dom": "$react-dom"
     },
+    "next-themes": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    },
     "rimraf": "^5.0.0",
     "glob": "^10.0.0",
     "npmlog": "^7.0.1",
