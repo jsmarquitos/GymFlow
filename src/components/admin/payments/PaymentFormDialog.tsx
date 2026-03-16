@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -46,12 +47,12 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
 
-  // Solución definitiva al bloqueo de puntero tras cerrar el diálogo
+  // Limpieza forzada del bloqueo de puntero al cerrar el diálogo
   useEffect(() => {
     if (!isOpen) {
       const timer = setTimeout(() => {
         if (document.body.style.pointerEvents === 'none') {
-          console.log("[PaymentFormDialog] Limpieza forzada de puntero.");
+          console.log("[PaymentFormDialog] Restaurando puntero del ratón.");
           document.body.style.pointerEvents = 'auto';
         }
       }, 300);
@@ -114,6 +115,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
+    // Retraso controlado para permitir que Radix limpie el estado del Dialog
     setTimeout(() => onSubmit(submissionData), 150);
   };
 
@@ -128,7 +130,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
             {paymentItem ? "Editar Pago" : "Registrar Pago"}
           </DialogTitle>
           <DialogDescription>
-            Registra los ingresos por cuotas. Los selectores de fecha funcionan haciendo clic en el icono de calendario.
+            Registra los ingresos por cuotas. Haz clic en el icono de calendario para elegir fechas.
           </DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
@@ -181,7 +183,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             <CalendarIcon className="h-4 w-4 opacity-50" />
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" className="w-auto p-0 z-[110]" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>
@@ -195,7 +197,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel>Método de Pago</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[110]">{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                        <SelectContent className="z-[1000]">{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
                       </Select>
                     </FormItem>
                   )} />
@@ -204,7 +206,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel>Estado</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[110]">{PAYMENT_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                        <SelectContent className="z-[1000]">{PAYMENT_STATUSES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                       </Select>
                     </FormItem>
                   )} />
@@ -221,7 +223,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             <CalendarIcon className="h-4 w-4 opacity-50" />
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" className="w-auto p-0 z-[110]" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>
@@ -237,7 +239,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                             <CalendarIcon className="h-4 w-4 opacity-50" />
                           </Button>
                         </PopoverTrigger>
-                        <PopoverContent align="start" className="w-auto p-0 z-[110]" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                         </PopoverContent>
                       </Popover>

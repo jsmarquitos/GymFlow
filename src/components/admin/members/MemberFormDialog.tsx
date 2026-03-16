@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -65,12 +66,12 @@ export function MemberFormDialog({
   const [searchQuery, setSearchQuery] = useState("");
   const [showResults, setShowResults] = useState(false);
 
-  // Solución definitiva al bloqueo de puntero tras cerrar el diálogo
+  // Limpieza forzada del bloqueo de puntero al cerrar el diálogo
   useEffect(() => {
     if (!isOpen) {
       const timer = setTimeout(() => {
         if (document.body.style.pointerEvents === 'none') {
-          console.log("[MemberFormDialog] Limpieza forzada de puntero.");
+          console.log("[MemberFormDialog] Restaurando puntero del ratón.");
           document.body.style.pointerEvents = 'auto';
         }
       }, 300);
@@ -147,7 +148,7 @@ export function MemberFormDialog({
             {member ? "Editar Miembro" : "Nuevo Miembro"}
           </DialogTitle>
           <DialogDescription>
-            Completa los datos del miembro. Para fechas, usa el selector de calendario.
+            Completa los datos del miembro. Usa el selector de calendario para las fechas.
           </DialogDescription>
         </DialogHeader>
         
@@ -196,7 +197,7 @@ export function MemberFormDialog({
                             </Button>
                           </FormControl>
                         </PopoverTrigger>
-                        <PopoverContent align="start" className="w-auto p-0 z-[110]" onOpenAutoFocus={(e) => e.preventDefault()}>
+                        <PopoverContent align="start" className="w-auto p-0 z-[1000] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}>
                           <Calendar mode="single" selected={field.value} onSelect={field.onChange} disabled={(date) => date > new Date()} initialFocus />
                         </PopoverContent>
                       </Popover>
@@ -213,7 +214,7 @@ export function MemberFormDialog({
                       <FormLabel>Plan de Membresía</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || SPECIAL_PLAN_ID_IS_ADHERENTE} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[110]">
+                        <SelectContent className="z-[1000]">
                           <SelectItem value={SPECIAL_PLAN_ID_IS_ADHERENTE}>Adherente (Familiar)</SelectItem>
                           {availablePlans.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
                         </SelectContent>
@@ -225,7 +226,7 @@ export function MemberFormDialog({
                       <FormLabel>Jerarquía</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value || 'none'} modal={false}>
                         <FormControl><SelectTrigger className="h-11"><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[110]">
+                        <SelectContent className="z-[1000]">
                           <SelectItem value="none">Ninguna</SelectItem>
                           {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
                         </SelectContent>
@@ -260,7 +261,7 @@ export function MemberFormDialog({
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="status" render={({ field }) => (
-                    <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[110]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select></FormItem>
+                    <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1000]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select></FormItem>
                   )} />
                   <FormField control={form.control} name="isStaff" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-accent/5">
