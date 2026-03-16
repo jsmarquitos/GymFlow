@@ -12,9 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { iconOptions } from "@/lib/icons";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Activity, User, Clock, Users, ImageIcon } from "lucide-react";
+import { Activity } from "lucide-react";
 
 const classFormSchema = z.object({
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres.").max(100),
@@ -83,17 +83,14 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
   }, [classItem, isOpen, form, initialIconName, initialTotalSlots]);
 
   const handleSubmit: SubmitHandler<ClassFormValues> = (data) => {
-    if (classItem) {
-      onSubmit({ ...classItem, ...data });
-    } else {
-      onSubmit(data);
-    }
     onOpenChange(false);
+    const submissionData = classItem ? { ...classItem, ...data } : data;
+    setTimeout(() => onSubmit(submissionData), 150);
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden">
+      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <Activity className="h-6 w-6 text-primary" />
@@ -108,7 +105,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <ScrollArea className="flex-1 w-full">
+            <ScrollArea className="flex-1 w-full" type="always">
               <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField
@@ -178,7 +175,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Icono</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value || initialIconName}>
+                        <Select onValueChange={field.onChange} defaultValue={field.value || initialIconName} modal={false}>
                           <FormControl>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                           </FormControl>
@@ -216,6 +213,7 @@ export function ClassFormDialog({ isOpen, onOpenChange, classItem, onSubmit }: C
                   )}
                 />
               </div>
+              <ScrollBar orientation="vertical" />
             </ScrollArea>
             
             <Separator className="shrink-0" />

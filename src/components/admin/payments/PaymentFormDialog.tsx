@@ -101,7 +101,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
-    // Delay submission to allow Dialog closing transition and body lock release
     setTimeout(() => onSubmit(submissionData), 150);
   };
 
@@ -109,7 +108,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <CreditCard className="h-6 w-6 text-primary" /> 
@@ -123,7 +122,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <ScrollArea className="flex-1 w-full">
+            <ScrollArea className="flex-1 w-full" type="always">
               <div className="p-6 space-y-8">
                 <div className="space-y-4">
                   <FormField control={form.control} name="memberId" render={({ field }) => (
@@ -240,7 +239,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   </FormItem>
                 )} />
               </div>
-              <ScrollBar orientation="horizontal" />
+              <ScrollBar orientation="vertical" />
             </ScrollArea>
             
             <Separator className="shrink-0" />

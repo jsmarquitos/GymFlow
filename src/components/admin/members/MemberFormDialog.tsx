@@ -119,7 +119,6 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
     if (member) finalData.id = member.id;
-    // Delay submission to allow Dialog closing animation and body lock release
     setTimeout(() => onSubmit(finalData), 150);
   };
 
@@ -127,7 +126,7 @@ export function MemberFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[95vh] flex flex-col p-0 overflow-hidden shadow-2xl" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2">
             <User className="h-6 w-6 text-primary" />
@@ -142,7 +141,7 @@ export function MemberFormDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <ScrollArea className="flex-1 w-full">
+            <ScrollArea className="flex-1 w-full" type="always">
               <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="name" render={({ field }) => (
@@ -256,7 +255,7 @@ export function MemberFormDialog({
                   )} />
                 </div>
               </div>
-              <ScrollBar orientation="horizontal" />
+              <ScrollBar orientation="vertical" />
             </ScrollArea>
             
             <Separator className="shrink-0" />

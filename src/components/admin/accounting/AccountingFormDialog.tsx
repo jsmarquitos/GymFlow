@@ -17,7 +17,7 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 
 const accountingFormSchema = z.object({
@@ -81,7 +81,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><Landmark className="h-6 w-6 text-primary" /> {entry ? "Editar Movimiento" : "Nuevo Movimiento"}</DialogTitle>
           <DialogDescription>
@@ -91,7 +91,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
         <Separator className="shrink-0" />
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            <ScrollArea className="flex-1 w-full">
+            <ScrollArea className="flex-1 w-full" type="always">
               <div className="p-6 space-y-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField control={form.control} name="date" render={({ field }) => (
@@ -125,6 +125,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   </FormItem>
                 )} />
               </div>
+              <ScrollBar orientation="vertical" />
             </ScrollArea>
             <Separator className="shrink-0" />
             <DialogFooter className="p-6 shrink-0">
