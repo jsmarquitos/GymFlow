@@ -26,6 +26,16 @@ export const AccountingContext = createContext<AccountingContextType | undefined
 
 const ACCOUNTING_COLLECTION = 'accountingEntries';
 
+const cleanData = (obj: any) => {
+  const newObj = { ...obj };
+  Object.keys(newObj).forEach(key => {
+    if (newObj[key] === undefined) {
+      newObj[key] = null;
+    }
+  });
+  return newObj;
+};
+
 export function AccountingProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<AccountingEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,7 +65,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
           MOCK_ACCOUNTING_ENTRIES.forEach(entry => {
             const entryId = entry.id || uuidv4();
             const docRef = doc(db, ACCOUNTING_COLLECTION, entryId);
-            batch.set(docRef, { ...entry, id: entryId });
+            batch.set(docRef, cleanData({ ...entry, id: entryId }));
           });
           await batch.commit();
         }
@@ -100,19 +110,19 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       return; 
     }
     try {
-      const entryToSave = {
+      const entryToSave = cleanData({
         date: newEntryData.date,
         type: newEntryData.type,
         category: newEntryData.category,
         description: newEntryData.description,
         amount: newEntryData.amount,
-        memberId: newEntryData.memberId ?? null,
-        memberName: newEntryData.memberName ?? null,
-        relatedPaymentId: newEntryData.relatedPaymentId ?? null,
-        supplier: newEntryData.supplier ?? null,
-        invoiceNumber: newEntryData.invoiceNumber ?? null,
-        notes: newEntryData.notes ?? null,
-      };
+        memberId: newEntryData.memberId,
+        memberName: newEntryData.memberName,
+        relatedPaymentId: newEntryData.relatedPaymentId,
+        supplier: newEntryData.supplier,
+        invoiceNumber: newEntryData.invoiceNumber,
+        notes: newEntryData.notes,
+      });
       await addDoc(collection(db, ACCOUNTING_COLLECTION), entryToSave);
     } catch (error) {
       console.error("[AccountingContext] Error adding accounting entry:", error);
@@ -123,19 +133,19 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     if (!db) return;
     try {
       const { id, ...data } = updatedEntryData; 
-      const dataToUpdate = {
+      const dataToUpdate = cleanData({
         date: data.date,
         type: data.type,
         category: data.category,
         description: data.description,
         amount: data.amount,
-        memberId: data.memberId ?? null,
-        memberName: data.memberName ?? null,
-        relatedPaymentId: data.relatedPaymentId ?? null,
-        supplier: data.supplier ?? null,
-        invoiceNumber: data.invoiceNumber ?? null,
-        notes: data.notes ?? null,
-      };
+        memberId: data.memberId,
+        memberName: data.memberName,
+        relatedPaymentId: data.relatedPaymentId,
+        supplier: data.supplier,
+        invoiceNumber: data.invoiceNumber,
+        notes: data.notes,
+      });
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, id);
       await updateDoc(entryDocRef, dataToUpdate);
     } catch (error) {
@@ -172,10 +182,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const q = query(collection(db, ACCOUNTING_COLLECTION), where('relatedPaymentId', '==', paymentId), limit(1));
       const querySnapshot = await getDocs(q);
       if (!querySnapshot.empty) {
-        const sanitizedData: any = { ...updatedData };
-        Object.keys(sanitizedData).forEach(key => {
-          if (sanitizedData[key] === undefined) sanitizedData[key] = null;
-        });
+        const sanitizedData = cleanData(updatedData);
         await updateDoc(querySnapshot.docs[0].ref, sanitizedData);
       }
     } catch (error) {

@@ -63,14 +63,20 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       paymentDate: new Date(),
       coveredPeriodStart: new Date(),
       coveredPeriodEnd: addMonths(new Date(), 1),
+      memberId: "",
     },
   });
 
   const paymentDate = form.watch("paymentDate");
+  const watchedMemberId = form.watch("memberId");
+
+  const selectedMember = useMemo(() => {
+    if (!watchedMemberId) return null;
+    return members.find(m => m.id === watchedMemberId);
+  }, [members, watchedMemberId]);
 
   useEffect(() => {
     if (paymentDate && !paymentItem && isOpen) {
-      console.log("[PaymentForm] Auto-calculating period for date:", paymentDate);
       form.setValue("coveredPeriodStart", paymentDate);
       form.setValue("coveredPeriodEnd", addMonths(paymentDate, 1));
     }
@@ -78,7 +84,6 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   useEffect(() => {
     if (isOpen) {
-      console.log("[PaymentForm] Dialog Opened.");
       if (paymentItem) {
         form.reset({
           memberId: paymentItem.memberId,
@@ -131,22 +136,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   const handleSubmitCallback: SubmitHandler<PaymentFormValues> = (data) => {
     onOpenChange(false);
-    
     const submissionData = {
       ...data,
       paymentDate: format(data.paymentDate, "yyyy-MM-dd"),
       coveredPeriodStart: format(data.coveredPeriodStart, "yyyy-MM-dd"),
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
-    
     if (paymentItem) submissionData.id = paymentItem.id;
-    
-    setTimeout(() => {
-      onSubmit(submissionData);
-    }, 150);
+    setTimeout(() => onSubmit(submissionData), 150);
   };
-
-  const selectedMember = members.find(m => m.id === form.watch("memberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -173,7 +171,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       {field.value ? (
                         <div className="flex items-center justify-between p-4 border-2 border-primary/20 rounded-lg bg-primary/5 shadow-sm">
                           <div>
-                            <p className="font-bold text-lg text-primary">{selectedMember?.name}</p>
+                            <p className="font-bold text-lg text-primary">{selectedMember?.name || "Cargando miembro..."}</p>
                             <p className="text-sm text-muted-foreground">DNI: {selectedMember?.dni || "N/A"}</p>
                           </div>
                           <Button variant="ghost" onClick={() => field.onChange("")} size="icon" className="text-destructive hover:bg-destructive/10">

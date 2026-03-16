@@ -23,6 +23,16 @@ export const PaymentContext = createContext<PaymentContextType | undefined>(unde
 
 const PAYMENTS_COLLECTION = 'payments';
 
+const cleanData = (obj: any) => {
+  const newObj = { ...obj };
+  Object.keys(newObj).forEach(key => {
+    if (newObj[key] === undefined) {
+      newObj[key] = null;
+    }
+  });
+  return newObj;
+};
+
 export function PaymentProvider({ children }: { children: ReactNode }) {
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,7 +61,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
           MOCK_PAYMENT_RECORDS.forEach(payment => {
             const paymentId = payment.id || uuidv4();
             const docRef = doc(db, PAYMENTS_COLLECTION, paymentId);
-            batch.set(docRef, { ...payment, id: paymentId });
+            batch.set(docRef, cleanData({ ...payment, id: paymentId }));
           });
           await batch.commit();
         }
@@ -93,7 +103,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
     try {
-      const paymentToSave = {
+      const paymentToSave = cleanData({
         memberId: newPaymentData.memberId,
         memberName: newPaymentData.memberName,
         paymentDate: newPaymentData.paymentDate,
@@ -102,9 +112,9 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         coveredPeriodStart: newPaymentData.coveredPeriodStart,
         coveredPeriodEnd: newPaymentData.coveredPeriodEnd,
         status: newPaymentData.status,
-        notes: newPaymentData.notes ?? null, 
+        notes: newPaymentData.notes, 
         createdAt: serverTimestamp(),
-      };
+      });
       
       const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentToSave);
       return { id: docRef.id, ...newPaymentData, createdAt: new Date() } as PaymentRecord; 
@@ -123,7 +133,7 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
     }
     try {
       const { id, createdAt, ...data } = updatedPaymentData;
-      const paymentToUpdate = {
+      const paymentToUpdate = cleanData({
         memberId: data.memberId,
         memberName: data.memberName,
         paymentDate: data.paymentDate,
@@ -132,8 +142,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
         coveredPeriodStart: data.coveredPeriodStart,
         coveredPeriodEnd: data.coveredPeriodEnd,
         status: data.status,
-        notes: data.notes ?? null,
-      };
+        notes: data.notes,
+      });
       const paymentDocRef = doc(db, PAYMENTS_COLLECTION, id);
       await updateDoc(paymentDocRef, paymentToUpdate);
     } catch (error) {
