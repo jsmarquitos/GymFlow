@@ -18,7 +18,7 @@ import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { PAYMENT_METHODS, PAYMENT_STATUSES } from "@/lib/constants";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 const paymentFormSchema = z.object({
   memberId: z.string().min(1, "Selecciona un miembro."),
@@ -101,7 +101,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       coveredPeriodEnd: format(data.coveredPeriodEnd, "yyyy-MM-dd"),
     };
     if (paymentItem) submissionData.id = paymentItem.id;
-    // Delay submission slightly to allow Dialog to close properly and restore body pointer events
+    // Delay submission to allow Dialog closing transition and body lock release
     setTimeout(() => onSubmit(submissionData), 150);
   };
 
@@ -240,6 +240,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                   </FormItem>
                 )} />
               </div>
+              <ScrollBar orientation="horizontal" />
             </ScrollArea>
             
             <Separator className="shrink-0" />

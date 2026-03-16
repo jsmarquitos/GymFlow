@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { useMembers } from "@/hooks/useMembers";
 import { Search, X, CalendarIcon, Briefcase, User, Cake } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -119,7 +119,7 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
     if (member) finalData.id = member.id;
-    // Delay submission slightly to allow Dialog to close and restore body pointer events
+    // Delay submission to allow Dialog closing animation and body lock release
     setTimeout(() => onSubmit(finalData), 150);
   };
 
@@ -256,6 +256,7 @@ export function MemberFormDialog({
                   )} />
                 </div>
               </div>
+              <ScrollBar orientation="horizontal" />
             </ScrollArea>
             
             <Separator className="shrink-0" />
