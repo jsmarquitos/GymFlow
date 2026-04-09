@@ -1,11 +1,11 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
 import type { PaymentRecord, PaymentMethod, PaymentStatus, AdminMember, TransactionType, IncomeCategory } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle, Search, CalendarIcon, Download, FileText, FileSpreadsheet, Loader2 } from "lucide-react"; 
+import { Search, CalendarIcon, Download, FileText, FileSpreadsheet, Loader2, PlusCircle } from "lucide-react"; 
 import { PaymentsTable } from "./PaymentsTable";
 import { PaymentFormDialog } from "./PaymentFormDialog";
 import {
@@ -29,7 +29,7 @@ import { usePayments } from "@/hooks/usePayments";
 import { useMembers } from "@/hooks/useMembers";
 import { useAccounting } from "@/hooks/useAccounting";   
 import { useRouter, useSearchParams } from "next/navigation";
-
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const formatCsvCell = (value: any): string => {
   if (value === null || value === undefined) {
@@ -222,7 +222,9 @@ export function PaymentsClient() {
     const csvHeader = ["ID Pago", "ID Miembro", "Nombre Miembro", "Fecha de Pago", "Monto", "Método de Pago", "Período Cubierto (Inicio)", "Período Cubierto (Fin)", "Estado", "Notas"].map(formatCsvCell).join(',') + '\n';
     const csvRows = paymentsToExport.map(p => [p.id, p.memberId, p.memberName, p.paymentDate, p.amount.toFixed(2), p.paymentMethod, p.coveredPeriodStart, p.coveredPeriodEnd, p.status, p.notes || ""].map(formatCsvCell).join(',')).join('\n');
     const csvString = csvHeader + csvRows;
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    
+    // Incluimos el BOM UTF-8 (\uFEFF) para que Excel abra el CSV con acentos y Ñ correctamente en español.
+    const blob = new Blob(["\uFEFF", csvString], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
@@ -235,7 +237,7 @@ export function PaymentsClient() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast({ title: "Exportación CSV Iniciada", description: `Se ha iniciado la descarga de ${paymentsToExport.length} registros de pago.`});
+      toast({ title: "Exportación CSV Iniciada", description: `Se ha iniciado la descarga de ${paymentsToExport.length} registros con soporte de caracteres especiales.`});
     } else {
        toast({ title: "Error de Exportación CSV", description: "Tu navegador no soporta la descarga directa de archivos.", variant: "destructive"});
     }

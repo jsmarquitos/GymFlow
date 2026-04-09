@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -194,7 +195,9 @@ export function AttendanceLogClient() {
     const csvHeader = ["ID Log", "Timestamp", "DNI Buscado", "ID Miembro", "Nombre Miembro", "Estado", "Mensaje"].map(formatCsvCell).join(',') + '\n';
     const csvRows = logsToExport.map(l => [l.logId, l.timestamp, l.dniSearched, l.memberId || "", l.memberName || "", l.statusShown, l.messageShown].map(formatCsvCell).join(',')).join('\n');
     const csvString = csvHeader + csvRows;
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    
+    // Agregamos el BOM UTF-8 (\uFEFF) para soporte de acentos en Excel Español.
+    const blob = new Blob(["\uFEFF", csvString], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
     if (link.download !== undefined) {
       const url = URL.createObjectURL(blob);
@@ -207,7 +210,7 @@ export function AttendanceLogClient() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast({ title: "Exportación CSV Iniciada", description: `Se ha iniciado la descarga de ${logsToExport.length} registros.`});
+      toast({ title: "Exportación CSV Iniciada", description: `Se ha iniciado la descarga de ${logsToExport.length} registros con soporte de caracteres especiales.`});
     } else {
        toast({ title: "Error de Exportación CSV", description: "Tu navegador no soporta la descarga directa de archivos.", variant: "destructive"});
     }

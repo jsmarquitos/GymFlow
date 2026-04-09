@@ -41,7 +41,7 @@ export type MemberWithPaymentStatus = AdminMember & {
 };
 
 export function MembersClient() {
-  const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers, getMemberByDni } = useMembers();
+  const { members, addMember, updateMember, deleteMember, isLoading: isLoadingMembers } = useMembers();
   const { hierarchyLevels, isLoading: isLoadingHierarchies } = useHierarchyLevels();
   const { plans: availablePlans, isLoading: isLoadingPlans } = useSubscriptionPlans();
   const { settings, isLoading: isLoadingGymSettings } = useGymSettings();
@@ -168,7 +168,7 @@ export function MembersClient() {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Miembros");
     XLSX.writeFile(workbook, `Miembros_GymFlow_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
-    toast({ title: "Excel Generado", description: "El listado ha sido descargado." });
+    toast({ title: "Excel Generado", description: "El listado ha sido descargado con soporte para caracteres españoles." });
   };
 
   const handleExportVCard = () => {
@@ -177,9 +177,6 @@ export function MembersClient() {
       return;
     }
 
-    // El formato vCard 3.0 para múltiples contactos en un solo archivo
-    // requiere que cada contacto esté entre BEGIN:VCARD y END:VCARD
-    // Usamos CRLF (\r\n) para máxima compatibilidad con Android/iOS
     const vcardContent = filteredMembers.map(member => {
       if (!member.phone) return null;
       
@@ -199,7 +196,8 @@ export function MembersClient() {
       return;
     }
 
-    const blob = new Blob([vcardContent], { type: 'text/vcard;charset=utf-8;' });
+    // Incluimos el BOM UTF-8 (\uFEFF) para que Android e iOS detecten los acentos y la Ñ correctamente.
+    const blob = new Blob(["\uFEFF", vcardContent], { type: 'text/vcard;charset=utf-8;' });
     const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
     link.setAttribute("href", url);
@@ -209,7 +207,7 @@ export function MembersClient() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     
-    toast({ title: "Archivo de Contactos (.vcf)", description: `Se han exportado ${filteredMembers.filter(m => m.phone).length} contactos.` });
+    toast({ title: "Archivo de Contactos (.vcf)", description: `Se han exportado ${filteredMembers.filter(m => m.phone).length} contactos con soporte de tildes.` });
   };
 
   const handleImportFile = async (file: File): Promise<ImportResult> => {
