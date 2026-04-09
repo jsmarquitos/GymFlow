@@ -1,10 +1,11 @@
+
 "use client";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import type { AdminMember, PaymentRecord } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlusCircle, Loader2, Search, UploadCloud, Users2, AlertTriangle } from "lucide-react";
+import { PlusCircle, Loader2, Search, UploadCloud, Users2, AlertTriangle, Download } from "lucide-react";
 import { MembersTable } from "./MembersTable";
 import { MemberFormDialog } from "./MemberFormDialog";
 import { ImportMembersDialog, type ImportResult } from "./ImportMembersDialog";
@@ -163,6 +164,65 @@ export function MembersClient() {
   const totalPages = Math.ceil(filteredMembers.length / itemsPerPage);
   const paginatedMembers = useMemo(() => filteredMembers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage), [filteredMembers, currentPage, itemsPerPage]);
 
+  const handleExportExcel = () => {
+    if (filteredMembers.length === 0) {
+      toast({ title: "Sin datos", description: "No hay miembros para exportar con los filtros actuales." });
+      return;
+    }
+
+    const exportData = filteredMembers.map(member => {
+      const plan = availablePlans.find(p => p.id === member.subscriptionPlanId);
+      const hierarchy = hierarchyLevels.find(h => h.id === member.hierarchyId);
+      const primaryMember = member.primaryMemberId ? members.find(m => m.id === member.primaryMemberId) : null;
+
+      return {
+        "Nombre Completo": member.name,
+        "DNI": member.dni || "",
+        "Email": member.email || "",
+        "Teléfono": member.phone || "",
+        "Fecha de Ingreso": member.joinDate,
+        "Fecha de Nacimiento": member.birthDate || "",
+        "Estado del Miembro": member.status,
+        "Estado de Pago": member.paymentStatus,
+        "Plan de Suscripción": plan?.name || (member.primaryMemberId ? "Adherente (Familiar)" : "Sin Plan"),
+        "Nivel de Jerarquía": hierarchy?.name || "",
+        "Relación": member.primaryMemberId ? "Adherente" : (plan?.isFamilyPlan ? "Titular de Plan Familiar" : "Membresía Individual"),
+        "Titular Asociado": primaryMember ? `${primaryMember.name} (DNI: ${primaryMember.dni})` : "",
+        "Personal (Staff)": member.isStaff ? "Sí" : "No",
+        "Última Cuota Pagada Hasta": member.lastPaymentDate || "N/A"
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Listado de Miembros");
+    
+    // Configurar anchos de columna para mejor visualización
+    const wscols = [
+      {wch: 30}, // Nombre
+      {wch: 12}, // DNI
+      {wch: 30}, // Email
+      {wch: 15}, // Telefono
+      {wch: 15}, // Fecha Ingreso
+      {wch: 18}, // Fecha Nacimiento
+      {wch: 18}, // Estado Miembro
+      {wch: 18}, // Estado Pago
+      {wch: 25}, // Plan
+      {wch: 18}, // Jerarquía
+      {wch: 25}, // Relación
+      {wch: 35}, // Titular Asociado
+      {wch: 15}, // Staff
+      {wch: 25}  // Ultimo Pago
+    ];
+    worksheet['!cols'] = wscols;
+
+    const timestamp = format(new Date(), "yyyy-MM-dd_HHmm");
+    const fileName = `Listado_Miembros_GymFlow_${timestamp}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+    
+    toast({ title: "Exportación Completada", description: "El listado de miembros ha sido generado y descargado." });
+  };
+
   const handleImportFile = async (file: File): Promise<ImportResult> => {
     const results: ImportResult = { successCount: 0, errorCount: 0, errors: [] };
     return new Promise((resolve) => {
@@ -235,7 +295,17 @@ export function MembersClient() {
           <div className="relative flex-1 max-w-sm"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" /></div>
           <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as any)}><SelectTrigger className="w-40"><SelectValue placeholder="Estado" /></SelectTrigger><SelectContent><SelectItem value="all">Todos</SelectItem><SelectItem value="Activo">Activos</SelectItem><SelectItem value="Inactivo">Inactivos</SelectItem><SelectItem value="Suspendido">Suspendidos</SelectItem></SelectContent></Select>
         </div>
-        <div className="flex gap-2"><Button onClick={() => setIsImportDialogOpen(true)} variant="outline"><UploadCloud className="mr-2 h-4 w-4" /> Importar</Button><Button onClick={() => { setEditingMember(null); setIsFormOpen(true); }}><PlusCircle className="mr-2 h-4 w-4" /> Añadir</Button></div>
+        <div className="flex gap-2 flex-wrap sm:flex-nowrap">
+          <Button onClick={handleExportExcel} variant="outline" className="flex-1 sm:flex-none">
+            <Download className="mr-2 h-4 w-4" /> Exportar
+          </Button>
+          <Button onClick={() => setIsImportDialogOpen(true)} variant="outline" className="flex-1 sm:flex-none">
+            <UploadCloud className="mr-2 h-4 w-4" /> Importar
+          </Button>
+          <Button onClick={() => { setEditingMember(null); setIsFormOpen(true); }} className="flex-1 sm:flex-none">
+            <PlusCircle className="mr-2 h-4 w-4" /> Añadir
+          </Button>
+        </div>
       </div>
 
       <MembersTable
