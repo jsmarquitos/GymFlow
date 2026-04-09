@@ -67,9 +67,9 @@ export function MemberFormDialog({
   const [showResults, setShowResults] = useState(false);
   const [isJoinDateOpen, setIsJoinDateOpen] = useState(false);
 
+  // Asegurar que el scroll del body se recupere al cerrar
   useEffect(() => {
     if (!isOpen) {
-      console.log("[MemberFormDialog] Closing, forcing pointerEvents auto...");
       const timer = setTimeout(() => {
         document.body.style.pointerEvents = 'auto';
       }, 300);
@@ -112,12 +112,6 @@ export function MemberFormDialog({
     }
   }, [member, isOpen, form, availablePlans]);
 
-  const filteredTitulares = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return [];
-    return allMembers.filter(m => (m.name.toLowerCase().includes(q) || m.dni?.includes(q)) && m.id !== member?.id).slice(0, 10);
-  }, [allMembers, searchQuery, member]);
-
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
     onOpenChange(false);
     let birthDateDb: string | null = null;
@@ -140,8 +134,6 @@ export function MemberFormDialog({
       onSubmit(finalData);
     }, 150);
   };
-
-  const selectedTitular = allMembers.find(p => p.id === form.watch("primaryMemberId"));
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>

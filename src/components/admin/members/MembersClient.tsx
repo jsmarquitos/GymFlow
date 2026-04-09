@@ -177,17 +177,22 @@ export function MembersClient() {
       return;
     }
 
+    // El formato vCard 3.0 para múltiples contactos en un solo archivo
+    // requiere que cada contacto esté entre BEGIN:VCARD y END:VCARD
+    // Usamos CRLF (\r\n) para máxima compatibilidad con Android/iOS
     const vcardContent = filteredMembers.map(member => {
       if (!member.phone) return null;
-      // Formato vCard 3.0 estándar
-      return [
+      
+      const lines = [
         "BEGIN:VCARD",
         "VERSION:3.0",
         `FN:${member.name}`,
+        `N:;${member.name};;;`,
         `TEL;TYPE=CELL:${member.phone}`,
         "END:VCARD"
-      ].join("\n");
-    }).filter(Boolean).join("\n");
+      ];
+      return lines.join("\r\n");
+    }).filter(Boolean).join("\r\n");
 
     if (!vcardContent) {
       toast({ title: "Aviso", description: "Ninguno de los miembros filtrados tiene teléfono registrado." });
@@ -204,7 +209,7 @@ export function MembersClient() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     
-    toast({ title: "Archivo de Contactos (.vcf)", description: "Listo para importar en Android o iPhone." });
+    toast({ title: "Archivo de Contactos (.vcf)", description: `Se han exportado ${filteredMembers.filter(m => m.phone).length} contactos.` });
   };
 
   const handleImportFile = async (file: File): Promise<ImportResult> => {

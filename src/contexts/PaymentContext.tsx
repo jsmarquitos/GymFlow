@@ -67,7 +67,8 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
   const addPayment = useCallback(async (data: Omit<PaymentRecord, 'id'>) => {
     if (!db) return undefined;
     try {
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), cleanData({ ...data, createdAt: serverTimestamp() }));
+      const sanitized = cleanData({ ...data, createdAt: serverTimestamp() });
+      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), sanitized);
       return { id: docRef.id, ...data, createdAt: new Date() } as PaymentRecord;
     } catch (e) { return undefined; }
   }, []);

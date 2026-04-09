@@ -15,7 +15,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon, Landmark } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { es } from "date-fns/locale";
 import { INCOME_CATEGORIES, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -48,9 +47,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
   useEffect(() => {
     if (!isOpen) {
       const timer = setTimeout(() => {
-        if (document.body.style.pointerEvents === 'none') {
-          document.body.style.pointerEvents = 'auto';
-        }
+        document.body.style.pointerEvents = 'auto';
       }, 300);
       return () => clearTimeout(timer);
     }
@@ -99,7 +96,7 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><Landmark className="h-6 w-6 text-primary" /> {entry ? "Editar Movimiento" : "Nuevo Movimiento"}</DialogTitle>
           <DialogDescription>
-            Completa los datos del movimiento contable para mantener el registro de ingresos y egresos al día.
+            Completa los datos del movimiento contable.
           </DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
@@ -149,7 +146,6 @@ export function AccountingFormDialog({ isOpen, onOpenChange, entry, onSubmit }: 
                   </FormItem>
                 )} />
                 <ScrollBar orientation="vertical" />
-                <ScrollBar orientation="horizontal" />
               </div>
             </ScrollArea>
             <Separator className="shrink-0" />

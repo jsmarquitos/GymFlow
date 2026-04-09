@@ -50,9 +50,9 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
   const [isStartDateOpen, setIsStartDateOpen] = useState(false);
   const [isEndDateOpen, setIsEndDateOpen] = useState(false);
 
+  // Asegurar liberación de puntero al cerrar
   useEffect(() => {
     if (!isOpen) {
-      console.log("[PaymentFormDialog] Closing, forcing pointerEvents auto...");
       const timer = setTimeout(() => {
         document.body.style.pointerEvents = 'auto';
       }, 300);
@@ -67,17 +67,19 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
 
   const watchedMemberId = form.watch("memberId");
   const selectedMember = useMemo(() => {
-    if (!watchedMemberId) return null;
-    return members.find(m => m.id === watchedMemberId);
-  }, [members, watchedMemberId]);
+    const idToFind = watchedMemberId || paymentItem?.memberId;
+    if (!idToFind) return null;
+    return members.find(m => m.id === idToFind);
+  }, [members, watchedMemberId, paymentItem?.memberId]);
 
+  // Automatizar cálculo de período
   const paymentDate = form.watch("paymentDate");
   useEffect(() => {
-    if (paymentDate && isOpen && !paymentItem) {
+    if (paymentDate && isOpen) {
       form.setValue("coveredPeriodStart", paymentDate);
       form.setValue("coveredPeriodEnd", addMonths(paymentDate, 1));
     }
-  }, [paymentDate, form, isOpen, paymentItem]);
+  }, [paymentDate, form, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -130,7 +132,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
       <DialogContent className="sm:max-w-3xl h-[90vh] flex flex-col p-0 overflow-hidden shadow-2xl border-2">
         <DialogHeader className="p-6 pb-2 shrink-0">
           <DialogTitle className="text-2xl flex items-center gap-2"><CreditCard className="h-6 w-6 text-primary" /> {paymentItem ? "Editar Pago" : "Nuevo Pago"}</DialogTitle>
-          <DialogDescription>Registra el ingreso. El período se calcula automáticamente a un mes.</DialogDescription>
+          <DialogDescription>Registra el ingreso. Al elegir fecha, el período se calcula a un mes.</DialogDescription>
         </DialogHeader>
         <Separator className="shrink-0" />
         <Form {...form}>
@@ -140,15 +142,15 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 <FormField control={form.control} name="memberId" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Miembro</FormLabel>
-                    {field.value ? (
+                    {(field.value || paymentItem?.memberId) ? (
                       <div className="flex items-center justify-between p-4 border-2 rounded-lg bg-primary/5">
-                        <div><p className="font-bold">{selectedMember?.name}</p><p className="text-xs">DNI: {selectedMember?.dni}</p></div>
+                        <div><p className="font-bold">{selectedMember?.name || "Cargando..."}</p><p className="text-xs">DNI: {selectedMember?.dni}</p></div>
                         <Button variant="ghost" size="icon" onClick={() => field.onChange("")} className="text-destructive"><X className="h-5 w-5" /></Button>
                       </div>
                     ) : (
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Buscar..." className="pl-10" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} />
+                        <Input placeholder="Buscar por nombre o DNI..." className="pl-10" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} />
                         {showResults && searchQuery && (
                           <div className="absolute z-[1001] w-full mt-1 border rounded bg-background shadow-2xl max-h-48 overflow-y-auto">
                             {filteredMembers.map(m => (
@@ -170,7 +172,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel>Fecha de Pago</FormLabel>
                       <Popover open={isPaymentDateOpen} onOpenChange={setIsPaymentDateOpen} modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="w-full h-11 text-left justify-between">{field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}<CalendarIcon className="h-4 w-4 opacity-50" /></Button></PopoverTrigger>
-                        <PopoverContent align="start" className="z-[1002] pointer-events-auto"><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsPaymentDateOpen(false); }} initialFocus /></PopoverContent>
+                        <PopoverContent align="start" className="z-[1002] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsPaymentDateOpen(false); }} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />
@@ -178,10 +180,10 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <FormField control={form.control} name="coveredPeriodStart" render={({ field }) => (
                     <FormItem className="flex flex-col">
-                      <FormLabel>Desde</FormLabel>
+                      <FormLabel>Desde (Vigencia)</FormLabel>
                       <Popover open={isStartDateOpen} onOpenChange={setIsStartDateOpen} modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="h-11 text-left justify-between">{field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}</Button></PopoverTrigger>
-                        <PopoverContent align="start" className="z-[1002] pointer-events-auto"><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsStartDateOpen(false); }} initialFocus /></PopoverContent>
+                        <PopoverContent align="start" className="z-[1002] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsStartDateOpen(false); }} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />
@@ -190,7 +192,7 @@ export function PaymentFormDialog({ isOpen, onOpenChange, paymentItem, members, 
                       <FormLabel>Hasta (Vencimiento)</FormLabel>
                       <Popover open={isEndDateOpen} onOpenChange={setIsEndDateOpen} modal={false}>
                         <PopoverTrigger asChild><Button variant="outline" className="h-11 text-left justify-between">{field.value ? format(field.value, "dd/MM/yyyy") : "Elegir"}</Button></PopoverTrigger>
-                        <PopoverContent align="start" className="z-[1002] pointer-events-auto"><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsEndDateOpen(false); }} initialFocus /></PopoverContent>
+                        <PopoverContent align="start" className="z-[1002] pointer-events-auto" onInteractOutside={(e) => e.preventDefault()}><Calendar mode="single" selected={field.value} onSelect={(d) => { field.onChange(d); setIsEndDateOpen(false); }} initialFocus /></PopoverContent>
                       </Popover>
                     </FormItem>
                   )} />

@@ -47,7 +47,6 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
 
     const loadAccountingEntries = async () => {
       if (!db) { 
-        console.error("Firestore no está inicializado (AccountingContext)."); 
         setEntries([]); 
         setIsLoading(false);
         return; 
@@ -60,7 +59,6 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         const initialSnapshot = await getDocs(initialCheckQuery);
         if (initialSnapshot.empty && MOCK_ACCOUNTING_ENTRIES.length > 0 && !hasSeeded.current) {
           hasSeeded.current = true;
-          console.log('[AccountingContext] Firestore collection empty, seeding mocks...');
           const batch = writeBatch(db);
           MOCK_ACCOUNTING_ENTRIES.forEach(entry => {
             const entryId = entry.id || uuidv4();
@@ -83,7 +81,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         setEntries(fetchedEntries);
         setIsLoading(false);
       }, (error) => {
-        console.error("Error al obtener movimientos contables de Firestore (AccountingContext):", error);
+        console.error("Error fetching accounting entries:", error);
         setEntries([]); 
         setIsLoading(false);
       });
@@ -105,10 +103,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
   }, [user, authIsLoading]);
 
   const addAccountingEntry = useCallback(async (newEntryData: Omit<AccountingEntry, 'id'>) => {
-    if (!db) { 
-      toast({ title: "Error", description: "No hay conexión con la base de datos.", variant: "destructive" });
-      return; 
-    }
+    if (!db) return; 
     try {
       const entryToSave = cleanData({
         date: newEntryData.date,
@@ -133,23 +128,11 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
     if (!db) return;
     try {
       const { id, ...data } = updatedEntryData; 
-      const dataToUpdate = cleanData({
-        date: data.date,
-        type: data.type,
-        category: data.category,
-        description: data.description,
-        amount: data.amount,
-        memberId: data.memberId,
-        memberName: data.memberName,
-        relatedPaymentId: data.relatedPaymentId,
-        supplier: data.supplier,
-        invoiceNumber: data.invoiceNumber,
-        notes: data.notes,
-      });
+      const dataToUpdate = cleanData(data);
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, id);
       await updateDoc(entryDocRef, dataToUpdate);
     } catch (error) {
-      console.error("Error al actualizar asiento contable:", error);
+      console.error("Error updating accounting entry:", error);
     }
   }, []);
 
@@ -159,7 +142,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
       const entryDocRef = doc(db, ACCOUNTING_COLLECTION, entryId);
       await deleteDoc(entryDocRef);
     } catch (error) {
-      console.error("Error al eliminar asiento contable:", error);
+      console.error("Error deleting accounting entry:", error);
     }
   }, []);
 
@@ -172,7 +155,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         await deleteDoc(querySnapshot.docs[0].ref);
       }
     } catch (error) {
-      console.error("Error al eliminar asiento contable por pago:", error);
+      console.error("Error deleting accounting entry by payment:", error);
     }
   }, []);
 
@@ -186,7 +169,7 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         await updateDoc(querySnapshot.docs[0].ref, sanitizedData);
       }
     } catch (error) {
-      console.error("Error al actualizar asiento contable por pago:", error);
+      console.error("Error updating accounting entry by payment:", error);
     }
   }, []);
 
