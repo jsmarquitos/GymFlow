@@ -40,139 +40,53 @@ export function PaymentProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let unsubscribe = () => {};
-
     const initializeAndListen = async () => {
-      if (!db) {
-        console.error("Firestore no está inicializado (PaymentContext).");
-        setPayments([]);
-        setIsLoading(false);
-        return;
-      }
+      if (!db) { setPayments([]); setIsLoading(false); return; }
       setIsLoading(true);
-
-      const paymentsCollectionRef = collection(db, PAYMENTS_COLLECTION);
-
+      const paymentsRef = collection(db, PAYMENTS_COLLECTION);
       try {
-        const initialCheckQuery = query(paymentsCollectionRef, limit(1));
-        const initialSnapshot = await getDocs(initialCheckQuery);
-        if (initialSnapshot.empty && MOCK_PAYMENT_RECORDS.length > 0) {
-          console.log('[PaymentContext] Firestore collection empty, seeding mock payments...');
+        const initialCheck = await getDocs(query(paymentsRef, limit(1)));
+        if (initialCheck.empty && MOCK_PAYMENT_RECORDS.length > 0) {
           const batch = writeBatch(db);
-          MOCK_PAYMENT_RECORDS.forEach(payment => {
-            const paymentId = payment.id || uuidv4();
-            const docRef = doc(db, PAYMENTS_COLLECTION, paymentId);
-            batch.set(docRef, cleanData({ ...payment, id: paymentId }));
+          MOCK_PAYMENT_RECORDS.forEach(p => {
+            const id = p.id || uuidv4();
+            batch.set(doc(db, PAYMENTS_COLLECTION, id), cleanData({ ...p, id }));
           });
           await batch.commit();
         }
-      } catch(e) {
-        console.error("Error during initial payment check/seed:", e);
-      }
-
-      const q = query(paymentsCollectionRef, orderBy('paymentDate', 'desc'), limit(1000));
-      unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const fetchedPayments = querySnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        } as PaymentRecord));
-        setPayments(fetchedPayments);
-        setIsLoading(false);
-      }, (error) => {
-        console.error("Error al obtener pagos de Firestore (PaymentContext):", error);
-        setPayments([]);
+      } catch(e) {}
+      unsubscribe = onSnapshot(query(paymentsRef, orderBy('paymentDate', 'desc'), limit(1000)), (snap) => {
+        setPayments(snap.docs.map(d => ({ id: d.id, ...d.data() } as PaymentRecord)));
         setIsLoading(false);
       });
     };
-
-    if (!authIsLoading) {
-      if ((user && (user.role === 'admin' || user.role === 'reception')) || !user) {
-        initializeAndListen();
-      } else {
-        setPayments([]);
-        setIsLoading(false);
-      }
-    }
-
+    if (!authIsLoading) initializeAndListen();
     return () => unsubscribe();
-  }, [user, authIsLoading]);
+  }, [authIsLoading]);
 
-  const addPayment = useCallback(async (newPaymentData: Omit<PaymentRecord, 'id'>): Promise<PaymentRecord | undefined> => {
-    if (!db) {
-      console.error("Firestore no está inicializado (PaymentContext).");
-      toast({ title: "Error de Base de Datos", description: "No se pudo registrar el pago.", variant: "destructive" });
-      return undefined;
-    }
+  const addPayment = useCallback(async (data: Omit<PaymentRecord, 'id'>) => {
+    if (!db) return undefined;
     try {
-      const paymentToSave = cleanData({
-        memberId: newPaymentData.memberId,
-        memberName: newPaymentData.memberName,
-        paymentDate: newPaymentData.paymentDate,
-        amount: newPaymentData.amount,
-        paymentMethod: newPaymentData.paymentMethod,
-        coveredPeriodStart: newPaymentData.coveredPeriodStart,
-        coveredPeriodEnd: newPaymentData.coveredPeriodEnd,
-        status: newPaymentData.status,
-        notes: newPaymentData.notes, 
-        createdAt: serverTimestamp(),
-      });
-      
-      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), paymentToSave);
-      return { id: docRef.id, ...newPaymentData, createdAt: new Date() } as PaymentRecord; 
-    } catch (error: any) {
-      console.error("Error al añadir pago a Firestore (PaymentContext):", error);
-      toast({ title: "Error al Registrar", description: `Ocurrió un error: ${error.message || 'Error desconocido'}`, variant: "destructive" });
-      return undefined;
-    }
+      const docRef = await addDoc(collection(db, PAYMENTS_COLLECTION), cleanData({ ...data, createdAt: serverTimestamp() }));
+      return { id: docRef.id, ...data, createdAt: new Date() } as PaymentRecord;
+    } catch (e) { return undefined; }
   }, []);
 
-  const updatePayment = useCallback(async (updatedPaymentData: PaymentRecord) => {
-    if (!db) {
-      console.error("Firestore no está inicializado (PaymentContext).");
-      toast({ title: "Error de Base de Datos", description: "No se pudo actualizar el pago.", variant: "destructive" });
-      return;
-    }
+  const updatePayment = useCallback(async (data: PaymentRecord) => {
+    if (!db) return;
     try {
-      const { id, createdAt, ...data } = updatedPaymentData;
-      const paymentToUpdate = cleanData({
-        memberId: data.memberId,
-        memberName: data.memberName,
-        paymentDate: data.paymentDate,
-        amount: data.amount,
-        paymentMethod: data.paymentMethod,
-        coveredPeriodStart: data.coveredPeriodStart,
-        coveredPeriodEnd: data.coveredPeriodEnd,
-        status: data.status,
-        notes: data.notes,
-      });
-      const paymentDocRef = doc(db, PAYMENTS_COLLECTION, id);
-      await updateDoc(paymentDocRef, paymentToUpdate);
-    } catch (error) {
-      console.error("Error al actualizar pago en Firestore (PaymentContext):", error);
-      toast({ title: "Error de Actualización", description: "No se pudo actualizar el pago.", variant: "destructive" });
-    }
+      const { id, createdAt, ...rest } = data;
+      await updateDoc(doc(db, PAYMENTS_COLLECTION, id), cleanData(rest));
+    } catch (e) {}
   }, []);
 
-  const deletePayment = useCallback(async (paymentId: string) => {
-    if (!db) {
-      console.error("Firestore no está inicializado (PaymentContext).");
-      toast({ title: "Error de Base de Datos", description: "No se pudo eliminar el pago.", variant: "destructive" });
-      return;
-    }
-    try {
-      const paymentDocRef = doc(db, PAYMENTS_COLLECTION, paymentId);
-      await deleteDoc(paymentDocRef);
-    } catch (error) {
-      console.error("Error al eliminar pago de Firestore (PaymentContext):", error);
-      toast({ title: "Error de Eliminación", description: "No se pudo eliminar el pago.", variant: "destructive" });
-    }
+  const deletePayment = useCallback(async (id: string) => {
+    if (!db) return;
+    try { await deleteDoc(doc(db, PAYMENTS_COLLECTION, id)); } catch (e) {}
   }, []);
-
-  const getPaymentsByMemberId = useCallback((memberId: string) => {
-    return payments.filter(payment => payment.memberId === memberId);
-  }, [payments]);
 
   return (
-    <PaymentContext.Provider value={{ payments, addPayment, updatePayment, deletePayment, isLoading, getPaymentsByMemberId }}>
+    <PaymentContext.Provider value={{ payments, addPayment, updatePayment, deletePayment, isLoading, getPaymentsByMemberId: (mid) => payments.filter(p => p.memberId === mid) }}>
       {children}
     </PaymentContext.Provider>
   );

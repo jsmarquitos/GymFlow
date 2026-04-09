@@ -69,15 +69,13 @@ export function MemberFormDialog({
 
   useEffect(() => {
     if (!isOpen) {
-      console.log("[MemberFormDialog] Closing, cleaning pointer events...");
+      console.log("[MemberFormDialog] Closing, forcing pointerEvents auto...");
       const timer = setTimeout(() => {
         document.body.style.pointerEvents = 'auto';
       }, 300);
       return () => clearTimeout(timer);
-    } else {
-      console.log("[MemberFormDialog] Opened for member:", member?.name || "New");
     }
-  }, [isOpen, member]);
+  }, [isOpen]);
 
   const memberFormSchema = useMemo(() => createMemberFormSchema(allMembers, member?.id), [allMembers, member?.id]);
 
@@ -104,16 +102,9 @@ export function MemberFormDialog({
         });
       } else {
         form.reset({ 
-          status: "Activo", 
-          joinDate: new Date(), 
-          isStaff: false, 
+          status: "Activo", joinDate: new Date(), isStaff: false, 
           subscriptionPlanId: availablePlans[0]?.id || null,
-          name: "",
-          dni: "",
-          email: "",
-          phone: "",
-          birthDate: "",
-          primaryMemberId: null
+          name: "", dni: "", email: "", phone: "", birthDate: "", primaryMemberId: null
         });
       }
       setSearchQuery("");
@@ -128,9 +119,7 @@ export function MemberFormDialog({
   }, [allMembers, searchQuery, member]);
 
   const handleSubmitCallback: SubmitHandler<MemberFormValues> = (data) => {
-    console.log("[MemberFormDialog] Submitting member data...");
     onOpenChange(false);
-    
     let birthDateDb: string | null = null;
     if (data.birthDate) {
         try {
@@ -138,7 +127,6 @@ export function MemberFormDialog({
             if (isValid(parsed)) birthDateDb = format(parsed, 'yyyy-MM-dd');
         } catch (e) {}
     }
-    
     const finalData = { 
       ...data, 
       birthDate: birthDateDb, 
@@ -147,7 +135,6 @@ export function MemberFormDialog({
       primaryMemberId: data.subscriptionPlanId === SPECIAL_PLAN_ID_IS_ADHERENTE ? data.primaryMemberId : null 
     };
     if (member) finalData.id = member.id;
-    
     setTimeout(() => {
       document.body.style.pointerEvents = 'auto';
       onSubmit(finalData);
@@ -168,9 +155,7 @@ export function MemberFormDialog({
             Completa los datos del perfil. El DNI será su acceso en el kiosko.
           </DialogDescription>
         </DialogHeader>
-        
         <Separator className="shrink-0" />
-
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmitCallback)} className="flex-1 flex flex-col min-h-0 overflow-hidden">
             <ScrollArea className="flex-1 w-full" type="always">
@@ -183,7 +168,6 @@ export function MemberFormDialog({
                     <FormItem><FormLabel>DNI (8 dígitos)</FormLabel><FormControl><Input placeholder="Solo números" maxLength={8} {...field} className="h-11" /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="email" render={({ field }) => (
                     <FormItem><FormLabel>Email</FormLabel><FormControl><Input type="email" {...field} value={field.value || ''} className="h-11" /></FormControl><FormMessage /></FormItem>
@@ -192,7 +176,6 @@ export function MemberFormDialog({
                     <FormItem><FormLabel>Teléfono</FormLabel><FormControl><Input placeholder="11..." {...field} value={field.value || ''} className="h-11" /></FormControl><FormMessage /></FormItem>
                   )} />
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="birthDate" render={({ field }) => (
                     <FormItem>
@@ -229,9 +212,7 @@ export function MemberFormDialog({
                     </FormItem>
                   )} />
                 </div>
-
                 <Separator />
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="subscriptionPlanId" render={({ field }) => (
                     <FormItem>
@@ -246,75 +227,18 @@ export function MemberFormDialog({
                       <FormMessage />
                     </FormItem>
                   )} />
-                  <FormField control={form.control} name="hierarchyId" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Jerarquía</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || 'none'} modal={false}>
-                        <FormControl><SelectTrigger className="h-11"><SelectValue placeholder="Sin jerarquía" /></SelectTrigger></FormControl>
-                        <SelectContent className="z-[1002]">
-                          <SelectItem value="none">Ninguna</SelectItem>
-                          {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                </div>
-
-                {form.watch('subscriptionPlanId') === SPECIAL_PLAN_ID_IS_ADHERENTE && (
-                  <div className="p-4 border-2 border-dashed rounded-lg bg-accent/5 space-y-4">
-                    <FormLabel className="text-primary font-bold">Vincular a Miembro Titular</FormLabel>
-                    {selectedTitular ? (
-                      <div className="flex items-center justify-between p-3 border-2 border-primary rounded-md bg-background shadow-sm">
-                        <div>
-                          <p className="font-bold">{selectedTitular.name}</p>
-                          <p className="text-xs text-muted-foreground">DNI: {selectedTitular.dni}</p>
-                        </div>
-                        <Button variant="ghost" size="icon" onClick={() => form.setValue('primaryMemberId', null)} className="text-destructive"><X className="h-5 w-5" /></Button>
-                      </div>
-                    ) : (
-                      <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Escribe nombre o DNI del titular..." className="pl-10 h-11" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }} />
-                        {showResults && searchQuery.length > 0 && (
-                          <div className="absolute z-[1003] w-full mt-1 border rounded bg-background shadow-2xl max-h-48 overflow-y-auto">
-                            {filteredTitulares.map(p => (
-                              <button key={p.id} type="button" className="w-full text-left px-4 py-3 hover:bg-primary/10 text-sm border-b last:border-0" onPointerDown={(e) => { e.preventDefault(); form.setValue('primaryMemberId', p.id); setShowResults(false); }}>
-                                <span className="font-semibold">{p.name}</span> - {p.dni}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    <FormMessage />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <FormField control={form.control} name="status" render={({ field }) => (
                     <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1002]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
-                  )} />
-                  <FormField control={form.control} name="isStaff" render={({ field }) => (
-                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 shadow-sm bg-accent/5">
-                      <div className="space-y-0.5">
-                        <FormLabel className="flex items-center text-base"><Briefcase className="mr-2 h-4 w-4 text-primary" /> Personal (Staff)</FormLabel>
-                        <FormDescription>Habilita el marcado de entrada/salida.</FormDescription>
-                      </div>
-                      <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} className="scale-110" /></FormControl>
-                    </FormItem>
                   )} />
                 </div>
                 <ScrollBar orientation="vertical" />
                 <ScrollBar orientation="horizontal" />
               </div>
             </ScrollArea>
-            
             <Separator className="shrink-0" />
-            
-            <DialogFooter className="p-6 shrink-0 bg-background flex flex-col sm:flex-row gap-3">
+            <DialogFooter className="p-6 shrink-0 bg-background">
               <DialogClose asChild><Button variant="ghost" className="px-6 h-11">Cancelar</Button></DialogClose>
-              <Button type="submit" className="px-10 h-11 font-bold text-lg">Guardar Miembro</Button>
+              <Button type="submit" className="px-10 h-11 font-bold">Guardar Miembro</Button>
             </DialogFooter>
           </form>
         </Form>
