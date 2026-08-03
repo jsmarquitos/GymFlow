@@ -14,7 +14,7 @@ import { Loader2, CheckCircle, XCircle, AlertTriangle, CalendarClock, User, File
 import type { MemberDisplayInfo, AdminMember, SubscriptionPlan, PaymentRecord, CheckinLogEntry, AdminNotificationEntry } from "@/types";
 import { cn } from "@/lib/utils";
 import { db } from "@/lib/firebaseConfig";
-import { collection, query, where, getDocs, limit, doc, getDoc, addDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, limit, orderBy, doc, getDoc, addDoc } from "firebase/firestore";
 import { v4 as uuidv4 } from "uuid";
 import { getDay, parseISO, differenceInDays } from "date-fns";
 import { formatDate, VIP_PLAN_ID, BONIFICADO_PLAN_ID, BONIFICADO_PLAN_NAME } from "@/lib/constants";
@@ -211,7 +211,7 @@ export function CheckinClient({ onVipCheckinStatusChange, onCheckinStatusChange,
         }
       }
 
-      const paySnap = await getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), limit(10)));
+      const paySnap = await getDocs(query(collection(db, 'payments'), where("memberId", "==", member.id), orderBy("coveredPeriodEnd", "desc"), limit(10)));
       const planDoc = member.subscriptionPlanId ? await getDoc(doc(db, 'subscriptionPlans', member.subscriptionPlanId)) : null;
       const planName = planDoc?.exists() ? (planDoc.data() as SubscriptionPlan).name : 'Sin Plan';
 

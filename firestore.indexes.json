@@ -2,38 +2,11 @@
 {
   "indexes": [
     {
-      "collectionGroup": "members",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "name", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "members",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "email", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "members",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "dni", "order": "ASCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "payments",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "paymentDate", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "checkinLogs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
+        { "fieldPath": "memberId", "order": "ASCENDING" },
+        { "fieldPath": "coveredPeriodEnd", "order": "DESCENDING" }
       ]
     },
     {
@@ -48,55 +21,10 @@
       "collectionGroup": "classBookings",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "classDate", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "classBookings",
-      "queryScope": "COLLECTION",
-      "fields": [
         { "fieldPath": "classId", "order": "ASCENDING" },
         { "fieldPath": "classDate", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "accountingEntries",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "date",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "users",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "memberId",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adminNotifications",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "hierarchyLevels",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "order",
-          "order": "ASCENDING"
-        }
       ]
     }
   ],
   "fieldOverrides": []
 }
-

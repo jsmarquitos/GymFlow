@@ -223,6 +223,84 @@ export function MemberFormDialog({
                     <FormItem><FormLabel>Estado del Miembro</FormLabel><Select onValueChange={field.onChange} value={field.value} modal={false}><FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl><SelectContent className="z-[1002]"><SelectItem value="Activo">Activo</SelectItem><SelectItem value="Inactivo">Inactivo</SelectItem><SelectItem value="Suspendido">Suspendido</SelectItem></SelectContent></Select><FormMessage /></FormItem>
                   )} />
                 </div>
+
+                {form.watch("subscriptionPlanId") === SPECIAL_PLAN_ID_IS_ADHERENTE && (
+                  <FormField control={form.control} name="primaryMemberId" render={({ field }) => {
+                    const selectedMember = field.value ? allMembers.find(m => m.id === field.value) : null;
+                    const results = searchQuery.trim().length >= 2
+                      ? allMembers
+                          .filter(m => m.id !== member?.id && !m.primaryMemberId &&
+                            (m.name.toLowerCase().includes(searchQuery.toLowerCase()) || m.dni?.includes(searchQuery)))
+                          .slice(0, 5)
+                      : [];
+                    return (
+                      <FormItem className="relative">
+                        <FormLabel>Titular Vinculado</FormLabel>
+                        {selectedMember ? (
+                          <div className="flex items-center justify-between h-11 px-3 border rounded-md bg-muted/50">
+                            <span className="text-sm">{selectedMember.name} — DNI {selectedMember.dni}</span>
+                            <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => { field.onChange(null); setSearchQuery(""); }}>
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <FormControl>
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  className="h-11 pl-9"
+                                  placeholder="Buscar por nombre o DNI..."
+                                  value={searchQuery}
+                                  onChange={(e) => { setSearchQuery(e.target.value); setShowResults(true); }}
+                                  onFocus={() => setShowResults(true)}
+                                />
+                              </div>
+                            </FormControl>
+                            {showResults && results.length > 0 && (
+                              <div className="absolute z-[1002] top-full mt-1 w-full rounded-md border bg-popover shadow-md max-h-48 overflow-auto">
+                                {results.map(m => (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted"
+                                    onClick={() => { field.onChange(m.id); setSearchQuery(""); setShowResults(false); }}
+                                  >
+                                    {m.name} — DNI {m.dni}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }} />
+                )}
+
+                <Separator />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <FormField control={form.control} name="hierarchyId" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center"><Briefcase className="mr-2 h-4 w-4" /> Jerarquía</FormLabel>
+                      <Select onValueChange={(v) => field.onChange(v === "__NONE__" ? null : v)} value={field.value || "__NONE__"} modal={false}>
+                        <FormControl><SelectTrigger className="h-11"><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent className="z-[1002]">
+                          <SelectItem value="__NONE__">Sin jerarquía</SelectItem>
+                          {availableHierarchies.map((h) => (<SelectItem key={h.id} value={h.id}>{h.name}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="isStaff" render={({ field }) => (
+                    <FormItem className="flex items-center justify-between rounded-lg border h-11 px-4">
+                      <FormLabel className="!mt-0">Es personal (recepción)</FormLabel>
+                      <FormControl><Switch checked={!!field.value} onCheckedChange={field.onChange} /></FormControl>
+                    </FormItem>
+                  )} />
+                </div>
                 <ScrollBar orientation="vertical" />
                 <ScrollBar orientation="horizontal" />
               </div>
